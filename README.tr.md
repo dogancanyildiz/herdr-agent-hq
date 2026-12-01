@@ -27,7 +27,7 @@ Gerekenler: Herdr masaüstü uygulaması ve `python3`.
 git clone https://github.com/dogancanyildiz/herdr-agent-hq.git
 cd herdr-agent-hq
 ./install.sh
-herdr-app do layout.switch --name hq
+herdr-app do layout.switch --name agent-hq
 ```
 
 Kurucu modu, yerleşimi, temayı ve `hq-send` yardımcısını Herdr yapılandırma klasörüne kopyalar. Herdr değişen dosyaları otomatik yeniler. Yerleşimler arasında `ctrl-shift-l` ile geçebilirsiniz. Uygulamadaki demo seçeneği örnek veriyi gösterir.

@@ -1,0 +1,29 @@
+// Test double for "gpui-kit" / "gpui-base": every builder call is recorded on a plain node, so a test can
+// find elements by id and call the handlers floor.js attached (on_mouse_down, on_window_mouse_up, ...).
+const make = (tag) => {
+  const node = { tag, props: {}, handlers: {}, kids: [] };
+  const proxy = new Proxy(node, {
+    get(t, key) {
+      if (key in t) return t[key];
+      if (key === "then") return undefined;
+      return (...args) => {
+        if (key === "child") { if (args[0] != null) t.kids.push(args[0]); }
+        else if (key === "children") t.kids.push(...(args[0] ?? []).filter((c) => c != null));
+        else if (key === "when") { if (args[0]) return args[1](proxy); }
+        else if (key.startsWith("on_")) (t.handlers[key] ??= []).push(args.at(-1));
+        else t.props[key] = args.length > 1 ? args : args[0];
+        return proxy;
+      };
+    },
+  });
+  return proxy;
+};
+export const div = () => make("div"), h_flex = () => make("h_flex"), v_flex = () => make("v_flex"), svg = () => make("svg");
+export const PathBuilder = { fill: () => ({ move_to() { return this; }, line_to() { return this; }, close() { return this; } }) };
+export const Background = {};
+/** Scroll position double: a test sets `globalThis.__scrollY` to scroll every handle. */
+export const ScrollHandle = { new: () => ({ offset: () => ({ x: 0, y: globalThis.__scrollY ?? 0 }), scroll_to_item() {}, release() { return true; } }) };
+export class InputState { static new() { return { on() {}, value: () => "", set_value() {}, focus() {} }; } }
+export const Input = { new: () => make("input") };
+/** Depth-first walk over a recorded tree. */
+export function* walk(n) { if (!n || typeof n !== "object" || !n.kids) return; yield n; for (const k of n.kids) yield* walk(k); }

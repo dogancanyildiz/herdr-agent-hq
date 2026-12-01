@@ -7,6 +7,8 @@ const P = { blue: "#59c2ff", peach: "#ff8f40", teal: "#95e6cb", mauve: "#d2a6ff"
 export const SERIES = [P.blue, P.peach, P.mauve, P.teal, P.pink, P.yellow];
 
 const STANDARD = ["Frontend", "Backend", "DevOps", "Test", "Docs"];
+export const OPEN_ROLES = ["Frontend", "Backend", "Docs"];
+const MORE_ROLES = ["Test", "DevOps", "review"];
 const TAB_ROLES = {
   frontend: "Frontend", backend: "Backend", devops: "DevOps", test: "Test", docs: "Docs",
   şef: "lead", sef: "lead", lead: "lead", review: "review", inceleme: "review",
@@ -257,12 +259,18 @@ export function buildOrg({ spaces = [], agents = [], terminals = [], config: raw
 
   let projectIdx = 0;
   const projectKey = (name) => `project:${name}`;
+  // Two spaces with the same name (different folders) get a card each: a duplicated name is keyed by space id.
+  // A project label names a project, so it resolves to the first space of that name.
+  const named = new Map();
+  for (const s of spaces ?? []) named.set(s.name, (named.get(s.name) ?? 0) + 1);
+  const keyFor = (s) => ((named.get(s.name) ?? 0) > 1 ? `${s.name}#${s.id}` : s.name);
+  const labelKey = (label) => { const s = (spaces ?? []).find((v) => v.name === label); return s ? keyFor(s) : label; };
 
-  const ensureProject = (name, space) => ensure(projectKey(name), () => {
+  const ensureProject = (key, space, name = key) => ensure(projectKey(key), () => {
     const color = SERIES[projectIdx % SERIES.length];
     projectIdx += 1;
     return {
-      id: projectKey(name),
+      id: projectKey(key),
       name,
       kind: "project",
       dept: "development",
@@ -345,21 +353,21 @@ export function buildOrg({ spaces = [], agents = [], terminals = [], config: raw
     if (assigned && !labeledProject && zones.get(`dept:${assigned}`)?.space === space.id) {
       zoneKey = `dept:${assigned}`;
     } else if (assigned) {
-      zoneKey = projectKey(labeledProject ?? space.name);
+      zoneKey = projectKey(labeledProject ? labelKey(labeledProject) : keyFor(space));
     } else if (dept === "shared") {
       zoneKey = "shared";
     } else if (dept === "ops") {
       // Project label wins over the Ops room (menu can target an Ops-assigned project).
-      zoneKey = labeledProject ? projectKey(labeledProject) : "dept:ops";
+      zoneKey = labeledProject ? projectKey(labelKey(labeledProject)) : "dept:ops";
     } else if (dept === "development") {
-      if (labeledProject) zoneKey = projectKey(labeledProject);
+      if (labeledProject) zoneKey = projectKey(labelKey(labeledProject));
       // Explicit org.dept=development (no project) → Development room, not the agent's space project.
       else if (labeledDeptRaw === "development" || norm(space.name) === "development") zoneKey = "dept:development";
-      else zoneKey = projectKey(space.name);
+      else zoneKey = projectKey(keyFor(space));
     } else {
       // Custom department: a project label seats there under this dept; else the dept room.
       if (labeledProject) {
-        zoneKey = projectKey(labeledProject);
+        zoneKey = projectKey(labelKey(labeledProject));
       } else {
         if (!zones.has(`dept:${dept}`)) {
           ensure(`dept:${dept}`, () => ({
@@ -379,12 +387,12 @@ export function buildOrg({ spaces = [], agents = [], terminals = [], config: raw
     }
 
     if (zoneKey.startsWith("project:")) {
-      const pname = zoneKey.slice("project:".length);
+      const pkey = zoneKey.slice("project:".length), pname = labeledProject ?? space.name;
       // Real space (same name) owns the zone pointer; a project label must not steal it.
-      const realSpace = (spaces ?? []).find((s) => s.name === pname) ?? null;
-      ensureProject(pname, labeledProject
+      const realSpace = labeledProject ? (spaces ?? []).find((s) => s.name === pname) ?? null : spaceBy.get(space.id) ?? null;
+      ensureProject(pkey, labeledProject
         ? (realSpace ?? { id: null, name: pname, folder: null, branch: null })
-        : space);
+        : space, pname);
       const z = zones.get(zoneKey);
       if (realSpace) {
         const a = resolveAssigned(config.assign[realSpace.id]);
@@ -430,7 +438,7 @@ export function buildOrg({ spaces = [], agents = [], terminals = [], config: raw
       const dept = assigned ?? inferDept(s, config);
       const room = zones.get(`dept:${dept}`);
       if (!assigned && dept !== "development" && room && !room.space) { room.space = s.id; covered.add(s.id); continue; }
-      const z = ensureProject(s.name, s);
+      const z = ensureProject(keyFor(s), s, s.name);
       if (!z.space) z.space = s.id;
       z.dept = dept;
       covered.add(s.id);
@@ -456,31 +464,21 @@ export function buildOrg({ spaces = [], agents = [], terminals = [], config: raw
     for (const s of z.seats) if (s.lead && s.role === "agent") s.role = LEAD_NAME[id] ?? "lead";
   }
 
-  // Empty seats.
+  // Empty seats. A department room keeps one open desk. Every project with a space shows an open desk for
+  // each of OPEN_ROLES nobody holds, then a "+" desk that suggests the remaining roles.
   for (const z of zones.values()) {
     if (z.kind === "shared") continue;
     const filled = z.seats.filter((s) => s.agent);
-    const n = filled.length;
-    if (n === 0) {
-      // An empty project still offers a desk to start at.
-      if (z.kind === "project" && z.space) z.seats.push({ role: "lead", lead: false, agent: null });
-      continue;
-    }
-    // A department gets one open desk; so does a one-agent project (its first missing role).
     if (z.kind === "dept") {
-      z.seats.push({ role: z.dept === "ops" ? "monitor" : "helper", lead: false, agent: null });
+      if (filled.length) z.seats.push({ role: z.dept === "ops" ? "monitor" : "helper", lead: false, agent: null });
       continue;
     }
-    if (n === 1) {
-      const have = new Set(filled.map((s) => s.role));
-      const missing = STANDARD.find((r) => !have.has(r)) ?? STANDARD[0];
-      z.seats.push({ role: missing, lead: false, agent: null });
-      continue;
-    }
+    if (!z.space) continue; // a label-only project has nowhere to open an agent
     const have = new Set(filled.map((s) => s.role));
-    for (const r of STANDARD) {
-      if (!have.has(r)) z.seats.push({ role: r, lead: false, agent: null });
-    }
+    const open = OPEN_ROLES.filter((r) => !have.has(r));
+    for (const r of open) z.seats.push({ role: r, lead: false, agent: null });
+    const suggest = [...new Set([...MORE_ROLES, ...STANDARD])].filter((r) => !have.has(r) && !open.includes(r));
+    z.seats.push({ role: "more", lead: false, agent: null, plus: true, suggest });
   }
 
   // Shared meta.
@@ -565,6 +563,7 @@ function cleanZone(z) {
       lead: !!s.lead,
       agent: s.agent,
       ...(s.stand ? { stand: true } : {}),
+      ...(s.plus ? { plus: true, suggest: s.suggest } : {}),
     })),
     racks: z.racks ?? [],
   };

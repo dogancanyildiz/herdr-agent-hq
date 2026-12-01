@@ -10,13 +10,31 @@ const norm = (value) => String(value ?? "").trim().toLowerCase()
   .replace(/[ğĞ]/g, "g").replace(/[üÜ]/g, "u").replace(/[şŞ]/g, "s")
   .replace(/[öÖ]/g, "o").replace(/[çÇ]/g, "c");
 
-export const emptyStore = () => ({ departments: [], assign: {} });
+export const emptyStore = () => ({ departments: [], assign: {}, order: [] });
 
 const clean = (store) => ({
   departments: Array.isArray(store?.departments) ? store.departments.filter((d) => d && typeof d === "object" && d.id) : [],
   assign: store?.assign && typeof store.assign === "object" && !Array.isArray(store.assign)
     ? Object.fromEntries(Object.entries(store.assign).filter(([, v]) => typeof v === "string" && v)) : {},
+  ...(Array.isArray(store?.order) ? { order: store.order.filter((id) => typeof id === "string") } : {}),
 });
+
+export function departmentOrder(store, model) {
+  const ids = model.departments.map((d) => d.id), saved = clean(store).order ?? [];
+  return [...saved.filter((id) => ids.includes(id)), ...ids.filter((id) => !saved.includes(id))];
+}
+
+// Moves `fromId` right before `toId` (or right after it with `after`). `store.order` may already hold ids
+// the store does not know (label-made departments); they are kept.
+export function reorderDepartments(store, fromId, toId, after = false) {
+  const s = clean(store), saved = s.order ?? [];
+  const ids = [...saved, ...["development", "ops", ...s.departments.map((d) => d.id)].filter((id) => !saved.includes(id))];
+  if (fromId === toId) return s;
+  if (!ids.includes(fromId) || !ids.includes(toId)) return s;
+  const rest = ids.filter((id) => id !== fromId);
+  rest.splice(rest.indexOf(toId) + (after ? 1 : 0), 0, fromId);
+  return { ...s, order: rest };
+}
 
 // "Müşteri İşleri" -> "musteri-isleri"; never a built-in id, never one already taken.
 export function slug(name, taken = []) {
@@ -49,6 +67,7 @@ export function removeDepartment(store, id) {
   return {
     departments: s.departments.filter((d) => d.id !== id),
     assign: Object.fromEntries(Object.entries(s.assign).filter(([, dept]) => dept !== id)),
+    ...(s.order ? { order: s.order.filter((dept) => dept !== id) } : {}),
   };
 }
 
@@ -60,3 +79,4 @@ export function moveSpace(store, spaceId, deptId, natural) {
   if (!deptId || deptId === natural) delete assign[spaceId]; else assign[spaceId] = deptId;
   return { ...s, assign };
 }
+

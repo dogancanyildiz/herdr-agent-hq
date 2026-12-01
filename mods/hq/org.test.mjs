@@ -132,7 +132,7 @@ describe("buildOrg", () => {
     assert.ok(!empty.includes("Frontend"));
   });
 
-  it("empty seat: dept one desk; single-agent first missing role; multi missing standards", () => {
+  it("empty seat: dept one desk; every project the same open desks plus a "+" desk", () => {
     const spaces = [
       space("s-dev", "Development"),
       space("s-ops", "Ops"),
@@ -164,19 +164,30 @@ describe("buildOrg", () => {
     const ops = zones.find((z) => z.id === "dept:ops");
     assert.deepEqual(ops.seats.filter((s) => !s.agent).map((s) => s.role), ["monitor"]);
 
-    const solo = zones.find((z) => z.id === "project:solo");
-    const vacSolo = solo.seats.filter((s) => !s.agent);
-    assert.equal(vacSolo.length, 1);
-    assert.equal(vacSolo[0].role, "Frontend");
+    // Every project, whatever its agent count: Frontend/Backend/Docs nobody holds, then "+" with the rest.
+    const vac = (id) => zones.find((z) => z.id === id).seats.filter((s) => !s.agent);
+    const roles = (id) => vac(id).map((s) => s.role);
+    const plus = (id) => vac(id).at(-1);
+    assert.deepEqual(roles("project:solo"), ["Frontend", "Backend", "Docs", "more"]);
+    assert.deepEqual(roles("project:fe-only"), ["Backend", "Docs", "more"]);
+    assert.deepEqual(roles("project:crew"), ["Docs", "more"]);
+    for (const id of ["project:solo", "project:fe-only", "project:crew"]) {
+      assert.equal(plus(id).plus, true);
+      assert.deepEqual(plus(id).suggest, ["Test", "DevOps", "review"]);
+    }
+    assert.ok(!vac("dept:development").some((s) => s.plus), "department rooms have no + desk");
+  });
 
-    const feOnly = zones.find((z) => z.id === "project:fe-only");
-    const vacFe = feOnly.seats.filter((s) => !s.agent);
-    assert.equal(vacFe.length, 1);
-    assert.equal(vacFe[0].role, "Backend");
-
-    const crew = zones.find((z) => z.id === "project:crew");
-    const vacCrew = crew.seats.filter((s) => !s.agent).map((s) => s.role).sort();
-    assert.deepEqual(vacCrew, ["DevOps", "Docs", "Test"]);
+  it("the + desk drops roles already held and a label-only project has no open desks", () => {
+    const spaces = [space("s1", "full")];
+    const agents = [agent("t1", "s1", "full", "working", { tab_name: "Test" }), agent("r1", "s1", "full", "idle")];
+    const terminals = [term("t1", { "org.role": "Test" }), term("r1", { "org.role": "review" }),
+      term("x1", { "org.project": "ghost" })];
+    const { zones } = buildOrg({ spaces, agents: [...agents, agent("x1", "s1", "full", "idle")], terminals });
+    const full = zones.find((z) => z.id === "project:full");
+    assert.deepEqual(full.seats.filter((s) => s.plus)[0].suggest, ["DevOps"]);
+    const ghost = zones.find((z) => z.id === "project:ghost");
+    assert.ok(ghost && !ghost.seats.some((s) => !s.agent), "a project without a space shows no open desks");
   });
 
   it("zone order: Development, shared, Ops, then projects by agent count", () => {

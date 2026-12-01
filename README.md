@@ -85,7 +85,7 @@ Install `hq-send` with the project installer to label the receiving terminal wit
 
 ```sh
 herdr-app check mods/hq
-node --test mods/hq/
+node --test 'mods/hq/*.test.mjs'
 (cd mods/hq/helpers && python3 -I -m unittest)
 ```
 

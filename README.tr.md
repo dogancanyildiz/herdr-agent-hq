@@ -86,7 +86,7 @@ Gönderen ajanı ve mesaj zamanını gönderimden önce alıcı terminaline etik
 
 ```sh
 herdr-app check mods/hq
-node --test mods/hq/
+node --test 'mods/hq/*.test.mjs'
 (cd mods/hq/helpers && python3 -I -m unittest)
 ```
 

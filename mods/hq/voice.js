@@ -1,10 +1,10 @@
 import { div } from "gpui-kit";
 import { agents, checking, exec, focused, home, notify, run, setShared, shared, spaces, window } from "herdr";
 
-// Recording uses ffmpeg avfoundation: macOS only. Elsewhere the buttons are not drawn.
-const voiceAvailable = () => checking() || window()?.platform === "macos";
 import { P } from "./kit.js";
 import { t, lang } from "./i18n/index.js";
+// Recording uses ffmpeg avfoundation: macOS only. Elsewhere the buttons are not drawn.
+const voiceAvailable = () => checking() || window()?.platform === "macos";
 
 // <pure>
 export function voicePrompt(spaceNames = [], agentNames = []) {
@@ -196,8 +196,8 @@ export function toggleVoice(terminal, cx) {
 }
 
 export async function voiceCommand(cx, req) {
-  if (!voiceAvailable()) return; // key binding on a non-macOS machine: nothing to record with
   if (shared("hq.demo") === true) return;
+  if (!voiceAvailable()) return; // key binding on a non-macOS machine: nothing to record with
   await reconcile();
   const request = req ?? { terminal: focused()?.terminal };
   if (req && shared("hq.voiceReq")?.at === req.at) setShared("hq.voiceReq", null);

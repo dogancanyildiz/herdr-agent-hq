@@ -54,7 +54,7 @@ export function layoutFloor(model, order, width) {
   const W = Math.max(320, Math.floor(width || 980)), avail = W - 2 * MARGIN;
   const zones = model.zones ?? [];
   // Rendering re-runs often; geometry only depends on ids, kinds, sizes, order and width.
-  const key = JSON.stringify([W, order, zones.map((z) => [z.id, z.kind, z.dept, z.name, items(z)])]);
+  const key = JSON.stringify([W, order, zones.map((z) => [z.id, z.kind, z.dept, z.name, z.space, items(z)])]);
   if (cache.key === key) return cache.value;
 
   const depts = order.map((id) => zones.find((z) => z.kind === "dept" && z.dept === id)).filter(Boolean);
@@ -102,7 +102,7 @@ export function layoutFloor(model, order, width) {
       for (let i = 0; i < list.length; i += per) {
         const cards = list.slice(i, i + per).map((z, j) => ({ z, x: x + j * (pw + GAP_X), s: cardSize(z, pw) }));
         const h = Math.max(...cards.map((c) => c.s.height));
-        for (const c of cards) out.push({ id: c.z.id, kind: "project", dept: d.dept, x: c.x, y: cy, width: pw, height: h, perRow: c.s.perRow });
+        for (const c of cards) out.push({ id: c.z.id, kind: "project", dept: d.dept, space: c.z.space ?? null, x: c.x, y: cy, width: pw, height: h, perRow: c.s.perRow });
         cy += h + GAP_Y;
       }
       columns.push({ id: d.id, dept: d.dept, x, y, width: w, height: cy - GAP_Y - y });
@@ -136,9 +136,21 @@ export function zoneAt(layout, x, y) {
   return layout.columns.find((c) => inside(c, x, y))?.id ?? null;
 }
 
-/** Where a dropped project moves: a department id, or null for "do nothing" (demo, no target, same place). */
-export function dropDecision({ project, target, layout, demo }) {
+/**
+ * What a project dropped at floor point (x, y) does: `{ kind: "move", dept }` onto another department's column,
+ * `{ kind: "reorder", dept, to, place, rect }` onto another card of its own department (before or after it by
+ * the half of that card the pointer is in: left/right when cards share a row, else top/bottom), or null
+ * (demo, no target, elsewhere in its own column). `target` is zoneAt(layout, x, y).
+ */
+export function dropDecision({ project, target, layout, demo, x = NaN, y = NaN }) {
   if (demo || !project || project.kind !== "project" || !project.space || !target) return null;
   const dept = layout.zones.find((r) => r.id === target)?.dept;
-  return dept && dept !== project.dept ? dept : null;
+  if (!dept) return null;
+  if (dept !== project.dept) return { kind: "move", dept };
+  const rect = layout.zones.find((r) => r.kind === "project" && r.dept === dept && r.space && inside(r, x, y));
+  if (!rect || rect.space === project.space) return null;
+  const col = layout.columns.find((c) => c.dept === dept);
+  const sideways = col && rect.width < col.width;
+  const after = sideways ? x > rect.x + rect.width / 2 : y > rect.y + rect.height / 2;
+  return { kind: "reorder", dept, to: rect.space, place: after ? "after" : "before", rect, sideways };
 }

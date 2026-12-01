@@ -8,8 +8,8 @@ import {
 } from "herdr";
 import { P, STATUS, heat, num, pct, data, page, bar, cap, weeklyOf } from "./kit.js";
 import { bindOrg, org, orgSources, naturalDept } from "./org.js";
-import { departmentOrder, moveSpace } from "./orgstore.js";
-import { layoutFloor, zoneAt, dropDecision, CARD_TOP } from "./floorlayout.js";
+import { departmentOrder, moveSpace, reorderProjects } from "./orgstore.js";
+import { layoutFloor, zoneAt, dropDecision, CARD_TOP, GAP_X, GAP_Y } from "./floorlayout.js";
 import { decorItem, meetingRoom } from "./decor.js";
 import { show } from "./nav.js";
 import { speciesOf, mood, duckMood, duckWidth } from "./pets.js";
@@ -335,6 +335,8 @@ export default class Floor {
     const z = this.zoom();
     d.px = d.wx / z - d.origin.x; d.py = d.wy / z - d.origin.y + (this.scrollY() - d.scroll0);
     d.target = zoneAt(this.layout, d.px, d.py);
+    const project = this.layoutZones?.find((z) => z.id === d.id);
+    d.drop = dropDecision({ project, target: d.target, layout: this.layout, demo: shared("hq.demo") === true, x: d.px, y: d.py });
   }
 
   endDrag(cx) {
@@ -343,10 +345,15 @@ export default class Floor {
     this.drag = null;
     if (d.moved) this.place(d); // the page may have scrolled since the last move
     const project = this.layoutZones?.find((z) => z.id === d.id);
-    const dept = d.moved ? dropDecision({ project, target: d.target, layout: this.layout, demo: shared("hq.demo") === true }) : null;
-    const space = dept && spaces().find((s) => s.id === project.space);
+    const drop = d.moved ? d.drop : null;
+    if (drop?.kind === "reorder") {
+      // The column's cards as shown give the list, so projects never ordered before keep their place.
+      const shown = this.layout.zones.filter((r) => r.kind === "project" && r.dept === drop.dept && r.space).map((r) => r.space);
+      setShared("hq.org", reorderProjects(shared("hq.org"), drop.dept, project.space, drop.to, drop.place, shown));
+    }
+    const space = drop?.kind === "move" && spaces().find((s) => s.id === project.space);
     // The space's assignment moves the project; agents someone placed by hand (labels) stay where they are.
-    if (space) setShared("hq.org", moveSpace(shared("hq.org"), space.id, dept, naturalDept(space)));
+    if (space) setShared("hq.org", moveSpace(shared("hq.org"), space.id, drop.dept, naturalDept(space)));
     cx.notify();
   }
 
@@ -427,8 +434,15 @@ export default class Floor {
                 .when(z.kind === "project" && Boolean(z.space) && !demo, (el) => el.cursor_grab().on_mouse_down("left", (e, cx) => this.startDrag(e, r, cx)))
                 .child(held
                   ? div().size_full().border(2).border_dashed().border_color(mixBorder(z.color))
-                  : card(z, r, deptName(z), peers, waits, drag?.target === r.id));
+                  : card(z, r, deptName(z), peers, waits, drag?.drop?.kind === "move" && drag.target === r.id));
             }))
+            // Insertion marker: an accent bar in the gap before or after the card the dragged project lands by.
+            .when(Boolean(drag?.moved && drag.drop?.kind === "reorder"), (el) => {
+              const { rect: m, place, sideways } = drag.drop, after = place === "after";
+              return el.child(sideways
+                ? div().id("floor-insert").absolute().left(after ? m.x + m.width + GAP_X / 2 - 2 : m.x - GAP_X / 2 - 2).top(m.y - 14).w(4).h(m.height + 14).bg(P.accent)
+                : div().id("floor-insert").absolute().left(m.x).top(after ? m.y + m.height + GAP_Y / 2 - 2 : m.y - GAP_Y / 2 - 2).w(m.width).h(4).bg(P.accent));
+            })
             // Decor sits inside its room card (and the lounge strip), so it paints after the cards.
             .children(layout.decorations.map(decorItem))
             // The held card is drawn last so it rides over the others.

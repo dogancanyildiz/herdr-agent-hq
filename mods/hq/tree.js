@@ -8,11 +8,11 @@ import { h_flex, v_flex, InputState, Input } from "gpui-base";
 import { spaces, agents, terminals, focused, run, setAgentOrder, appHome, readTextFile, shared, setShared, openOverlay, closeOverlay, props, pickFolder, exec, notify } from "herdr";
 import { P, STATUS } from "./kit.js";
 import { bindOrg, org, orgSources, naturalDept } from "./org.js";
-import { addDepartment, removeDepartment, moveSpace, departmentOrder, reorderDepartments } from "./orgstore.js";
+import { addDepartment, removeDepartment, moveSpace, departmentOrder, reorderDepartments, reorderProjects } from "./orgstore.js";
 import { show } from "./nav.js";
 import { openAgentMenu } from "./agentmenu.js";
 import { openSpace, devRoot, folderName } from "./spaceops.js";
-import { addedDepartment, departmentZones, visibleAgentSeats, reorderDecision, spaceForFolder } from "./treehelpers.js";
+import { addedDepartment, departmentZones, visibleAgentSeats, reorderDecision, projectDropDecision, spaceForFolder } from "./treehelpers.js";
 import { t } from "./i18n/index.js";
 
 bindOrg({ spaces, agents, terminals, appHome, readTextFile, shared });
@@ -49,6 +49,7 @@ export default class Tree {
     this.hover = null;
     this.open = new Set();
     this.dragDept = null;
+    this.dragProj = null; // a project row in flight: { space, dept, x, y, moved, to: { dept, space?, after? } | null }
     this.input = InputState.new({ placeholder: t("tree.departmentName") });
     this.input.on("submit", (_e, cx) => {
       const name = this.input.value();
@@ -112,11 +113,29 @@ export default class Tree {
 
   row(z, active) {
     const st = zoneStatus(z), n = visibleAgentSeats(z.seats).length, on = z.space && z.space === active;
-    const hovered = this.hover === z.id, open = this.open.has(z.id);
+    const hovered = this.hover === z.id, open = this.open.has(z.id), demo = shared("hq.demo") === true;
+    const d = this.dragProj, mark = d?.moved && d.to?.space && d.to.space === z.space && d.to.dept === d.dept && d.space !== z.space;
+    const draggable = z.kind === "project" && Boolean(z.space) && !demo;
     return h_flex().id(`tree-${z.id}`).items_center().gap(6).pl(6).pr(8).h(28)
       .text_color(on ? P.fg : P.mut).when(Boolean(on), (el) => el.bg(P.raised))
       .hover((s) => s.bg(P.raised).text_color(P.fg)).cursor_pointer()
-      .on_hover((h, cx) => { this.hover = h ? z.id : (this.hover === z.id ? null : this.hover); cx.notify(); })
+      // The accent edge shows where the dragged project lands: above this row (upper half) or below it.
+      .when(Boolean(mark), (el) => el.when(d.to.after, (e2) => e2.border_b(2)).when(!d.to.after, (e2) => e2.border_t(2)).border_color(P.accent))
+      .on_hover((h, cx) => {
+        this.hover = h ? z.id : (this.hover === z.id ? null : this.hover);
+        if (!h && this.dragProj?.to?.row === z.id) this.dragProj.to = null; // left the row: no target
+        cx.notify();
+      })
+      // A project row under a dragged project: the same department reorders (before/after by the half), a room
+      // row or another department's row moves it there.
+      .on_mouse_move((e, cx) => {
+        const dp = this.dragProj;
+        if (!dp?.moved || !e.bounds) return;
+        const after = e.local_position.y > e.bounds.height / 2, to = this.dragProj.to;
+        const next = { row: z.id, dept: z.dept, ...(z.kind === "project" && z.space ? { space: z.space, after } : {}) };
+        if (to?.row !== next.row || to?.after !== next.after) { dp.to = next; cx.notify(); }
+      })
+      .when(draggable, (el) => el.on_mouse_down("left", (e, cx) => { this.dragProj = { space: z.space, dept: z.dept, to: null, x: e.position.x, y: e.position.y }; this.handle?.focus(); }))
       .on_click(() => { if (shared("hq.demo") === true) return; if (z.space) run("space.select", { id: z.space }); show("workview"); })
       .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); if (z.space) openMove(z); })
       .child(div().id(`tree-open-${z.id}`).w(12).flex_none().text_size(10).text_color(n ? P.dim : P.chrome)
@@ -168,17 +187,22 @@ export default class Tree {
     const head = (g) => {
       const hovered = this.hover === `dept-${g.id}`;
       const d = this.dragDept, dropHere = d?.moved && d.to === g.id && d.from !== g.id;
+      const p = this.dragProj, moveHere = p?.moved && p.to?.dept === g.id && p.dept !== g.id; // a project moving in
       // The accent edge shows where the dragged header lands: above this one (upper half) or below it.
       return h_flex().id(`tree-dept-${g.id}`).px(12).pt(10).pb(4).gap(6).items_center()
         .when(!demo, (el) => el.cursor_grab())
         .when(Boolean(dropHere), (el) => el.bg(P.line).when(d.after, (e2) => e2.border_b(2)).when(!d.after, (e2) => e2.border_t(2)).border_color(P.accent))
+        .when(Boolean(moveHere), (el) => el.bg(P.line))
         .on_hover((h, cx) => {
           this.hover = h ? `dept-${g.id}` : (this.hover === `dept-${g.id}` ? null : this.hover);
           if (!h && this.dragDept?.to === g.id) this.dragDept.to = null; // left the header: no target
+          if (!h && this.dragProj?.to?.row === `head-${g.id}`) this.dragProj.to = null;
           cx.notify();
         })
         // The target is the header under the pointer, before or after it by which half the pointer is in.
         .on_mouse_move((e, cx) => {
+          const dp = this.dragProj;
+          if (dp?.moved && dp.to?.row !== `head-${g.id}`) { dp.to = { row: `head-${g.id}`, dept: g.id }; cx.notify(); }
           const dd = this.dragDept;
           if (!dd?.moved || !e.bounds) return;
           const after = e.local_position.y > e.bounds.height / 2;
@@ -201,18 +225,26 @@ export default class Tree {
 
     return v_flex().size_full().bg(P.chrome).text_size(12).text_color(P.fg)
       .when(Boolean(this.handle), (el) => el.track_focus(this.handle))
-      .on_key_down((e, cx) => { if (this.dragDept && (e.key === "escape" || e.keystroke === "escape")) { cx.stop_propagation(); this.dragDept = null; cx.notify(); } })
-      .when(Boolean(this.dragDept?.moved), (el) => el.cursor_grabbing())
+      .on_key_down((e, cx) => { if ((this.dragDept || this.dragProj) && (e.key === "escape" || e.keystroke === "escape")) { cx.stop_propagation(); this.dragDept = null; this.dragProj = null; cx.notify(); } })
+      .when(Boolean(this.dragDept?.moved || this.dragProj?.moved), (el) => el.cursor_grabbing())
       .on_window_mouse_move((e, cx) => {
-        const d = this.dragDept;
+        const key = this.dragDept ? "dragDept" : this.dragProj ? "dragProj" : null, d = key && this[key];
         if (!d) return;
-        if (e.pressed_button !== "left") { this.dragDept = null; cx.notify(); return; }
+        if (e.pressed_button !== "left") { this[key] = null; cx.notify(); return; }
         if (!d.moved && Math.hypot(e.position.x - d.x, e.position.y - d.y) >= 4) { d.moved = true; cx.notify(); }
       })
       .on_window_mouse_up("left", (_e, cx) => {
-        const d = this.dragDept; this.dragDept = null;
-        const move = reorderDecision(d, shared("hq.demo") === true);
+        const d = this.dragDept, p = this.dragProj; this.dragDept = null; this.dragProj = null;
+        const demo = shared("hq.demo") === true, move = reorderDecision(d, demo), drop = projectDropDecision(p, demo);
         if (move) setShared("hq.org", reorderDepartments({ ...(shared("hq.org") ?? {}), order }, move.from, move.to, move.after));
+        if (drop?.kind === "reorder") {
+          const shown = groups.find((g) => g.id === drop.dept)?.zones.filter((z) => z.kind === "project" && z.space).map((z) => z.space) ?? [];
+          setShared("hq.org", reorderProjects(shared("hq.org"), drop.dept, drop.from, drop.to, drop.place, shown));
+        }
+        if (drop?.kind === "move") {
+          const space = spaces().find((s) => s.id === drop.space);
+          if (space) setShared("hq.org", moveSpace(shared("hq.org"), space.id, drop.dept, naturalDept(space)));
+        }
         cx.notify();
       })
       .child(v_flex().id("hq-tree").flex_1().min_h(0).overflow_y_scrollbar().py(6).children(

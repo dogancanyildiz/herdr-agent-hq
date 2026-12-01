@@ -21,6 +21,19 @@ export function reorderDecision(drag, demo) {
 }
 
 /**
+ * A finished project-row drag in the sidebar: `{ kind: "reorder", dept, from, to, place }` inside its own
+ * department, `{ kind: "move", space, dept }` onto another one, or null (demo, a click, no target, itself).
+ * `drag` is { space, dept, moved, to: { dept, space?, after? } | null }.
+ */
+export function projectDropDecision(drag, demo) {
+  const to = drag?.to;
+  if (demo || !drag?.moved || !drag.space || !to?.dept) return null;
+  if (to.dept !== drag.dept) return { kind: "move", space: drag.space, dept: to.dept };
+  if (!to.space || to.space === drag.space) return null;
+  return { kind: "reorder", dept: drag.dept, from: drag.space, to: to.space, place: to.after ? "after" : "before" };
+}
+
+/**
  * The local space already on `folder` (as picked: trailing slashes ignored, compared both as picked and
  * with symlinks resolved). Spaces on another machine never match: the folder picker is local.
  */

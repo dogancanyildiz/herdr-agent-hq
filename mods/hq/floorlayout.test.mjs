@@ -161,12 +161,32 @@ test("drop hit test: anywhere in a department's column (room card or project car
 
 test("dropping decides the move; demo, no target or the same department never move", () => {
   const l = layoutFloor(model, order, 1400), p = model.zones.find((z) => z.id === "o1");
-  assert.equal(dropDecision({ project: p, target: "dept:sec", layout: l, demo: false }), "sec");
+  assert.deepEqual(dropDecision({ project: p, target: "dept:sec", layout: l, demo: false }), { kind: "move", dept: "sec" });
   assert.equal(dropDecision({ project: p, target: "dept:sec", layout: l, demo: true }), null);
   assert.equal(dropDecision({ project: p, target: null, layout: l, demo: false }), null);
   assert.equal(dropDecision({ project: p, target: "dept:ops", layout: l, demo: false }), null);
   assert.equal(dropDecision({ project: { ...p, space: null }, target: "dept:sec", layout: l, demo: false }), null);
   assert.equal(dropDecision({ project: model.zones[0], target: "dept:sec", layout: l, demo: false }), null);
+});
+
+test("dropping on another card of the same department reorders: before or after by the half of that card", () => {
+  const drop = (l, from, to, fx, fy) => {
+    const r = byId(l)[to], x = r.x + r.width * fx, y = r.y + r.height * fy;
+    return dropDecision({ project: model.zones.find((z) => z.id === from), target: zoneAt(l, x, y), layout: l, demo: false, x, y });
+  };
+  const wide = layoutFloor(model, order, 1400), z = byId(wide);
+  assert.ok(z.d1.y === z.d0.y && z.d1.width < col(wide, "development").width, "cards share a row here");
+  assert.deepEqual([drop(wide, "d0", "d1", 0.3, 0.9)?.kind, drop(wide, "d0", "d1", 0.3, 0.9)?.to, drop(wide, "d0", "d1", 0.3, 0.9)?.place], ["reorder", "s-d1", "before"], "left half, even low");
+  assert.equal(drop(wide, "d0", "d1", 0.7, 0.1)?.place, "after", "right half, even high");
+  assert.equal(drop(wide, "d0", "d0", 0.7, 0.5), null, "onto itself");
+  assert.equal(drop(wide, "d0", "dept:development", 0.5, 0.5), null, "its own room card");
+  assert.equal(drop(wide, "d0", "d1", 0.5, 0.5, true)?.rect.id, "d1");
+  assert.equal(dropDecision({ project: model.zones.find((z) => z.id === "d0"), target: "dept:development", layout: wide, demo: true, x: z.d1.x + 2, y: z.d1.y + 2 }), null, "demo");
+  const narrow = layoutFloor(model, order, 400), n = byId(narrow);
+  assert.ok(n.d1.width === col(narrow, "development").width, "one card per row here");
+  assert.equal(drop(narrow, "d0", "d1", 0.9, 0.3)?.place, "before", "upper half, even far right");
+  assert.equal(drop(narrow, "d0", "d1", 0.1, 0.7)?.place, "after", "lower half, even far left");
+  assert.deepEqual(drop(narrow, "d0", "o1", 0.5, 0.5), { kind: "move", dept: "ops" }, "another department's card still moves");
 });
 
 test("project desks sit 4 in a row when the card is wide, else 2 + 2 (never 3 + 1)", () => {

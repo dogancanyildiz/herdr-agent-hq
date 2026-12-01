@@ -1,9 +1,9 @@
 // Organisation model: spaces/agents/terminals → zones for the floor and tree.
 // buildOrg is pure (node --test); org() reads live herdr data after bindOrg().
-// Colours duplicated from kit.js so this file stays herdr-free for unit tests.
+// Ayu colours mirror kit.js so this file stays herdr-free for unit tests.
 import { FIXTURES } from "./fixtures.js";
 
-const P = { blue: "#89b4fa", peach: "#fab387", teal: "#94e2d5", mauve: "#cba6f7", pink: "#f5c2e7", yellow: "#f9e2af" };
+const P = { blue: "#59c2ff", peach: "#ff8f40", teal: "#95e6cb", mauve: "#d2a6ff", pink: "#f29668", yellow: "#ffb454" };
 const SERIES = [P.blue, P.peach, P.mauve, P.teal, P.pink, P.yellow];
 
 const STANDARD = ["Frontend", "Backend", "DevOps", "Test", "Docs"];

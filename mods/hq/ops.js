@@ -6,7 +6,7 @@ import { orgSources } from "./org.js";
 import { P, data, empty, page, card, headline, heat, pct, STATUS, swatch, cap } from "./kit.js";
 import { plot, area, line, grid, ring } from "./charts.js";
 import { pickAlert } from "./panels.js";
-import { metricValue, cpuSegments, alertMessage } from "./opsview.js";
+import { metricValue, cpuSegments, alertMessage, scheduledJobsEmpty } from "./opsview.js";
 import { t } from "./i18n/index.js";
 
 const JOB_COLORS = [P.blue, P.mauve, P.yellow, P.teal];
@@ -58,22 +58,19 @@ function strip(cells, colorOf) {
   );
 }
 
-function uptimeCard(machines, deploys) {
+function uptimeCard(machines) {
   const histColor = (h) => HIST[h] ?? P.green;
   const rows = (machines ?? []).map((m) =>
     h_flex().gap(10).items_center().mb(6)
       .child(div().w(96).flex_none().child(m.name === "thisComputer" || m.name === "bu Mac" ? t("status.thisComputer") : m.name))
       .child(div().flex_1().min_w(0).child(strip(m.history ?? Array(48).fill("ok"), histColor))));
-  const dep = h_flex().gap(10).items_center().mb(6)
-    .child(div().w(96).flex_none().child(t("ops.deployments")))
-    .child(div().flex_1().min_w(0).child(strip(deploys ?? Array(48).fill(0), (v) => (v ? P.blue : P.bg))));
   const ticks = h_flex().justify_between().ml(106).text_size(10).text_color(P.dim)
     .children([t("ops.24hAgo"), "18", "12", "6", t("ops.now")].map((t) => div().child(t)));
   const legend = h_flex().flex_wrap().gap(14).mt(8).text_size(11).text_color(P.mut).children(
-    [[t("ops.healthy"), P.green], [t("ops.warning"), P.yellow], [t("ops.outage"), P.red], [t("ops.deployment"), P.blue]].map(([l, c]) =>
+    [[t("ops.healthy"), P.green], [t("ops.warning"), P.yellow], [t("ops.outage"), P.red]].map(([l, c]) =>
       h_flex().gap(6).items_center().child(swatch(c)).child(l)),
   );
-  return v_flex().children([...rows, dep, ticks, legend]);
+  return v_flex().children([...rows, ticks, legend]);
 }
 
 function dutyRows(list) {
@@ -87,7 +84,7 @@ function dutyRows(list) {
 }
 
 function schedule(jobs) {
-  if (!jobs?.length) return div().text_color(P.dim).child(t("ops.noScheduledJobs"));
+  if (scheduledJobsEmpty(jobs)) return div().text_color(P.dim).child(t("ops.noScheduledJobs"));
   const flags = (jobs ?? []).map((j, i) => {
     const color = JOB_COLORS[i % JOB_COLORS.length];
     const left = Math.max(0, Math.min(100, ((j.in_hours ?? 0) / 24) * 100));
@@ -142,7 +139,7 @@ export default class Ops {
       ]),
       h_flex().gap(12).flex_wrap().children((d.machines ?? []).map(machineCard)),
       h_flex().gap(12).items_start().children([
-        card(t("ops.last24Hours"), cap(t("ops.eachCell30Minutes"), P.mut), uptimeCard(d.machines, d.deploys)).flex_1().min_w(0),
+        card(t("ops.last24Hours"), cap(t("ops.eachCell30Minutes"), P.mut), uptimeCard(d.machines)).flex_1().min_w(0),
         card(t("ops.duty"), null, dutyRows(duty)).flex_1().min_w(0),
       ]),
       card(t("ops.scheduledJobs"), cap(t("ops.next24Hours"), P.mut), schedule(d.jobs)),

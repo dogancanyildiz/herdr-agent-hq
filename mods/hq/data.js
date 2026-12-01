@@ -14,6 +14,7 @@ const JOBS = [
   { key: "rtk", script: "rtk.py", every: 2 * 60e3, timeout: 90000 },
   { key: "skills", script: "skills.py", every: 60e3, timeout: 180000 },
   { key: "ops", script: "ops.py", every: 30e3, timeout: 60000 },
+  { key: "opsJobs", script: "ops.py", every: 5 * 60e3, timeout: 15000 },
 ];
 
 // <pure>
@@ -274,6 +275,7 @@ export default class Data {
         if (window()?.visible === false) return;
         if (shared("hq.demo") === true) return;
         if (job.key === "ops") await this.collectOps(cx2);
+        else if (job.key === "opsJobs") await this.collectOpsJobs();
         else if (job.key === "tokens") await this.collectTokens(cx2, job);
         else await this.collectScript(cx2, job);
       } catch (e) {
@@ -337,10 +339,20 @@ export default class Data {
     this.publish("hq.ops", {
       at,
       machines: list,
-      deploys: Array(48).fill(0),
       alerts,
-      jobs: [],
+      jobs: shared("hq.ops")?.jobs ?? [],
     });
+  }
+
+  async collectOpsJobs() {
+    try {
+      const r = await exec("python3", ["-I", this.helper("ops.py"), "jobs"], { timeout: 12000 });
+      const out = JSON.parse((r.stdout || "").trim().split("\n").filter(Boolean).pop());
+      const jobs = Array.isArray(out) ? out : out?.jobs; // { jobs: [...] }; a bare list from an older helper too
+      this.publish("hq.ops", { ...(shared("hq.ops") || {}), at: Date.now(), jobs: Array.isArray(jobs) ? jobs : [] });
+    } catch {
+      this.publish("hq.ops", { ...(shared("hq.ops") || {}), at: Date.now(), jobs: [] });
+    }
   }
 
   async runOpsLocal() {

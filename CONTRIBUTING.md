@@ -9,10 +9,13 @@ Install the Herdr desktop app and Python 3, clone the repository, and run `./ins
 Before opening a pull request, run:
 
 ```sh
-node --test mods/hq/
+node --test 'mods/hq/*.test.mjs'
 (cd mods/hq/helpers && python3 -I -m unittest)
 herdr-app check mods/hq
 ```
+
+Every pull request runs the same unit tests and syntax checks in GitHub Actions (`.github/workflows/test.yml`).
+`herdr-app check` needs the desktop app, so run it locally before opening a PR.
 
 ## Code and translations
 

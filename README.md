@@ -34,6 +34,20 @@ The installer copies the mod, layout, theme, and `hq-send` helper to the Herdr c
 
 Choose a language on first run, or use **Brand menu → Language…** later. Translations live in `mods/hq/i18n/`; see [Translating](docs/TRANSLATING.md).
 
+### Key bindings (optional)
+
+`./install.sh --keys` adds `ctrl-shift-m` (voice prompt) for this layout only. It never replaces a key you already
+use. It is opt-in because Herdr stops adding its own new default shortcuts to a `keys.json` you have edited.
+
+### Platform support
+
+| Feature | macOS | Linux / Windows |
+|---|---|---|
+| Office, sidebar, Usage, Savings, Skillshare, Ops | yes | yes (Ops CPU uses `ps`; a machine without it shows "—") |
+| Voice prompt (ffmpeg `avfoundation` + whisper.cpp) | yes | hidden |
+| Spotify strip (AppleScript) | yes | hidden |
+| Dock badge for blocked agents | yes | where Herdr supports it |
+
 ## Organisation model
 
 The office is derived from live Herdr spaces and agent terminal labels; it keeps no separate project registry. Ops areas and remote machine areas go under Ops, the Development area is its common room, and other areas become Development projects. `org.role` sets an agent's role; otherwise the tab name supplies it. An agent tagged `org.role=lead` leads its area, or the first Claude agent does. `org.dept` and `org.project` override automatic placement. The organisation sidebar can create departments, assign projects, and move agents. Its shared assignments are stored as Herdr mod state; the mapping rules are described in [the data contract](docs/CONTRACT.md).
@@ -71,7 +85,7 @@ Install `hq-send` with the project installer to label the receiving terminal wit
 
 ```sh
 herdr-app check mods/hq
-node --test mods/hq/
+node --test 'mods/hq/*.test.mjs'
 (cd mods/hq/helpers && python3 -I -m unittest)
 ```
 

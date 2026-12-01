@@ -304,7 +304,7 @@ Palette: Ayu Dark (`kit.js` `P`).
 
 - `herdr-app check mods/hq`, `herdr-app check mods/hq-tabs` and `herdr-app check mods/hq-toast` each
   print `check passed`.
-- `node --test mods/hq/` passes (130 tests) and `(cd mods/hq/helpers && python3 -I -m unittest)` passes
+- `node --test 'mods/hq/*.test.mjs'` passes (130 tests) and `(cd mods/hq/helpers && python3 -I -m unittest)` passes
   (61 tests).
 - `herdr-app do layout.switch '{"name":"agent-hq"}'` shows the sidebar, nav, FLOOR screen and status bar;
   each of the six nav buttons shows its screen and highlights in amber.

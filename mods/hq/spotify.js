@@ -46,8 +46,13 @@ export const deniedOf = (r) => r?.code !== 0 && String(r?.stderr ?? "").includes
 
 const DENIED_RETRY = 15; // polls: a denial is checked again every ~30 s, not every 2 s
 
+// AppleScript drives the Spotify app: macOS only. Elsewhere the strip is not drawn and never polls.
+const onMac = () => window()?.platform === "macos";
+
 export class SpotifyStrip {
   init(cx) {
+    this.off = !checking() && !onMac();
+    if (this.off) return;
     this.track = checking()
       ? { state: "playing", name: t("spotify.sampleTrack"), artist: t("spotify.sampleArtist"), duration: 240000, position: 82000 }
       : { ...EMPTY, state: "closed" };
@@ -94,6 +99,7 @@ export class SpotifyStrip {
   }
 
   render() {
+    if (this.off) return div();
     if (this.track.state === "closed") return div().id("spotify-closed").flex_none().text_color(P.dim).child(t("spotify.closed"));
     if (this.track.state === "permission") {
       return div().id("spotify-permission").flex_none().text_color(P.yellow)

@@ -1,7 +1,10 @@
 import { div } from "gpui-kit";
-import { agents, checking, exec, focused, home, notify, run, setShared, shared, spaces } from "herdr";
+import { agents, checking, exec, focused, home, notify, run, setShared, shared, spaces, window } from "herdr";
+
 import { P } from "./kit.js";
 import { t, lang } from "./i18n/index.js";
+// Recording uses ffmpeg avfoundation: macOS only. Elsewhere the buttons are not drawn.
+const voiceAvailable = () => checking() || window()?.platform === "macos";
 
 // <pure>
 export function voicePrompt(spaceNames = [], agentNames = []) {
@@ -194,6 +197,7 @@ export function toggleVoice(terminal, cx) {
 
 export async function voiceCommand(cx, req) {
   if (shared("hq.demo") === true) return;
+  if (!voiceAvailable()) return; // key binding on a non-macOS machine: nothing to record with
   await reconcile();
   const request = req ?? { terminal: focused()?.terminal };
   if (req && shared("hq.voiceReq")?.at === req.at) setShared("hq.voiceReq", null);
@@ -201,6 +205,7 @@ export async function voiceCommand(cx, req) {
 }
 
 export function voiceButton(terminal, pane) {
+  if (!voiceAvailable()) return div();
   const current = state(), active = current?.terminal === terminal;
   const recording = active && current.status === "recording";
   const label = recording ? `● ${Math.floor((Date.now() - current.started) / 1000)}s` : active ? "…" : "🎤";
@@ -230,6 +235,7 @@ export const targetAgent = () => {
 /** Status bar: always there. Idle voice records for the focused agent; while recording it shows the time
  *  and stops on click, whatever screen or tab is shown. */
 export function voiceStatusButton() {
+  if (!voiceAvailable()) return div();
   const current = state();
   const rec = current && ["recording", "starting"].includes(current.status);
   const busy = current?.status === "transcribing" || current?.status === "stopping";

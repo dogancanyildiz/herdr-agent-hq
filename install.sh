@@ -18,4 +18,27 @@ rm -f "$HOME/.local/bin/hq-send" # never write through a symlink left there
 cp "$SRC/bin/hq-send" "$HOME/.local/bin/hq-send"
 chmod +x "$HOME/.local/bin/hq-send"
 mkdir -p "$HOME_DIR/themes" && cp "$SRC/themes/agent-hq.json" "$HOME_DIR/themes/agent-hq.json"
+# Key bindings are opt-in: editing keys.json makes it yours, and Herdr then stops adding its own new defaults.
+if [ "${1:-}" = "--keys" ]; then
+  python3 -I - "$SRC/keys.json" "$HOME_DIR/keys.json" <<'PY'
+import json, os, sys
+ours, path = json.load(open(sys.argv[1])), sys.argv[2]
+mine = json.load(open(path)) if os.path.exists(path) else {}
+added, kept = [], []
+for section, binds in ours.items():
+    have = mine.setdefault(section, {})
+    for key, action in binds.items():
+        if key not in have:
+            have[key] = action; added.append(f"{section} {key} -> {action}")
+        elif have[key] != action:
+            kept.append(f"{section} {key} is already {have[key]} (not replaced)")
+if added:
+    json.dump(mine, open(path, "w"), indent=2, ensure_ascii=False); open(path, "a").write("\n")
+for line in added: print("added:", line)
+for line in kept: print("kept:", line)
+if not added and not kept: print("key bindings already present")
+PY
+else
+  echo "key bindings: run ./install.sh --keys to add ctrl-shift-m (voice) for this layout"
+fi
 echo "installed into $HOME_DIR"

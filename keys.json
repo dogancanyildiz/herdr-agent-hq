@@ -1,0 +1,5 @@
+{
+  "layout:agent-hq": {
+    "ctrl-shift-m": "hq.voice"
+  }
+}

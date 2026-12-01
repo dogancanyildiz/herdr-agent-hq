@@ -14,6 +14,9 @@ node --test mods/hq/
 herdr-app check mods/hq
 ```
 
+Every pull request runs the same unit tests and syntax checks in GitHub Actions (`.github/workflows/test.yml`).
+`herdr-app check` needs the desktop app, so run it locally before opening a PR.
+
 ## Code and translations
 
 - Keep the existing structure and avoid dependencies. Python helpers use only the standard library and run with `python3 -I`.

@@ -34,6 +34,21 @@ Kurucu modu, yerleşimi, temayı ve `hq-send` yardımcısını Herdr yapılandı
 
 İlk açılışta dil seçin veya daha sonra **Marka menüsü → Language…** yolunu kullanın. Çeviriler `mods/hq/i18n/` altındadır; [Çeviri rehberine](docs/TRANSLATING.md) bakın.
 
+### Kısayollar (isteğe bağlı)
+
+`./install.sh --keys`, yalnız bu yerleşimde geçerli `ctrl-shift-m` (sesle istem) kısayolunu ekler. Zaten
+kullandığın bir tuşu hiçbir zaman değiştirmez. İsteğe bağlıdır, çünkü Herdr düzenlenmiş bir `keys.json`'a kendi yeni
+varsayılan kısayollarını artık eklemez.
+
+### Platform desteği
+
+| Özellik | macOS | Linux / Windows |
+|---|---|---|
+| Ofis, kenar çubuğu, Kullanım, Tasarruf, Skillshare, Ops | var | var (Ops CPU'su `ps` kullanır; olmayan makinede "—") |
+| Sesle istem (ffmpeg `avfoundation` + whisper.cpp) | var | gizli |
+| Spotify şeridi (AppleScript) | var | gizli |
+| Bekleyen ajan için Dock rozeti | var | Herdr'ın desteklediği yerde |
+
 ## Organizasyon modeli
 
 Ofis, Herdr'ın canlı alanlarından ve ajan terminal etiketlerinden oluşturulur; ayrı bir proje kaydı tutmaz. Ops alanları ve uzak makine alanları Ops altına, Development alanı ortak odasına, diğer alanlar Development projelerine girer. `org.role` ajanın rolünü belirler; yoksa sekme adı kullanılır. `org.role=lead` etiketli ajan alanı yönetir; yoksa ilk Claude ajanı yönetir. `org.dept` ve `org.project` otomatik yerleşimi geçersiz kılar. Organizasyon kenar çubuğundan bölüm oluşturabilir, proje atayabilir ve ajan taşıyabilirsiniz. Ortak atamalar Herdr mod durumunda tutulur; eşleme kuralları [veri sözleşmesinde](docs/CONTRACT.md) açıklanır.

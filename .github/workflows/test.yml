@@ -25,7 +25,7 @@ jobs:
             node --check "$f" || exit 1
           done
       - name: Unit tests (JavaScript)
-        run: node --test 'mods/hq/*.test.mjs'
+        run: node --test 'mods/**/*.test.mjs'
       - name: Unit tests (Python helpers)
         working-directory: mods/hq/helpers
         run: python3 -I -m unittest

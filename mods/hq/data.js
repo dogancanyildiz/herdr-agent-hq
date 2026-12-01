@@ -9,12 +9,12 @@ const OPS_KEY = "hq.ops.hist";
 const LAST_OK_KEY = "hq.lastOkAt";
 
 const JOBS = [
+  { key: "opsJobs", script: "ops.py", every: 5 * 60e3, timeout: 15000 },
   { key: "quota", script: "quota.py", every: 5 * 60e3, timeout: 120000 },
   { key: "tokens", script: "tokens.py", every: 5 * 60e3, timeout: 180000 },
   { key: "rtk", script: "rtk.py", every: 2 * 60e3, timeout: 90000 },
   { key: "skills", script: "skills.py", every: 60e3, timeout: 180000 },
   { key: "ops", script: "ops.py", every: 30e3, timeout: 60000 },
-  { key: "opsJobs", script: "ops.py", every: 5 * 60e3, timeout: 15000 },
 ];
 
 // <pure>
@@ -231,6 +231,7 @@ export default class Data {
     this.busy = false;
     this.lastOkAt = loadLastOkAt();
     this.range = shared("hq.range") || "7d";
+    this.visible = window()?.visible !== false;
     for (const job of JOBS) {
       cx.timer.every(job.every, (cx2) => this.enqueue(job, cx2));
     }
@@ -238,6 +239,9 @@ export default class Data {
       this.enqueue(job, cx);
     }
     cx.timer.every(2000, (cx2) => {
+      const visible = window()?.visible !== false;
+      if (visible && !this.visible) for (const job of JOBS) this.enqueue(job, cx2);
+      this.visible = visible;
       const r = shared("hq.range") || "7d";
       if (r !== this.range) {
         this.range = r;
@@ -336,11 +340,12 @@ export default class Data {
     }
 
     saveOpsState(st);
+    const currentOps = shared("hq.ops");
     this.publish("hq.ops", {
       at,
       machines: list,
       alerts,
-      jobs: shared("hq.ops")?.jobs ?? [],
+      ...(currentOps?.jobs === undefined ? {} : { jobs: currentOps.jobs }),
     });
   }
 
@@ -348,10 +353,12 @@ export default class Data {
     try {
       const r = await exec("python3", ["-I", this.helper("ops.py"), "jobs"], { timeout: 12000 });
       const out = JSON.parse((r.stdout || "").trim().split("\n").filter(Boolean).pop());
+      if (out?.error) return;
       const jobs = Array.isArray(out) ? out : out?.jobs; // { jobs: [...] }; a bare list from an older helper too
-      this.publish("hq.ops", { ...(shared("hq.ops") || {}), at: Date.now(), jobs: Array.isArray(jobs) ? jobs : [] });
+      if (!Array.isArray(jobs)) return;
+      this.publish("hq.ops", { ...(shared("hq.ops") || {}), jobs });
     } catch {
-      this.publish("hq.ops", { ...(shared("hq.ops") || {}), at: Date.now(), jobs: [] });
+      // Keep the last successful schedule and timestamp.
     }
   }
 

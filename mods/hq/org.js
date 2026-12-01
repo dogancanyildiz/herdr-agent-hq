@@ -4,7 +4,7 @@
 import { FIXTURES } from "./fixtures.js";
 
 const P = { blue: "#59c2ff", peach: "#ff8f40", teal: "#95e6cb", mauve: "#d2a6ff", pink: "#f29668", yellow: "#ffb454" };
-const SERIES = [P.blue, P.peach, P.mauve, P.teal, P.pink, P.yellow];
+export const SERIES = [P.blue, P.peach, P.mauve, P.teal, P.pink, P.yellow];
 
 const STANDARD = ["Frontend", "Backend", "DevOps", "Test", "Docs"];
 const TAB_ROLES = {

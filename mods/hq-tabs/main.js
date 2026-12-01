@@ -2,6 +2,7 @@ import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, run, openOverlay, window, shared, layout, settings } from "herdr";
 import { P } from "./palette.js";
+import { closeTabClick } from "./interaction.js";
 const STRINGS = { en: { files: "Files", changes: "Changes" }, tr: { files: "Dosyalar", changes: "Değişiklikler" } };
 const text = (key) => (STRINGS[shared("hq.lang")] ?? STRINGS.en)[key];
 
@@ -187,7 +188,7 @@ export default class Tabs extends View {
         .when(c.status === "blocked", el => el.child(status("!", t.blocked)))
         .when(c.status === "done", el => el.child(status("✓", t.done)))
         .when(c.active, el => el.child(div().id(`close-${c.id}`).flex_none().relative().w(CLOSE_HIT_SIZE).h(CLOSE_HIT_SIZE).flex().items_center().justify_center().cursor_pointer().on_mouse_down("left", stop)
-          .on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); })
+          .on_click((_e, cx) => closeTabClick(cx, () => run("tab.close", { id: c.id })))
           .children([cross(t.muted, 8)])));
     };
     const root = layout(), sidebar = find(root, "sidebar"), w = window();

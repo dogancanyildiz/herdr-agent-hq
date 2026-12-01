@@ -52,3 +52,32 @@ test("Data.mergeMachine uses markFor for its history mark", () => {
   const body = method("mergeMachine", "countOnMachine");
   assert.match(body, /const mark = markFor\(snap\);/);
 });
+
+test("Data.collectOpsJobs keeps the prior schedule and timestamp after helper failure", async () => {
+  const body = method("collectOpsJobs", "runOpsLocal");
+  const previous = { jobs: [{ name: "nightly" }], at: 123 };
+  const collect = fn(["exec", "JSON", "shared", "Date"], "", body, true)(async () => { throw new Error("helper failed"); }, JSON, () => previous, Date);
+  const writes = [];
+  await collect.call({ helper: () => "/helper/ops.py", publish: (...args) => writes.push(args) });
+  assert.deepEqual(writes, []);
+  assert.deepEqual(previous, { jobs: [{ name: "nightly" }], at: 123 });
+});
+
+test("Data.collectOps preserves jobs when refreshing machine data", async () => {
+  const body = method("collectOps", "collectOpsJobs");
+  const prevJobs = [{ name: "nightly", in_hours: 2 }];
+  let value;
+  const collect = fn(["loadOpsState", "machines", "shared", "saveOpsState", "Date"], "", body, true)(
+    () => ({ machines: {} }), () => [], () => ({ jobs: prevJobs }), () => {}, Date);
+  await collect.call({ runOpsLocal: async () => ({}), mergeMachine() {}, publish: (_key, v) => { value = v; } });
+  assert.deepEqual(value.jobs, prevJobs);
+});
+
+test("Data.collectOps leaves jobs uncollected until the first successful collection", async () => {
+  const body = method("collectOps", "collectOpsJobs");
+  let value;
+  const collect = fn(["loadOpsState", "machines", "shared", "saveOpsState", "Date"], "", body, true)(
+    () => ({ machines: {} }), () => [], () => undefined, () => {}, Date);
+  await collect.call({ runOpsLocal: async () => ({}), mergeMachine() {}, publish: (_key, v) => { value = v; } });
+  assert.equal(Object.hasOwn(value, "jobs"), false);
+});

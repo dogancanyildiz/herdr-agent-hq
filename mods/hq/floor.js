@@ -10,6 +10,7 @@ import { P, STATUS, heat, num, pct, data, page, bar, cap, weeklyOf } from "./kit
 import { bindOrg, org, orgSources } from "./org.js";
 import { show } from "./nav.js";
 import { speciesOf, mood, duckMood, duckWidth } from "./pets.js";
+import { floorWaitMs } from "./floor-wait.js";
 import { openAgentMenu } from "./agentmenu.js";
 import { t, lang } from "./i18n/index.js";
 
@@ -337,6 +338,7 @@ function needsBanner(needs) {
 export default class Floor {
   init() {
     this.floorW = 980;
+    this.firstSeen = new Map();
   }
 
   render() {
@@ -367,9 +369,11 @@ export default class Floor {
     const live = new Map(sources.map((a) => [a.address, a.pane_name || a.space_name || a.tab_name || a.address]));
     const tabsById = new Map(spaces().flatMap((s) => s.tabs).map((tab) => [tab.id, tab]));
     const demo = shared("hq.demo") === true;
-    const waits = new Map(sources.map((a) => [a.address, demo
-      ? a.status_wait_ms ?? 0
-      : Math.max(0, Date.now() - (tabsById.get(a.tab)?.changed_at ?? Date.now()))]));
+    const now = Date.now();
+    const waits = new Map(sources.map((a) => {
+      if (!this.firstSeen.has(a.address)) this.firstSeen.set(a.address, now);
+      return [a.address, demo ? a.status_wait_ms ?? 0 : floorWaitMs(tabsById.get(a.tab)?.changed_at, now, this.firstSeen.get(a.address))];
+    }));
     const peers = new Map();
     const add = (at, other, active) => {
       const list = peers.get(at) ?? [];

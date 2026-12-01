@@ -82,8 +82,8 @@ test("a space with no agent still gets a room, with open desks to start at", () 
   const m = buildOrg({ spaces: [a], agents: [], terminals: [] });
   const z = m.zones.find((x) => x.name === "bos-proje");
   assert.equal(z.space, "sp1");
-  assert.deepEqual(z.seats.map((s) => [s.role, s.agent]), [["Frontend", null], ["Backend", null], ["Docs", null], ["more", null]]);
-  assert.deepEqual(z.seats.at(-1).suggest, ["Test", "DevOps", "review"]);
+  assert.deepEqual(z.seats.map((s) => [s.role, s.agent]), [["Frontend", null], ["Backend", null], ["more", null]]);
+  assert.deepEqual(z.seats.at(-1).suggest, ["Test", "DevOps", "review", "Docs"]);
 });
 
 test("an added department with nothing in it is still listed", () => {

@@ -7,7 +7,7 @@ const P = { blue: "#59c2ff", peach: "#ff8f40", teal: "#95e6cb", mauve: "#d2a6ff"
 export const SERIES = [P.blue, P.peach, P.mauve, P.teal, P.pink, P.yellow];
 
 const STANDARD = ["Frontend", "Backend", "DevOps", "Test", "Docs"];
-export const OPEN_ROLES = ["Frontend", "Backend", "Docs"];
+export const OPEN_ROLES = ["Frontend", "Backend"];
 const MORE_ROLES = ["Test", "DevOps", "review"];
 const TAB_ROLES = {
   frontend: "Frontend", backend: "Backend", devops: "DevOps", test: "Test", docs: "Docs",

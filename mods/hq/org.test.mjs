@@ -164,16 +164,16 @@ describe("buildOrg", () => {
     const ops = zones.find((z) => z.id === "dept:ops");
     assert.deepEqual(ops.seats.filter((s) => !s.agent).map((s) => s.role), ["monitor"]);
 
-    // Every project, whatever its agent count: Frontend/Backend/Docs nobody holds, then "+" with the rest.
+    // Every project, whatever its agent count: Frontend/Backend nobody holds, then "+" with the rest (Docs among them).
     const vac = (id) => zones.find((z) => z.id === id).seats.filter((s) => !s.agent);
     const roles = (id) => vac(id).map((s) => s.role);
     const plus = (id) => vac(id).at(-1);
-    assert.deepEqual(roles("project:solo"), ["Frontend", "Backend", "Docs", "more"]);
-    assert.deepEqual(roles("project:fe-only"), ["Backend", "Docs", "more"]);
-    assert.deepEqual(roles("project:crew"), ["Docs", "more"]);
+    assert.deepEqual(roles("project:solo"), ["Frontend", "Backend", "more"]);
+    assert.deepEqual(roles("project:fe-only"), ["Backend", "more"]);
+    assert.deepEqual(roles("project:crew"), ["more"]);
     for (const id of ["project:solo", "project:fe-only", "project:crew"]) {
       assert.equal(plus(id).plus, true);
-      assert.deepEqual(plus(id).suggest, ["Test", "DevOps", "review"]);
+      assert.deepEqual(plus(id).suggest, ["Test", "DevOps", "review", "Docs"]);
     }
     assert.ok(!vac("dept:development").some((s) => s.plus), "department rooms have no + desk");
   });
@@ -185,7 +185,7 @@ describe("buildOrg", () => {
       term("x1", { "org.project": "ghost" })];
     const { zones } = buildOrg({ spaces, agents: [...agents, agent("x1", "s1", "full", "idle")], terminals });
     const full = zones.find((z) => z.id === "project:full");
-    assert.deepEqual(full.seats.filter((s) => s.plus)[0].suggest, ["DevOps"]);
+    assert.deepEqual(full.seats.filter((s) => s.plus)[0].suggest, ["DevOps", "Docs"]);
     const ghost = zones.find((z) => z.id === "project:ghost");
     assert.ok(ghost && !ghost.seats.some((s) => !s.agent), "a project without a space shows no open desks");
   });

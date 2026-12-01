@@ -1,5 +1,5 @@
 // Drives the real sidebar (Tree) through its own handlers with Herdr and gpui replaced by recording doubles
-// (test-stubs/): department header reordering and "choose existing folder…".
+// (test-stubs/): department header reordering, project row reordering/moving and "choose existing folder…".
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
@@ -9,7 +9,7 @@ registerHooks({ resolve: (spec, ctx, next) => stubs[spec] ? { url: new URL(`./te
 const H = (globalThis.__herdr = { shared: {}, spaces: [], agents: [], terminals: [], settings: { zoom: 1 }, calls: [] });
 const { default: Tree } = await import("./tree.js");
 const { walk } = await import("./test-stubs/gpui.mjs");
-const { reorderDecision, spaceForFolder } = await import("./treehelpers.js");
+const { reorderDecision, projectDropDecision, spaceForFolder } = await import("./treehelpers.js");
 
 const space = (id, name, folder = `/x/${name}`, extra = {}) => ({ id, name, folder, tabs: [], ...extra });
 const agent = (address, sp, name) => ({ address, space: sp, space_name: name, app: "claude-code", status: "idle", tab_name: "Claude Code", tab: null });
@@ -132,4 +132,96 @@ test("choose existing folder: a new space that never shows up is reported; demo 
   assert.ok(H.calls.some((c) => c[0] === "notify" && c[1].level === "error"), "openSpace found no space: error toast");
   world(); H.shared["hq.demo"] = true; await pick("/x/Development/kenet");
   assert.ok(!H.calls.some((c) => c[0] === "pickFolder" || (c[0] === "setShared" && c[1] === "hq.org")));
+});
+
+// Three projects under Development (kenet, web, api) for the row drags.
+function projects() {
+  world();
+  H.spaces.push(space("sw", "web", "/x/Development/web"), space("sa", "api", "/x/Development/api"));
+  H.agents.push(agent("a5", "sw", "web"), agent("a6", "sa", "api"));
+  H.terminals = H.agents.map((a) => ({ address: a.address, labels: {} }));
+}
+const devRows = (tree) => [...walk(tree)].map((n) => String(n.props.id ?? "")).filter((id) => /^tree-project:/.test(id));
+
+/** Press on row `from`, move `dist` px, then over row (or header) `to` in its upper/lower half; release. */
+function dragRow(from, to, { after = false, leave = false, esc = false, dist = 10 } = {}) {
+  const t = new Tree(); t.init({}, cx());
+  let tree = t.render(cx());
+  byId(tree, `tree-${from}`).handlers.on_mouse_down[0]({ button: "left", position: { x: 50, y: 100 } }, cx()); // [0] is the left press, [1] the right click
+  owner(tree, "on_window_mouse_move").handlers.on_window_mouse_move[0]({ position: { x: 50, y: 100 + dist }, pressed_button: "left" }, cx());
+  tree = t.render(cx());
+  if (to) {
+    const el = byId(tree, `tree-${to}`);
+    el.handlers.on_hover?.forEach((h) => h(true, cx()));
+    el.handlers.on_mouse_move?.forEach((h) => h({ position: { x: 50, y: 0 }, local_position: { x: 10, y: after ? 20 : 4 }, bounds: { x: 0, y: 0, width: 200, height: 28 }, pressed_button: "left" }, cx()));
+    if (leave) el.handlers.on_hover.forEach((h) => h(false, cx()));
+  }
+  tree = t.render(cx());
+  if (esc) owner(tree, "on_key_down").handlers.on_key_down[0]({ key: "escape" }, cx());
+  owner(tree, "on_window_mouse_up").handlers.on_window_mouse_up[0]({ button: "left", position: { x: 50, y: 0 } }, cx());
+  return { t, tree: t.render(cx()) };
+}
+
+test("project row drag: reorders inside its department before/after, and the sidebar shows the new order", () => {
+  projects();
+  const fresh = new Tree(); fresh.init({}, cx());
+  assert.deepEqual(devRows(fresh.render(cx())), ["tree-project:kenet", "tree-project:web", "tree-project:api"]);
+  const { tree } = dragRow("project:api", "project:kenet");
+  assert.deepEqual(H.shared["hq.org"].projectOrder.development, ["sa", "sk", "sw"]);
+  assert.deepEqual(devRows(tree), ["tree-project:api", "tree-project:kenet", "tree-project:web"]);
+  assert.deepEqual(H.shared["hq.org"].assign, { sdes: "design" }, "assign untouched");
+  projects(); dragRow("project:kenet", "project:web", { after: true });
+  assert.deepEqual(H.shared["hq.org"].projectOrder.development, ["sw", "sk", "sa"]);
+});
+
+test("project row drag: the highlight edge shows the landing side", () => {
+  projects();
+  const t = new Tree(); t.init({}, cx());
+  let tree = t.render(cx());
+  byId(tree, "tree-project:kenet").handlers.on_mouse_down[0]({ button: "left", position: { x: 50, y: 100 } }, cx());
+  owner(tree, "on_window_mouse_move").handlers.on_window_mouse_move[0]({ position: { x: 50, y: 120 }, pressed_button: "left" }, cx());
+  for (const [y, edge] of [[4, "border_t"], [20, "border_b"]]) {
+    byId(t.render(cx()), "tree-project:api").handlers.on_mouse_move[0]({ position: { x: 0, y: 0 }, local_position: { x: 0, y }, bounds: { width: 200, height: 28 } }, cx());
+    const row = byId(t.render(cx()), "tree-project:api");
+    assert.ok(edge in row.props && !((edge === "border_t" ? "border_b" : "border_t") in row.props), edge);
+  }
+});
+
+test("project row drag: over another department's header or rows it moves there", () => {
+  projects(); dragRow("project:kenet", "dept-ops");
+  assert.equal(H.shared["hq.org"].assign.sk, "ops");
+  projects(); dragRow("project:kenet", "dept:design", { after: true });
+  assert.equal(H.shared["hq.org"].assign.sk, "design", "onto another department's room row");
+});
+
+test("project row drag writes nothing: a click (and it still selects), off every row, Esc, onto itself, its own room, demo", () => {
+  projects(); dragRow("project:kenet", "project:api", { dist: 3 });
+  assert.equal(writes().length, 0, "click");
+  for (const [why, opts, to] of [["off every row", { leave: true }, "project:api"], ["Esc", { esc: true }, "project:api"],
+    ["onto itself", {}, "project:kenet"], ["its own room", {}, "dept:development"], ["its own header", {}, "dept-development"]]) {
+    projects(); dragRow("project:kenet", to, opts);
+    assert.equal(writes().length, 0, why);
+  }
+  projects();
+  const t = new Tree(); t.init({}, cx());
+  byId(t.render(cx()), "tree-project:kenet").handlers.on_click[0]({}, cx());
+  assert.ok(H.calls.some((c) => c[0] === "run" && c[1] === "space.select" && c[2].id === "sk"), "a click selects the space");
+  projects(); H.shared["hq.demo"] = true;
+  const d = new Tree(); d.init({}, cx());
+  const row = [...walk(d.render(cx()))].find((n) => String(n.props.id).startsWith("tree-project:"));
+  assert.equal(row.handlers.on_mouse_down.length, 1, "demo: only the right click, no drag press");
+  d.dragProj = { space: "sk", dept: "development", moved: true, to: { dept: "ops" } };
+  owner(d.render(cx()), "on_window_mouse_up").handlers.on_window_mouse_up[0]({ button: "left" }, cx());
+  assert.equal(writes().length, 0, "demo: a drag in flight never writes");
+});
+
+test("projectDropDecision", () => {
+  const d = { space: "a", dept: "dev", moved: true, to: { dept: "dev", space: "b", after: true } };
+  assert.deepEqual(projectDropDecision(d, false), { kind: "reorder", dept: "dev", from: "a", to: "b", place: "after" });
+  assert.deepEqual(projectDropDecision({ ...d, to: { dept: "ops" } }, false), { kind: "move", space: "a", dept: "ops" });
+  assert.equal(projectDropDecision(d, true), null);
+  assert.equal(projectDropDecision({ ...d, moved: false }, false), null);
+  assert.equal(projectDropDecision({ ...d, to: null }, false), null);
+  assert.equal(projectDropDecision({ ...d, to: { dept: "dev" } }, false), null);
+  assert.equal(projectDropDecision({ ...d, to: { dept: "dev", space: "a" } }, false), null);
 });

@@ -1,5 +1,6 @@
 // What the sidebar saves about the organisation, kept in shared("hq.org"):
-//   { departments: [{ id, name, color }], assign: { [spaceId]: departmentId } }
+//   { departments: [{ id, name, color }], assign: { [spaceId]: departmentId }, order: [deptId…],
+//     projectOrder: { [deptId]: [spaceId…] } }
 // These are pure: each returns the next store. The caller does the setShared.
 
 const COLORS = ["#d2a6ff", "#f29668", "#aad94c", "#ffb454", "#95e6cb"];
@@ -17,7 +18,33 @@ const clean = (store) => ({
   assign: store?.assign && typeof store.assign === "object" && !Array.isArray(store.assign)
     ? Object.fromEntries(Object.entries(store.assign).filter(([, v]) => typeof v === "string" && v)) : {},
   ...(Array.isArray(store?.order) ? { order: store.order.filter((id) => typeof id === "string") } : {}),
+  ...(store?.projectOrder && typeof store.projectOrder === "object" && !Array.isArray(store.projectOrder)
+    ? { projectOrder: Object.fromEntries(Object.entries(store.projectOrder).filter(([, v]) => Array.isArray(v))
+        .map(([k, v]) => [k, v.filter((id) => typeof id === "string" && id)])) } : {}),
 });
+
+/** `projects` (zones with `.space`) of one department in the saved order; unsaved ones follow in their given order. */
+export function projectsInOrder(store, deptId, projects) {
+  const saved = clean(store).projectOrder?.[deptId] ?? [];
+  const rank = (p) => { const i = saved.indexOf(p?.space); return i < 0 ? saved.length : i; };
+  return projects.map((p, i) => [p, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([p]) => p);
+}
+
+// Moves project `fromId` right before (or after) `toId` inside `deptId`'s list. Views pass the space ids as
+// shown (`shown`), so projects never saved before keep their place; ids not in the list change nothing.
+// Saved ids that are not shown right now (a closed space, an offline machine) keep their slots.
+export function reorderProjects(store, deptId, fromId, toId, place = "before", shown = null) {
+  const s = clean(store), saved = s.projectOrder?.[deptId] ?? [];
+  const list = (shown ?? saved).filter((id) => typeof id === "string" && id);
+  if (!fromId || fromId === toId || !list.includes(toId)) return s;
+  const rest = list.filter((id) => id !== fromId);
+  rest.splice(rest.indexOf(toId) + (place === "after" ? 1 : 0), 0, fromId);
+  // Walk the saved list: a shown id's slot takes the next id of the new shown order, a hidden id stays put.
+  const queue = [...rest], inShown = new Set(rest), merged = [];
+  for (const id of saved) merged.push(inShown.has(id) ? queue.shift() : id);
+  merged.push(...queue);
+  return { ...s, projectOrder: { ...s.projectOrder, [deptId]: merged } };
+}
 
 export function departmentOrder(store, model) {
   const ids = model.departments.map((d) => d.id), saved = clean(store).order ?? [];
@@ -68,6 +95,7 @@ export function removeDepartment(store, id) {
     departments: s.departments.filter((d) => d.id !== id),
     assign: Object.fromEntries(Object.entries(s.assign).filter(([, dept]) => dept !== id)),
     ...(s.order ? { order: s.order.filter((dept) => dept !== id) } : {}),
+    ...(s.projectOrder ? { projectOrder: Object.fromEntries(Object.entries(s.projectOrder).filter(([dept]) => dept !== id)) } : {}),
   };
 }
 
@@ -77,6 +105,11 @@ export function moveSpace(store, spaceId, deptId, natural) {
   if (!spaceId) return s;
   const assign = { ...s.assign };
   if (!deptId || deptId === natural) delete assign[spaceId]; else assign[spaceId] = deptId;
-  return { ...s, assign };
+  if (!s.projectOrder) return { ...s, assign };
+  // It leaves the other saved lists and goes last in its new department's list (when that one is saved).
+  const dept = deptId || natural, projectOrder = {};
+  for (const [k, ids] of Object.entries(s.projectOrder)) projectOrder[k] = k === dept ? ids : ids.filter((id) => id !== spaceId);
+  if (dept && projectOrder[dept] && !projectOrder[dept].includes(spaceId)) projectOrder[dept] = [...projectOrder[dept], spaceId];
+  return { ...s, assign, projectOrder };
 }
 

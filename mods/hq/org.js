@@ -2,6 +2,7 @@
 // buildOrg is pure (node --test); org() reads live herdr data after bindOrg().
 // Ayu colours mirror kit.js so this file stays herdr-free for unit tests.
 import { FIXTURES } from "./fixtures.js";
+import { projectsInOrder } from "./orgstore.js";
 
 const P = { blue: "#59c2ff", peach: "#ff8f40", teal: "#95e6cb", mauve: "#d2a6ff", pink: "#f29668", yellow: "#ffb454" };
 export const SERIES = [P.blue, P.peach, P.mauve, P.teal, P.pink, P.yellow];
@@ -93,10 +94,10 @@ export function org() {
 /**
  * One config from the optional file (hq-org.json) and what the sidebar saved in
  * shared("hq.org"). Wrong shapes are dropped, never thrown on: this runs during render.
- * Shape: { departments: [{ id, name, color?, match? }], assign: { [spaceId]: deptId } }.
+ * Shape: { departments: [{ id, name, color?, match? }], assign: { [spaceId]: deptId }, projectOrder: { [deptId]: [spaceId] } }.
  */
 export function mergeConfig(file, store) {
-  const depts = [], seen = new Set(), assign = {};
+  const depts = [], seen = new Set(), assign = {}, projectOrder = {};
   for (const src of [file, store]) {
     if (!src || typeof src !== "object") continue;
     for (const d of Array.isArray(src.departments) ? src.departments : []) {
@@ -110,8 +111,12 @@ export function mergeConfig(file, store) {
     if (a && typeof a === "object" && !Array.isArray(a)) {
       for (const [k, v] of Object.entries(a)) if (typeof v === "string" && v) assign[k] = v;
     }
+    const po = src.projectOrder;
+    if (po && typeof po === "object" && !Array.isArray(po)) {
+      for (const [k, v] of Object.entries(po)) if (Array.isArray(v)) projectOrder[k] = v.filter((id) => typeof id === "string" && id);
+    }
   }
-  return { departments: depts, assign };
+  return { departments: depts, assign, projectOrder };
 }
 
 /** The department a space falls into by the rules alone (no manual assignment). */
@@ -526,7 +531,13 @@ export function buildOrg({ spaces = [], agents = [], terminals = [], config: raw
   }
   const filled = (z) => z.seats.filter((s) => s.agent).length;
   const projects = [...zones].filter(([id]) => id.startsWith("project:")).map(([, z]) => z);
-  projects.map((z, i) => [z, i]).sort((a, b) => filled(b[0]) - filled(a[0]) || a[1] - b[1]).forEach(([z]) => out.push(cleanZone(z)));
+  // Then, per department, the order the person saved (hq.org projectOrder); unsaved projects keep that default.
+  const byDept = new Map();
+  for (const [z] of projects.map((z, i) => [z, i]).sort((a, b) => filled(b[0]) - filled(a[0]) || a[1] - b[1])) {
+    if (!byDept.has(z.dept)) byDept.set(z.dept, []);
+    byDept.get(z.dept).push(z);
+  }
+  for (const [dept, list] of byDept) for (const z of projectsInOrder(config, dept, list)) out.push(cleanZone(z));
 
   // Departments in display order, for the sidebar and the "move to" menu.
   const departments = [

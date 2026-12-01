@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addDepartment, removeDepartment, moveSpace, slug, emptyStore, reorderDepartments, departmentOrder } from "./orgstore.js";
+import { addDepartment, removeDepartment, moveSpace, slug, emptyStore, reorderDepartments, departmentOrder, reorderProjects, projectsInOrder } from "./orgstore.js";
 import { buildOrg, mergeConfig } from "./org.js";
+import { departmentZones } from "./treehelpers.js";
+import { layoutFloor } from "./floorlayout.js";
 
 test("adding a department gives it a slug id and ignores blanks, duplicates and built-in names", () => {
   let s = addDepartment(emptyStore(), "  Müşteri İşleri ");
@@ -47,8 +49,8 @@ test("department order preserves legacy order, reorders built-ins, and appends m
 });
 
 test("a wrong-shaped store or file never throws and yields an empty config", () => {
-  for (const bad of [null, 7, "x", { departments: {} }, { departments: [null, 3, {}] }, { assign: [] }, { assign: { a: 1 } }]) {
-    assert.deepEqual(mergeConfig(bad, bad), { departments: [], assign: {} });
+  for (const bad of [null, 7, "x", { departments: {} }, { departments: [null, 3, {}] }, { assign: [] }, { assign: { a: 1 } }, { projectOrder: [] }, { projectOrder: 5 }]) {
+    assert.deepEqual(mergeConfig(bad, bad), { departments: [], assign: {}, projectOrder: {} });
     assert.doesNotThrow(() => buildOrg({ spaces: [], agents: [], terminals: [], config: bad }));
     assert.deepEqual(removeDepartment(bad, "x"), { departments: [], assign: {} });
   }
@@ -126,4 +128,69 @@ test("two spaces with the same name in different folders get a card each; a proj
   assert.equal(of("a1").dept, "development");
   assert.equal(of("a3").id, of("a1").id, "org.project=web resolves to the first web");
   assert.ok(m.zones.some((z) => z.id === "project:api"), "unique names keep their plain id");
+});
+
+const P = (...ids) => ids.map((id) => ({ space: id }));
+const ids = (list) => list.map((p) => p.space);
+
+test("projectsInOrder: saved order first, unknown and new projects after in their given order, missing ids ignored", () => {
+  const list = P("a", "b", "c", "d");
+  assert.deepEqual(ids(projectsInOrder({}, "development", list)), ["a", "b", "c", "d"], "legacy store: today's order");
+  assert.deepEqual(ids(projectsInOrder({ projectOrder: 7 }, "development", list)), ["a", "b", "c", "d"], "wrong shape");
+  const store = { projectOrder: { development: ["c", "gone", "a"], ops: ["d"] } };
+  assert.deepEqual(ids(projectsInOrder(store, "development", list)), ["c", "a", "b", "d"]);
+  assert.deepEqual(ids(projectsInOrder(store, "development", P("d", "b", "a", "c"))), ["c", "a", "d", "b"], "unsaved keep their relative order");
+  assert.deepEqual(ids(projectsInOrder(store, "development", list)), ids(projectsInOrder(store, "development", list)), "deterministic");
+  assert.deepEqual(ids(projectsInOrder(store, "sec", list)), ["a", "b", "c", "d"], "a department with no list");
+});
+
+test("reorderProjects: before/after inside the shown list; never loses departments, order or assign", () => {
+  const base = { departments: [{ id: "sec", name: "Sec" }], assign: { x: "sec" }, order: ["ops", "development", "sec"] };
+  const shown = ["a", "b", "c"];
+  let s = reorderProjects(base, "development", "c", "a", "before", shown);
+  assert.deepEqual(s.projectOrder.development, ["c", "a", "b"]);
+  assert.deepEqual([s.departments, s.assign, s.order], [base.departments, base.assign, base.order]);
+  s = reorderProjects(s, "development", "c", "b", "after");
+  assert.deepEqual(s.projectOrder.development, ["a", "b", "c"], "the saved list when nothing is shown");
+  assert.deepEqual(reorderProjects(s, "development", "c", "zz", "after").projectOrder.development, ["a", "b", "c"], "unknown target: no change");
+  assert.deepEqual(reorderProjects(s, "development", "a", "a", "after").projectOrder.development, ["a", "b", "c"], "onto itself");
+  assert.deepEqual(reorderProjects(s, "development", "new", "b", "before").projectOrder.development, ["a", "new", "b", "c"], "a new id is placed");
+  assert.deepEqual(removeDepartment({ ...s, projectOrder: { ...s.projectOrder, sec: ["x"] } }, "sec").projectOrder, { development: ["a", "b", "c"] });
+});
+
+test("moving a project to another department drops it from the old list and appends it to the new one", () => {
+  const s = { assign: {}, projectOrder: { development: ["a", "b"], ops: ["o"] } };
+  const m = moveSpace(s, "a", "ops", "development");
+  assert.deepEqual(m.projectOrder, { development: ["b"], ops: ["o", "a"] });
+  assert.equal(m.assign.a, "ops");
+  assert.deepEqual(moveSpace(m, "a", "development", "development").projectOrder, { development: ["b", "a"], ops: ["o"] }, "back home: natural");
+  assert.deepEqual(moveSpace(s, "a", "development", "development").projectOrder, s.projectOrder, "the same department keeps its place");
+  assert.deepEqual(moveSpace(s, "a", "sec", "development").projectOrder, { development: ["b"], ops: ["o"] }, "no saved list there: default order");
+  assert.equal(moveSpace({ assign: {} }, "a", "ops", "development").projectOrder, undefined, "legacy store stays legacy");
+});
+
+test("the sidebar and the floor list a department's projects in the same saved order", () => {
+  const spaces = ["p1", "p2", "p3"].map((n) => space(`s${n}`, n));
+  const agents = spaces.map((s, i) => agent(`a${i}`, s));
+  const terminals = agents.map((a) => ({ address: a.address, labels: {} }));
+  const projects = (m) => m.zones.filter((z) => z.kind === "project" && z.dept === "development").map((z) => z.space);
+  const plain = buildOrg({ spaces, agents, terminals, config: {} });
+  const config = reorderProjects({}, "development", "sp3", "sp1", "before", projects(plain));
+  const m = buildOrg({ spaces, agents, terminals, config });
+  const tree = departmentZones(m.zones, "development").filter((z) => z.kind === "project").map((z) => z.space);
+  const room = { id: "dept:development", kind: "dept", dept: "development", name: "Development", seats: [], racks: [] }; // floor.js adds empty rooms
+  const floor = layoutFloor({ zones: [...m.zones, room] }, ["development", "ops"], 1200).zones.filter((r) => r.kind === "project").map((r) => r.space);
+  assert.deepEqual(tree, ["sp3", "sp1", "sp2"]);
+  assert.deepEqual(floor, tree);
+  assert.deepEqual(projects(plain), ["sp1", "sp2", "sp3"], "legacy: today's order");
+});
+
+test("reordering keeps the saved slot of a project that is not shown right now", () => {
+  const store = { departments: [], assign: {}, projectOrder: { development: ["A", "B", "C"] } };
+  // C's space is closed: only A and B are shown. Move A after B.
+  const next = reorderProjects(store, "development", "A", "B", "after", ["A", "B"]);
+  assert.deepEqual(next.projectOrder.development, ["B", "A", "C"]);
+  // A hidden id in the middle stays in the middle.
+  const mid = reorderProjects({ departments: [], assign: {}, projectOrder: { development: ["A", "H", "B"] } }, "development", "B", "A", "before", ["A", "B"]);
+  assert.deepEqual(mid.projectOrder.development, ["B", "H", "A"]);
 });

@@ -111,7 +111,10 @@ outside every column cancels; demo mode never writes. The drag listeners sit on 
 from window `position` only (the press gives the floor's window origin); a window listener's
 `local_position` is measured from its own element, not the floor area. The page's `ScrollHandle` offset
 change since the press is added on every move and again at release, so scrolling the long centre column
-while holding a card keeps the drop under the pointer. Only cards of projects with a space can be dragged. The move is the space's assignment only:
+while holding a card keeps the drop under the pointer. Dropped on another card of its own department, the card
+reorders instead (`reorderProjects`, `hq.org.projectOrder`): before or after that card by the half the pointer is
+in — left/right when the column holds several cards per row, top/bottom when one — shown by a 4px accent bar in
+the gap on that side; elsewhere in its own column nothing happens. Only cards of projects with a space can be dragged. The move is the space's assignment only:
 agents someone placed elsewhere by hand (`org.dept`/`org.project` labels, e.g. the lounge or another
 project) stay where they are. A seated desk is 104×124px: chair `#5a6673`, monitor 36×26 with a 4px frame and
 three status-coloured code lines, desk `#b08968` / top `#d4a57c` / legs `#7f5f48`, the agent figure
@@ -171,6 +174,15 @@ lights one of its four windows blue per working agent (up to four).
   the floor's columns. "Choose existing folder…" files a space already on that folder (trailing slashes
   ignored, symlinks resolved with `realpath`) under the department; a department room's folder is only
   selected (toast), and a space that never appears gives an error toast.
+- Sidebar: drag a project row (4px threshold, Esc cancels, a press under it is still a click that selects the
+  space). Over another project row of its own department it reorders (`hq.org.projectOrder`): upper half
+  before, lower half after, shown by an accent edge on that side. Over another department's header or rows it
+  moves there (`moveSpace`, the header lights up). Its own header or room row, or released off every row,
+  writes nothing; demo mode never writes. The ▸, ⇄ and right click keep working.
+- Project order (`hq.org.projectOrder: { [deptId]: [spaceId…] }`) is applied in `org()`, so the sidebar and
+  the floor show the same order. Projects missing from a list follow in the default order (busiest first);
+  unknown ids are ignored; a move drops the project from the old list and appends it to the new one (when
+  that department has a list); a store without it keeps the default order.
 - Floor: drag a project card onto a department's column to move it there; click a desk → WORK and `agent.focus`; right-click → the agent move popup; click an empty desk (or the "+" desk, which first asks for a role) →
   hire popup (280×320) listing installed agents (`knownAgents()`), which starts one in that space and
   labels it `org.role=<seat>`.

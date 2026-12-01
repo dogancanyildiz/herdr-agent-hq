@@ -170,3 +170,26 @@ test("demo mode: a drop that somehow ends never writes hq.org", () => {
   f.endDrag(cx());
   assert.ok(!H.calls.some((c) => c[0] === "setShared"));
 });
+
+test("dropping on another card of its own department reorders, by the half of the card; the marker shows it", () => {
+  for (const [half, want] of [[0.25, ["sp", "sk"]], [0.75, ["sk", "sp"]]]) {
+    world();
+    const f = new Floor(); f.init({}, cx()); f.render(cx());
+    const to = f.layout.zones.find((r) => r.id === "project:kenet"), col = f.layout.columns.find((c) => c.dept === "development");
+    // Left/right half when cards share a row, else top/bottom.
+    const drop = to.width < col.width ? { x: to.x + to.width * half, y: to.y + to.height / 2 } : { x: to.x + to.width / 2, y: to.y + to.height * half };
+    const { tree } = drag("project:pafa-web", "project:kenet", { drop });
+    assert.deepEqual(H.shared["hq.org"].projectOrder?.development, want, `half ${half}`);
+    assert.deepEqual(H.shared["hq.org"].assign, {}, "a reorder never moves");
+    const shown = f.layout && [...walk(tree)].map((n) => String(n.props.id ?? "")).filter((id) => /^floor-zone-project:/.test(id));
+    assert.deepEqual(shown.map((id) => ({ "floor-zone-project:kenet": "sk", "floor-zone-project:pafa-web": "sp" })[id]), want, "the floor shows the new order");
+  }
+  world();
+  const f = new Floor(); f.init({}, cx()); f.render(cx());
+  const from = f.layout.zones.find((r) => r.id === "project:kenet"), to = f.layout.zones.find((r) => r.id === "project:pafa-web");
+  f.startDrag({ position: { x: 300 + from.x, y: 250 + from.y }, local_position: { x: 0, y: 0 } }, from, cx());
+  f.moveDrag({ position: { x: 300 + to.x + 5, y: 250 + to.y + 5 }, pressed_button: "left" }, cx());
+  assert.ok(byId(f.render(cx()), "floor-insert"), "insertion marker while over a card of the same column");
+  f.moveDrag({ position: { x: 300 + 2, y: 250 + 2 }, pressed_button: "left" }, cx());
+  assert.equal(byId(f.render(cx()), "floor-insert"), undefined, "no marker off the column");
+});

@@ -11,7 +11,7 @@ Herdr Agent HQ is a Herdr desktop app mod and layout for seeing coding agents as
 | Screen | What it shows |
 |---|---|
 | Work | Herdr terminals, tabs, panels, files, and changes, with agent role and status in pane headers. |
-| Company | Department columns: the first department in the middle, the others to its left and right; each column is the department's room card with its own decor, then its project cards. A meeting strip runs across the top, the lounge across the bottom; agent terminals are desks. Drag a project card onto another department's column to move it. |
+| Company | Department columns: the first department in the middle, the others to its left and right; each column is the department's room card with its own decor, then its project cards. A meeting strip runs across the top, the lounge across the bottom; agent terminals are desks. Drag a project card onto another department's column to move it, or onto another card of its own department to reorder; the sidebar shows the same order. |
 | Usage | Claude, Codex, and Antigravity quota windows and forecasts, plus tokens and estimated API list-price costs by project, day, and model. |
 | Savings | Tokens saved by [rtk](https://github.com/rtk-ai/rtk), by command and agent. |
 | Skillshare | Skill distribution, installed skills by agent, and their context cost. |
@@ -50,7 +50,7 @@ use. It is opt-in because Herdr stops adding its own new default shortcuts to a 
 
 ## Organisation model
 
-The office is derived from live Herdr spaces and agent terminal labels; it keeps no separate project registry. Ops areas and remote machine areas go under Ops, the Development area is its common room, and other areas become Development projects. `org.role` sets an agent's role; otherwise the tab name supplies it. An agent tagged `org.role=lead` leads its area, or the first Claude agent does. `org.dept` and `org.project` override automatic placement. The organisation sidebar can create departments, reorder them by dragging their headers (the order sets the Company floor's centre and wings), assign projects, and move agents. Its shared assignments are stored as Herdr mod state; the mapping rules are described in [the data contract](docs/CONTRACT.md).
+The office is derived from live Herdr spaces and agent terminal labels; it keeps no separate project registry. Ops areas and remote machine areas go under Ops, the Development area is its common room, and other areas become Development projects. `org.role` sets an agent's role; otherwise the tab name supplies it. An agent tagged `org.role=lead` leads its area, or the first Claude agent does. `org.dept` and `org.project` override automatic placement. The organisation sidebar can create departments, reorder them by dragging their headers (the order sets the Company floor's centre and wings), assign projects, drag project rows to reorder them within a department or move them to another, and move agents. Its shared assignments are stored as Herdr mod state; the mapping rules are described in [the data contract](docs/CONTRACT.md).
 
 ## Data and privacy
 

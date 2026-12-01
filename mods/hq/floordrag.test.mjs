@@ -13,6 +13,7 @@ const { walk } = await import("./test-stubs/gpui.mjs");
 const space = (id, name) => ({ id, name, folder: `/x/${name}`, tabs: [] });
 const agent = (address, sp, name) => ({ address, space: sp, space_name: name, app: "claude-code", status: "idle", tab_name: "Claude Code", tab: null });
 function world({ zoom = 1, store = { departments: [], assign: {} } } = {}) {
+  globalThis.__scrollY = 0;
   H.spaces = [space("sdev", "Development"), space("sops", "Ops"), space("sk", "kenet"), space("sp", "pafa-web")];
   H.agents = [agent("a1", "sdev", "Development"), agent("a2", "sops", "Ops"), agent("a3", "sk", "kenet"), agent("a4", "sp", "pafa-web")];
   H.terminals = H.agents.map((a) => ({ address: a.address, labels: {} }));
@@ -74,15 +75,13 @@ test("zoom and a scrolled page do not move the drop target", () => {
   }
 });
 
-test("labelled agents are cleared through hq.relabel so the drop takes effect", () => {
+test("a drop never rewrites agents' labels: only the space assignment is written", () => {
   world();
-  H.terminals = H.terminals.map((t) => t.address === "a3" ? { ...t, labels: { "org.dept": "development" } } : t);
+  H.terminals = H.terminals.map((t) => t.address === "a3" ? { ...t, labels: { "org.dept": "shared" } } : t);
   drag("project:kenet", "dept:ops");
   assert.equal(H.shared["hq.org"].assign?.sk, "ops");
-  assert.deepEqual(H.shared["hq.relabel"]?.terminals, ["a3"]);
-  world();
-  drag("project:kenet", "dept:ops");
-  assert.equal(H.shared["hq.relabel"], undefined, "no request when nothing is labelled");
+  assert.deepEqual(H.calls.filter((c) => c[0] === "setShared").map((c) => c[1]), ["hq.org"]);
+  assert.ok(!H.calls.some((c) => c[0] === "hc"), "no hc label");
 });
 
 test("no write: dropping on empty floor, on its own department, or in demo mode", () => {
@@ -114,4 +113,60 @@ test("Esc and a release outside the window cancel", () => {
   owner(tree, "on_window_mouse_move").handlers.on_window_mouse_move[0]({ position: { x: 400, y: 300 } }, cx());
   assert.equal(f.drag, null, "a move without the left button ends the drag");
   assert.ok(!H.calls.some((c) => c[0] === "setShared" && c[1] === "hq.org"));
+});
+
+test("scrolling the page mid-drag keeps the drop under the pointer", () => {
+  // A project low in the centre column, Ops at the top: press with the page scrolled down by S, scroll back to
+  // the top while holding the card, then move onto Ops and release. On screen the floor's top moves down by S.
+  for (const release of ["after a move", "without moving after the scroll"]) {
+    world();
+    H.spaces.push(...["p1", "p2", "p3", "p4", "p5", "p6"].map((n) => space(`s${n}`, n)));
+    H.agents.push(...["p1", "p2", "p3", "p4", "p5", "p6"].map((n, i) => agent(`b${i}`, `s${n}`, n)));
+    H.terminals = H.agents.map((a) => ({ address: a.address, labels: {} }));
+    const f = new Floor(); f.init({}, cx());
+    let tree = f.render(cx());
+    const zones = f.layout.zones, ops = zones.find((r) => r.id === "dept:ops");
+    const low = zones.filter((r) => r.kind === "project" && r.dept === "development").sort((a, b) => b.y - a.y)[0];
+    const S = low.y - 100, top = 250; // scrolled so the low card is near the top of the view
+    globalThis.__scrollY = S;
+    const at = (p, scroll) => ({ x: 300 + p.x, y: top - scroll + p.y }); // window position of floor point p
+    owner(tree, "on_mouse_down") && byId(tree, `floor-zone-${low.id}`).handlers.on_mouse_down[0]({ button: "left", position: at({ x: low.x + 20, y: low.y + 10 }, S), local_position: { x: 20, y: 10 } }, cx());
+    const move = (p, scroll) => owner(tree, "on_window_mouse_move").handlers.on_window_mouse_move[0]({ position: at(p, scroll), pressed_button: "left" }, cx());
+    move({ x: low.x + 60, y: low.y + 40 }, S);
+    globalThis.__scrollY = 0; // the person scrolls up to see Ops
+    const target = { x: ops.x + ops.width / 2, y: ops.y + ops.height / 2 };
+    if (release === "after a move") move(target, 0);
+    else {
+      // The pointer already sits where Ops will be on screen; then the page scrolls under it, no further move.
+      globalThis.__scrollY = S;
+      owner(tree, "on_window_mouse_move").handlers.on_window_mouse_move[0]({ position: at(target, 0), pressed_button: "left" }, cx());
+      globalThis.__scrollY = 0;
+    }
+    tree = f.render(cx());
+    owner(tree, "on_window_mouse_up").handlers.on_window_mouse_up[0]({ button: "left", position: at(target, 0) }, cx());
+    assert.equal(H.shared["hq.org"].assign?.[`s${low.id.slice(8)}`], "ops", release);
+  }
+});
+
+test("a click is not a drag: under 4 px of movement nothing moves and nothing is written", () => {
+  world();
+  const f = new Floor(); f.init({}, cx());
+  const tree = f.render(cx()), r = f.layout.zones.find((z) => z.id === "project:kenet"), ops = f.layout.zones.find((z) => z.id === "dept:ops");
+  byId(tree, "floor-zone-project:kenet").handlers.on_mouse_down[0]({ button: "left", position: { x: 300 + r.x, y: 250 + r.y }, local_position: { x: 0, y: 0 } }, cx());
+  owner(tree, "on_window_mouse_move").handlers.on_window_mouse_move[0]({ position: { x: 303 + r.x, y: 250 + r.y }, pressed_button: "left" }, cx());
+  assert.equal(f.drag.moved, false);
+  owner(tree, "on_window_mouse_up").handlers.on_window_mouse_up[0]({ button: "left", position: { x: 300 + ops.x + 5, y: 250 + ops.y + 5 } }, cx());
+  assert.ok(!H.calls.some((c) => c[0] === "setShared"), "a click writes nothing");
+});
+
+test("demo mode: a drop that somehow ends never writes hq.org", () => {
+  world();
+  const f = new Floor(); f.init({}, cx());
+  f.render(cx());
+  const r = f.layout.zones.find((z) => z.id === "project:kenet"), ops = f.layout.zones.find((z) => z.id === "dept:ops");
+  f.startDrag({ position: { x: 300 + r.x, y: 250 + r.y }, local_position: { x: 0, y: 0 } }, r, cx());
+  f.moveDrag({ position: { x: 300 + ops.x + 9, y: 250 + ops.y + 9 }, pressed_button: "left" }, cx());
+  H.shared["hq.demo"] = true; // demo switched on mid-drag
+  f.endDrag(cx());
+  assert.ok(!H.calls.some((c) => c[0] === "setShared"));
 });

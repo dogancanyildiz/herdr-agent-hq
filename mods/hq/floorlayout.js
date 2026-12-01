@@ -70,18 +70,21 @@ export function layoutFloor(model, order, width) {
   if (meeting) { out.push({ id: meeting.id, kind: "shared", dept: "shared", x: MARGIN, y, width: avail, height: MEETING_H, perRow: 1 }); y += MEETING_H + GAP_Y; }
 
   // Rows of columns. The first row holds the centre (2 units) and as many wings (1 unit) as fit at WING_MIN;
-  // later rows hold wings only, at equal widths. One department per row when even that does not fit.
-  let rest = depts.slice(), first = true;
+  // later rows hold wings only, at equal widths, never wider than the row above's wings (a lone department in
+  // the last row keeps the wing width, centred). One department per row when even that does not fit.
+  let rest = depts.slice(), first = true, wing = Infinity;
   while (rest.length) {
     const units = (k) => (first && k > 1 ? k + 1 : k);
     let k = rest.length;
     while (k > 1 && (avail - (k - 1) * GAP_X) / units(k) < WING_MIN) k--;
-    const row = rest.slice(0, k), unit = (avail - (k - 1) * GAP_X) / units(k);
+    const row = rest.slice(0, k), unit = first ? (avail - (k - 1) * GAP_X) / units(k) : Math.min(wing, (avail - (k - 1) * GAP_X) / k);
+    if (!first || k > 1) wing = unit;
     // Display order, left to right: …, 4th, 2nd, centre, 3rd, 5th, … (in later rows: same, without a centre).
     const shown = first
       ? [...row.filter((_, i) => i % 2 === 1).reverse(), row[0], ...row.filter((_, i) => i > 0 && i % 2 === 0)]
       : [...row.filter((_, i) => i % 2 === 0).reverse(), ...row.filter((_, i) => i % 2 === 1)];
-    let x = MARGIN, bottom = y;
+    const rowW = first ? avail : k * Math.floor(unit) + (k - 1) * GAP_X;
+    let x = MARGIN + Math.max(0, Math.floor((avail - rowW) / 2)), bottom = y;
     for (const d of shown) {
       const w = Math.floor(first && d === row[0] && k > 1 ? 2 * unit : unit);
       const set = decorSet(themeOf({ id: d.dept, name: d.name }).items, w - 2 * CARD_PAD);

@@ -176,15 +176,6 @@ export class AgentMenu {
   }
 }
 
-/** Clears org.dept / org.project on the terminals in shared("hq.relabel") (a project dropped on the floor). */
-export async function clearOrgLabels(cx, req) {
-  if (shared("hq.demo") === true) return;
-  for (const terminal of Array.isArray(req?.terminals) ? req.terminals : []) {
-    const fail = hcFailMessage(await hc(["label", terminal, ...moveLabels("reset")]), t("agentMenu.labelFailed"));
-    if (fail) { notify({ title: t("agentMenu.moveFailed"), body: fail, level: "error" }); return; }
-  }
-}
-
 /** Runs a move request from shared("hq.move"); called by the nav copy. Errors become a toast. */
 export async function performMove(cx, req) {
   if (shared("hq.demo") === true) return;

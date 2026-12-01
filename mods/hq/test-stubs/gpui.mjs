@@ -21,6 +21,8 @@ const make = (tag) => {
 export const div = () => make("div"), h_flex = () => make("h_flex"), v_flex = () => make("v_flex"), svg = () => make("svg");
 export const PathBuilder = { fill: () => ({ move_to() { return this; }, line_to() { return this; }, close() { return this; } }) };
 export const Background = {};
+/** Scroll position double: a test sets `globalThis.__scrollY` to scroll every handle. */
+export const ScrollHandle = { new: () => ({ offset: () => ({ x: 0, y: globalThis.__scrollY ?? 0 }), scroll_to_item() {}, release() { return true; } }) };
 export class InputState { static new() { return { on() {}, value: () => "", set_value() {}, focus() {} }; } }
 export const Input = { new: () => make("input") };
 /** Depth-first walk over a recorded tree. */

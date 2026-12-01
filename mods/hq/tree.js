@@ -5,14 +5,14 @@
 
 import { div } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
-import { spaces, agents, terminals, focused, run, setAgentOrder, appHome, readTextFile, shared, setShared, openOverlay, closeOverlay, props, pickFolder } from "herdr";
+import { spaces, agents, terminals, focused, run, setAgentOrder, appHome, readTextFile, shared, setShared, openOverlay, closeOverlay, props, pickFolder, exec, notify } from "herdr";
 import { P, STATUS } from "./kit.js";
 import { bindOrg, org, orgSources, naturalDept } from "./org.js";
 import { addDepartment, removeDepartment, moveSpace, departmentOrder, reorderDepartments } from "./orgstore.js";
 import { show } from "./nav.js";
 import { openAgentMenu } from "./agentmenu.js";
 import { openSpace, devRoot, folderName } from "./spaceops.js";
-import { addedDepartment, departmentZones, visibleAgentSeats } from "./treehelpers.js";
+import { addedDepartment, departmentZones, visibleAgentSeats, reorderDecision, spaceForFolder } from "./treehelpers.js";
 import { t } from "./i18n/index.js";
 
 bindOrg({ spaces, agents, terminals, appHome, readTextFile, shared });
@@ -43,7 +43,8 @@ function agentOrder(model) {
 const openMove = (z) => { if (shared("hq.demo") === true) return; openOverlay({ mod: "hq", kind: "popup", width: 230, height: 300, props: { role: "move", space: z.space, name: z.name, current: z.dept } }); };
 
 export default class Tree {
-  init() {
+  init(_p, cx) {
+    this.handle = cx?.focus_handle?.() ?? null; // keyboard for Esc while a header is dragged
     this.adding = false;
     this.hover = null;
     this.open = new Set();
@@ -81,18 +82,23 @@ export default class Tree {
     cx.timer.after(40, () => this.projectInput.focus());
   }
 
-  // An existing folder becomes a project: a space already on that folder just moves to the department.
+  // An existing folder becomes a project: a space already on that folder (also through a symlink) just moves
+  // to the department. A department room's folder is only selected, never filed as a project.
   pickExisting(dept, cx) {
-    cx.spawn(async (cx) => {
+    if (shared("hq.demo") === true) return;
+    return cx.spawn(async (cx) => {
       const picked = await pickFolder({ prompt: t("tree.pickFolderPrompt") });
       if (!picked) return;
-      const folder = String(picked).replace(/\/+$/, "") || picked;
-      const known = spaces().find((s) => !s.machine && String(s.folder ?? "").replace(/\/+$/, "") === folder);
+      const folder = String(picked).replace(/\/+$/, "") || "/";
+      const r = await exec("realpath", [folder]).catch(() => null);
+      const known = spaceForFolder(spaces(), folder, r?.code === 0 ? String(r.stdout).trim() : null);
       if (known) {
-        setShared("hq.org", moveSpace(shared("hq.org"), known.id, dept, naturalDept(known)));
+        if (org().zones.some((z) => z.kind === "dept" && z.space === known.id)) notify({ title: t("tree.newProject"), body: t("tree.folderIsRoom", { name: known.name }), level: "info" });
+        else setShared("hq.org", moveSpace(shared("hq.org"), known.id, dept, naturalDept(known)));
         run("space.select", { id: known.id });
-      } else {
-        await openSpace(cx, { name: folder.split("/").pop() || folder, folder, dept });
+      } else if (!(await openSpace(cx, { name: folder.split("/").pop() || folder, folder, dept }))) {
+        notify({ title: t("tree.newProject"), body: t("tree.openFailed", { folder }), level: "error" });
+        return;
       }
       show("workview");
     });
@@ -161,13 +167,25 @@ export default class Tree {
 
     const head = (g) => {
       const hovered = this.hover === `dept-${g.id}`;
-      const dropHere = this.dragDept?.moved && this.dragDept.to === g.id && this.dragDept.from !== g.id;
+      const d = this.dragDept, dropHere = d?.moved && d.to === g.id && d.from !== g.id;
+      // The accent edge shows where the dragged header lands: above this one (upper half) or below it.
       return h_flex().id(`tree-dept-${g.id}`).px(12).pt(10).pb(4).gap(6).items_center()
         .when(!demo, (el) => el.cursor_grab())
-        .when(Boolean(dropHere), (el) => el.bg(P.line).border_t(2).border_color(P.accent))
-        .on_hover((h, cx) => { this.hover = h ? `dept-${g.id}` : (this.hover === `dept-${g.id}` ? null : this.hover); if (this.dragDept && h) this.dragDept.to = g.id; cx.notify(); })
-        // Drag a header onto another to reorder departments; the order drives the floor's centre and wings.
-        .on_mouse_down("left", (e, cx) => { if (demo) return; cx.stop_propagation(); this.dragDept = { from: g.id, to: g.id, x: e.position.x, y: e.position.y }; })
+        .when(Boolean(dropHere), (el) => el.bg(P.line).when(d.after, (e2) => e2.border_b(2)).when(!d.after, (e2) => e2.border_t(2)).border_color(P.accent))
+        .on_hover((h, cx) => {
+          this.hover = h ? `dept-${g.id}` : (this.hover === `dept-${g.id}` ? null : this.hover);
+          if (!h && this.dragDept?.to === g.id) this.dragDept.to = null; // left the header: no target
+          cx.notify();
+        })
+        // The target is the header under the pointer, before or after it by which half the pointer is in.
+        .on_mouse_move((e, cx) => {
+          const dd = this.dragDept;
+          if (!dd?.moved || !e.bounds) return;
+          const after = e.local_position.y > e.bounds.height / 2;
+          if (dd.to !== g.id || dd.after !== after) { dd.to = g.id; dd.after = after; cx.notify(); }
+        })
+        // Drag a header onto another to reorder departments; the order drives the floor's columns.
+        .on_mouse_down("left", (e, cx) => { if (demo) return; cx.stop_propagation(); this.dragDept = { from: g.id, to: null, after: false, x: e.position.x, y: e.position.y }; this.handle?.focus(); })
         .child(div().flex_1().min_w(0).truncate().font_semibold().text_color(g.color).child(g.name.toLocaleUpperCase(shared("hq.lang") === "tr" ? "tr" : "en")))
         .when(hovered && !demo, (el) => el.child(div().id(`tree-addproj-${g.id}`).px(4).text_color(P.mut).cursor_pointer()
           .tooltip(t("tree.addProject")).hover((s) => s.text_color(P.accent))
@@ -182,6 +200,8 @@ export default class Tree {
       div().id(id).h(24).flex().items_center().text_color(P.dim).cursor_pointer().hover((s) => s.text_color(P.fg)).on_click(action).child(label);
 
     return v_flex().size_full().bg(P.chrome).text_size(12).text_color(P.fg)
+      .when(Boolean(this.handle), (el) => el.track_focus(this.handle))
+      .on_key_down((e, cx) => { if (this.dragDept && (e.key === "escape" || e.keystroke === "escape")) { cx.stop_propagation(); this.dragDept = null; cx.notify(); } })
       .when(Boolean(this.dragDept?.moved), (el) => el.cursor_grabbing())
       .on_window_mouse_move((e, cx) => {
         const d = this.dragDept;
@@ -191,7 +211,8 @@ export default class Tree {
       })
       .on_window_mouse_up("left", (_e, cx) => {
         const d = this.dragDept; this.dragDept = null;
-        if (d?.moved && d.to !== d.from && !demo) setShared("hq.org", reorderDepartments({ ...(shared("hq.org") ?? {}), order }, d.from, d.to));
+        const move = reorderDecision(d, shared("hq.demo") === true);
+        if (move) setShared("hq.org", reorderDepartments({ ...(shared("hq.org") ?? {}), order }, move.from, move.to, move.after));
         cx.notify();
       })
       .child(v_flex().id("hq-tree").flex_1().min_h(0).overflow_y_scrollbar().py(6).children(

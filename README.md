@@ -11,7 +11,7 @@ Herdr Agent HQ is a Herdr desktop app mod and layout for seeing coding agents as
 | Screen | What it shows |
 |---|---|
 | Work | Herdr terminals, tabs, panels, files, and changes, with agent role and status in pane headers. |
-| Company | One open office: the first department in the centre, the others in left and right wings, each with its projects clustered beside it; agent terminals are desks. Drag a project onto a department to move it. |
+| Company | Department columns: the first department in the middle, the others to its left and right; each column is the department's room card with its own decor, then its project cards. A meeting strip runs across the top, the lounge across the bottom; agent terminals are desks. Drag a project card onto another department's column to move it. |
 | Usage | Claude, Codex, and Antigravity quota windows and forecasts, plus tokens and estimated API list-price costs by project, day, and model. |
 | Savings | Tokens saved by [rtk](https://github.com/rtk-ai/rtk), by command and agent. |
 | Skillshare | Skill distribution, installed skills by agent, and their context cost. |

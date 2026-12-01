@@ -53,7 +53,6 @@ export function decorItem(d) {
   return draw ? div().absolute().left(d.x).top(d.y).w(d.width).h(d.height).child(draw()) : null;
 }
 
-export const DECOR_KINDS = Object.keys(ITEMS);
 
 /**
  * The meeting strip (thin, full width): a long whiteboard on the wall with the "leads meet here" note,
@@ -75,12 +74,12 @@ export function meetingRoom(width, height, heading, sub) {
     r(boardX, 0, boardW, boardH, PAPER), r(boardX, 0, boardW, 3, METAL),
     ...stickies,
     r(boardX + boardW / 2, boardH / 2 - 4, Math.min(160, boardW / 5), 2, "#10141c"), r(boardX + boardW / 2, boardH / 2 + 4, Math.min(100, boardW / 7), 2, P.blue),
-    h_row(boardX + 10, Math.max(2, boardH / 2 - 8), heading, sub),
+    h_row(boardX + 10, Math.max(2, boardH / 2 - 8), Math.max(40, boardW - 130), heading, sub),
     ...chairs,
     r(tableX, tableY, tableW, 8, WOOD), r(tableX, tableY, tableW, 3, WOOD_TOP),
     ...plant(0), ...plant(width - 16));
 }
 
 // "Leads meet here · handoff, decisions, review" on one line of the whiteboard.
-const h_row = (x, y, heading, sub) => div().absolute().left(x).top(y).flex().gap(8).text_size(10).text_color("#10141c")
+const h_row = (x, y, w, heading, sub) => div().absolute().left(x).top(y).w(w).overflow_hidden().whitespace_nowrap().flex().gap(8).text_size(10).text_color("#10141c")
   .child(div().font_semibold().child(heading)).child(div().text_color("#3a4250").child(sub));

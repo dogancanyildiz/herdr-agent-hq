@@ -7,7 +7,7 @@ import { h_flex } from "gpui-base";
 import { layout, run, notify, shared, setShared, checking, spaces, panes, exec, window, openOverlay } from "herdr";
 import { P, num, pct, data, weeklyOf } from "./kit.js";
 import { gitInfo } from "./git.js";
-import { performMove, clearOrgLabels } from "./agentmenu.js";
+import { performMove } from "./agentmenu.js";
 import { reconcileVoice, resumeVoice, voiceCommand, voiceTick } from "./voice.js";
 import { t, lang } from "./i18n/index.js";
 
@@ -67,10 +67,10 @@ export default class Nav {
     // `hq.<command>` to only one copy of the mod, and that is not reliably this one. Requests older
     // than a few seconds are stale (left from before a reload) and are dropped, never run.
     // Key commands reach this nav the same way: main.js turns them into stamped requests (hq.demoReq).
-    this.seen = { voice: shared("hq.voiceReq")?.at ?? 0, move: shared("hq.move")?.at ?? 0, demo: shared("hq.demoReq")?.at ?? 0, relabel: shared("hq.relabel")?.at ?? 0 };
+    this.seen = { voice: shared("hq.voiceReq")?.at ?? 0, move: shared("hq.move")?.at ?? 0, demo: shared("hq.demoReq")?.at ?? 0 };
     const flipDemo = async () => setShared("hq.demo", shared("hq.demo") !== true);
     cx.timer.every(200, (cx) => {
-      for (const [kind, key, runIt] of [["voice", "hq.voiceReq", voiceCommand], ["move", "hq.move", performMove], ["demo", "hq.demoReq", flipDemo], ["relabel", "hq.relabel", clearOrgLabels]]) {
+      for (const [kind, key, runIt] of [["voice", "hq.voiceReq", voiceCommand], ["move", "hq.move", performMove], ["demo", "hq.demoReq", flipDemo]]) {
         const req = shared(key);
         if (!req?.at || req.at === this.seen[kind] || this.handling?.[kind]) continue;
         this.seen[kind] = req.at;

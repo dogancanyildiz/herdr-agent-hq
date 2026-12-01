@@ -24,15 +24,16 @@ export function departmentOrder(store, model) {
   return [...saved.filter((id) => ids.includes(id)), ...ids.filter((id) => !saved.includes(id))];
 }
 
-// `store.order` may already hold ids the store does not know (label-made departments); they are kept.
-export function reorderDepartments(store, fromId, toId) {
+// Moves `fromId` right before `toId` (or right after it with `after`). `store.order` may already hold ids
+// the store does not know (label-made departments); they are kept.
+export function reorderDepartments(store, fromId, toId, after = false) {
   const s = clean(store), saved = s.order ?? [];
   const ids = [...saved, ...["development", "ops", ...s.departments.map((d) => d.id)].filter((id) => !saved.includes(id))];
   if (fromId === toId) return s;
-  const from = ids.indexOf(fromId), to = ids.indexOf(toId);
-  if (from < 0 || to < 0) return s;
-  ids.splice(to, 0, ...ids.splice(from, 1));
-  return { ...s, order: ids };
+  if (!ids.includes(fromId) || !ids.includes(toId)) return s;
+  const rest = ids.filter((id) => id !== fromId);
+  rest.splice(rest.indexOf(toId) + (after ? 1 : 0), 0, fromId);
+  return { ...s, order: rest };
 }
 
 // "Müşteri İşleri" -> "musteri-isleri"; never a built-in id, never one already taken.
@@ -79,12 +80,3 @@ export function moveSpace(store, spaceId, deptId, natural) {
   return { ...s, assign };
 }
 
-/**
- * Agents in `spaceId` whose `org.dept` / `org.project` labels override where their space is filed. A space
- * moved on the floor only moves them once these labels are cleared.
- */
-export function labelledAgents(spaceId, agents, terminals) {
-  const labels = new Map((terminals ?? []).map((t) => [t.address, t.labels ?? {}]));
-  return (agents ?? []).filter((a) => a.space === spaceId)
-    .map((a) => a.address).filter((addr) => labels.get(addr)?.["org.dept"] || labels.get(addr)?.["org.project"]);
-}

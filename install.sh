@@ -4,7 +4,7 @@ set -eu
 HOME_DIR="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
 SRC="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$HOME_DIR/mods/hq"
-rsync -a --delete --exclude '__pycache__' "$SRC/mods/hq/" "$HOME_DIR/mods/hq/"
+rsync -a --delete --delete-excluded --exclude '__pycache__' --exclude 'test-stubs' "$SRC/mods/hq/" "$HOME_DIR/mods/hq/"
 for mod in hq-tabs hq-toast; do
   mkdir -p "$HOME_DIR/mods/$mod"
   rsync -a --delete "$SRC/mods/$mod/" "$HOME_DIR/mods/$mod/"

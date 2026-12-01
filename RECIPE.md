@@ -109,9 +109,11 @@ another department's column (its room card or any of its project cards): the car
 the target's room card lights up (`44` fill, accent border) and the drop calls `moveSpace`; Esc or a drop
 outside every column cancels; demo mode never writes. The drag listeners sit on the view's root and work
 from window `position` only (the press gives the floor's window origin); a window listener's
-`local_position` is measured from its own element, not the floor area. Agents of the dropped space that
-carry `org.dept`/`org.project` labels would keep it in place, so the drop also stamps `hq.relabel` and the
-nav copy clears those labels. A seated desk is 104×124px: chair `#5a6673`, monitor 36×26 with a 4px frame and
+`local_position` is measured from its own element, not the floor area. The page's `ScrollHandle` offset
+change since the press is added on every move and again at release, so scrolling the long centre column
+while holding a card keeps the drop under the pointer. Only cards of projects with a space can be dragged. The move is the space's assignment only:
+agents someone placed elsewhere by hand (`org.dept`/`org.project` labels, e.g. the lounge or another
+project) stay where they are. A seated desk is 104×124px: chair `#5a6673`, monitor 36×26 with a 4px frame and
 three status-coloured code lines, desk `#b08968` / top `#d4a57c` / legs `#7f5f48`, the agent figure
 36px tall, a name plate (role in caps, then name), a 4px context bar under it (green/yellow/red) and up to
 four 7×9 teal squares for sub-agents. Standing figures (lounge) are 70×104. Leads get a 14×6 yellow pixel
@@ -163,8 +165,12 @@ lights one of its four windows blue per working agent (up to four).
   max 24 chars, empty restores the default). Search → `mod.open {name: "picker"}`. Collapse icon → sidebar
   to 76px (macOS) or 44px, again → back to the saved width.
 - Footer: SETTINGS → `app.settings`; ADD MACHINE → `mod.open {name: "machine-add"}`.
-- Sidebar: drag a department header onto another to reorder departments (`hq.org.order`); the order drives
-  the floor's centre and wings.
+- Sidebar: drag a department header onto another to reorder departments (`hq.org.order`): over the upper
+  half of a header it lands before it, over the lower half after it, shown by an accent edge on that side.
+  Releasing off every header, Esc or a press under 4px cancels; demo mode never writes. The order drives
+  the floor's columns. "Choose existing folder…" files a space already on that folder (trailing slashes
+  ignored, symlinks resolved with `realpath`) under the department; a department room's folder is only
+  selected (toast), and a space that never appears gives an error toast.
 - Floor: drag a project card onto a department's column to move it there; click a desk → WORK and `agent.focus`; right-click → the agent move popup; click an empty desk (or the "+" desk, which first asks for a role) →
   hire popup (280×320) listing installed agents (`knownAgents()`), which starts one in that space and
   labels it `org.role=<seat>`.
@@ -266,10 +272,10 @@ with fixtures.
 | Key | Writer | Contents |
 |---|---|---|
 | `hq.quota`, `hq.tokens`, `hq.rtk`, `hq.skills`, `hq.ops` | `data` role only | `{at, ...}` or `{at, error}`; shapes in `docs/CONTRACT.md` and `fixtures.js` |
-| `hq.org` | sidebar, move popup | `{departments, assign}` |
+| `hq.org` | sidebar, move popup, floor drop | `{departments, assign, order?}`; `order` (department ids) is written by dragging sidebar headers |
 | `hq.brand`, `hq.range`, `hq.lang`, `hq.langPromptDismissed`, `hq.demo` | UI | person's choices |
 | `hq.voice` | voice | `{terminal, started, wav, pid, status}` |
-| `hq.voiceReq`, `hq.demoReq`, `hq.move`, `hq.relabel` | any copy | stamped requests `{..., at}` run by the nav copy (`hq.relabel`: `{terminals}` whose org.dept/org.project labels to clear after a floor drop) |
+| `hq.voiceReq`, `hq.demoReq`, `hq.move` | any copy | stamped requests `{..., at}` run by the nav copy |
 | `sidebar.width` | brand | width before collapsing |
 
 `localStorage`: `hq.ops.hist` (48 history marks and 60 CPU minutes per machine), `hq.lastOkAt`; in

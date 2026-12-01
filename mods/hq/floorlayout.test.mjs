@@ -60,6 +60,16 @@ test("narrow windows wrap columns into rows, centre first; very narrow is one co
   assert.equal(l.columns.filter((c) => c.y === dev.y).length, 2, "900 px: centre + one wing in the first row");
   for (const id of ["sec", "design", "sales"]) assert.ok(col(l, id).y > dev.y + dev.height, `${id} wraps below`);
   noOverlap(l);
+  // A lone department in the last row keeps the wing width of the row above, centred under the floor.
+  const twelve = { zones: [dept("development", 2), ...Array.from({ length: 11 }, (_, i) => dept(`w${i}`, 1))] };
+  const ids = twelve.zones.map((z) => z.dept), l12 = layoutFloor(twelve, ids, 1100);
+  const rows = [...new Set(l12.columns.map((c) => c.y))].map((y) => l12.columns.filter((c) => c.y === y));
+  const last = rows.at(-1), wingW = rows.at(-2)[0].width;
+  assert.ok(rows.length > 2 && last.length < rows.at(-2).length, "the 12-department floor ends with a short row");
+  for (const c of last) assert.equal(c.width, wingW, "no stretching in the last row");
+  const span = [Math.min(...last.map((c) => c.x)), Math.max(...last.map((c) => c.x + c.width))];
+  assert.ok(Math.abs((span[0] + span[1]) / 2 - 550) <= 1, "centred");
+  noOverlap(l12);
   const one = layoutFloor(model, order, 420);
   assert.deepEqual(one.columns.map((c) => c.dept), order, "one column in sidebar order, centre first");
   for (const c of one.columns) assert.equal(c.width, 420 - 2 * MARGIN);

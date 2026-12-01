@@ -6,7 +6,8 @@ export const setShared = (k, v) => { H.calls.push(["setShared", k, v]); H.shared
 export const spaces = () => H.spaces, agents = () => H.agents, terminals = () => H.terminals, panes = () => [];
 export const settings = () => H.settings, props = () => H.props ?? null, checking = () => false, window = () => ({ visible: true });
 export const appHome = () => null, readTextFile = null, home = () => "/tmp", layout = () => null, focused = () => null;
-export const run = log("run"), notify = log("notify"), exec = async () => ({ stdout: "{}" }), hc = async () => ({ stdout: "" });
+export const run = log("run"), notify = log("notify"), exec = async (...a) => { H.calls.push(["exec", ...a]); return H.exec?.(...a) ?? { code: 0, stdout: "{}" }; };
+export const hc = async (...a) => { H.calls.push(["hc", ...a]); return { code: 0, stdout: "" }; };
 export const openOverlay = log("openOverlay"), closeOverlay = log("closeOverlay"), setAgentOrder = log("setAgentOrder");
-export const knownAgents = async () => [], pickFolder = async () => null, updates = () => null, setBadge = log("setBadge");
+export const knownAgents = async () => [], pickFolder = async (...a) => { H.calls.push(["pickFolder", ...a]); return H.picked ?? null; }, updates = () => null, setBadge = log("setBadge");
 export const keys = () => [], nextCommand = () => new Promise(() => {});

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addDepartment, removeDepartment, moveSpace, slug, emptyStore, reorderDepartments, departmentOrder, labelledAgents } from "./orgstore.js";
+import { addDepartment, removeDepartment, moveSpace, slug, emptyStore, reorderDepartments, departmentOrder } from "./orgstore.js";
 import { buildOrg, mergeConfig } from "./org.js";
 
 test("adding a department gives it a slug id and ignores blanks, duplicates and built-in names", () => {
@@ -94,15 +94,36 @@ test("an added department with nothing in it is still listed", () => {
   assert.deepEqual(room.seats, [], "an empty department room offers no desk until someone works there");
 });
 
-test("org.dept labels pin a project: a drop only takes effect once they are cleared", () => {
-  const spaces = [space("sk", "kenet")];
+test("a dropped project moves by its space assignment; agents placed by hand keep their place", () => {
+  const spaces = [space("sk", "kenet"), space("so", "other")];
   const agents = [{ address: "a1", space: "sk", space_name: "kenet", app: "claude-code", status: "idle" }, { address: "a2", space: "sk", space_name: "kenet", app: "codex", status: "idle" }];
-  const labelled = [{ address: "a1", labels: { "org.dept": "development" } }, { address: "a2", labels: {} }];
   const store = moveSpace(emptyStore(), "sk", "ops", "development");
-  const deptOf = (terminals) => buildOrg({ spaces, agents, terminals, config: store }).zones.find((z) => z.seats.some((s) => s.agent?.address === "a1"))?.dept;
-  assert.equal(deptOf(labelled), "development", "the label wins over the assignment (the reported no-op)");
-  assert.deepEqual(labelledAgents("sk", agents, labelled), ["a1"]);
-  assert.deepEqual(labelledAgents("other", agents, labelled), []);
-  assert.deepEqual(labelledAgents("sk", agents, [{ address: "a1", labels: { "org.project": "x" } }]), ["a1"]);
-  assert.equal(deptOf([{ address: "a1", labels: {} }, { address: "a2", labels: {} }]), "ops", "labels cleared: the project moves");
+  const zoneOf = (m, addr) => m.zones.find((z) => z.seats.some((s) => s.agent?.address === addr && !s.stand));
+  for (const labels of [
+    { a1: { "org.dept": "development" }, a2: { "org.dept": "development" } },
+    { a1: { "org.dept": "development", "org.project": "kenet" }, a2: {} },
+    { a1: { "org.dept": "shared" }, a2: {} },
+    { a1: { "org.dept": "development", "org.project": "other" }, a2: {} },
+  ]) {
+    const terminals = agents.map((a) => ({ address: a.address, labels: labels[a.address] }));
+    const m = buildOrg({ spaces, agents, terminals, config: store });
+    assert.equal(m.zones.find((z) => z.id === "project:kenet").dept, "ops", JSON.stringify(labels));
+    if (labels.a1["org.dept"] === "shared") assert.equal(zoneOf(m, "a1").id, "shared", "a hand-placed agent stays in the lounge");
+    if (labels.a1["org.project"] === "other") assert.equal(zoneOf(m, "a1").id, "project:other", "…or in the other project");
+  }
+});
+
+test("two spaces with the same name in different folders get a card each; a project label picks the first", () => {
+  const spaces = [space("s1", "web", { folder: "/a/web" }), space("s2", "web", { folder: "/b/web" }), space("s3", "api")];
+  const agents = [{ address: "a1", space: "s1", space_name: "web", app: "claude-code", status: "idle" }, { address: "a2", space: "s2", space_name: "web", app: "claude-code", status: "idle" }, { address: "a3", space: "s3", space_name: "api", app: "codex", status: "idle" }];
+  const terminals = [{ address: "a1", labels: {} }, { address: "a2", labels: {} }, { address: "a3", labels: { "org.project": "web" } }];
+  const m = buildOrg({ spaces, agents, terminals, config: moveSpace(emptyStore(), "s2", "ops", "development") });
+  const webs = m.zones.filter((z) => z.kind === "project" && z.name === "web");
+  assert.deepEqual(webs.map((z) => z.space).sort(), ["s1", "s2"]);
+  const of = (addr) => m.zones.find((z) => z.seats.some((x) => x.agent?.address === addr && !x.stand));
+  assert.notEqual(of("a1").id, of("a2").id);
+  assert.equal(of("a2").dept, "ops", "moving one web does not move the other");
+  assert.equal(of("a1").dept, "development");
+  assert.equal(of("a3").id, of("a1").id, "org.project=web resolves to the first web");
+  assert.ok(m.zones.some((z) => z.id === "project:api"), "unique names keep their plain id");
 });

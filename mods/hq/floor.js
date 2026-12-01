@@ -1,14 +1,14 @@
 // ŞİRKET: shared pixel office + Hire popup for vacant desks.
 
 import { div } from "gpui-kit";
-import { h_flex, v_flex } from "gpui-base";
+import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import {
   spaces, agents, terminals, run, exec, hc, knownAgents, openOverlay, closeOverlay,
   props, checking, settings, appHome, readTextFile, shared, setShared,
 } from "herdr";
 import { P, STATUS, heat, num, pct, data, page, bar, cap, weeklyOf } from "./kit.js";
 import { bindOrg, org, orgSources, naturalDept } from "./org.js";
-import { departmentOrder, moveSpace, labelledAgents } from "./orgstore.js";
+import { departmentOrder, moveSpace } from "./orgstore.js";
 import { layoutFloor, zoneAt, dropDecision, CARD_TOP } from "./floorlayout.js";
 import { decorItem, meetingRoom } from "./decor.js";
 import { show } from "./nav.js";
@@ -295,6 +295,7 @@ export default class Floor {
     this.firstSeen = new Map();
     this.drag = null;
     this.handle = cx?.focus_handle?.() ?? null; // keyboard for Esc while dragging
+    this.scroll = ScrollHandle.new(); // the page's vertical scroll, so a drag survives scrolling
   }
 
   zoom() { return Number(settings()?.zoom) > 0 ? Number(settings().zoom) : 1; }
@@ -303,14 +304,15 @@ export default class Floor {
   // Floor coordinates come from window positions only: the press gives the floor's window origin (pointer
   // minus its offset inside the card minus the card's place), every move maps through it. Window
   // listeners' own `local_position` is not used: its box is not the floor area.
-  // shortcut: scrolling the page while holding a card shifts the origin; re-press to correct.
+  // Scrolling the page while holding a card moves the floor under a still pointer: the page scroll handle's
+  // change since the press is added back, on every move and again at release.
   startDrag(e, r, cx) {
     if (shared("hq.demo") === true || !e.local_position) return;
     cx.stop_propagation();
     const z = this.zoom(), ox = e.local_position.x / z, oy = e.local_position.y / z;
     this.drag = {
       id: r.id, ox, oy, sx: e.position.x, sy: e.position.y, moved: false, target: null,
-      origin: { x: e.position.x / z - ox - r.x, y: e.position.y / z - oy - r.y },
+      origin: { x: e.position.x / z - ox - r.x, y: e.position.y / z - oy - r.y }, scroll0: this.scrollY(),
     };
     this.handle?.focus();
   }
@@ -320,27 +322,31 @@ export default class Floor {
     if (!d) return;
     if (e.pressed_button !== "left") { this.drag = null; cx.notify(); return; }
     if (!d.moved && Math.hypot(e.position.x - d.sx, e.position.y - d.sy) < 4) return;
-    const z = this.zoom();
     d.moved = true;
-    d.px = e.position.x / z - d.origin.x; d.py = e.position.y / z - d.origin.y;
-    d.target = zoneAt(this.layout, d.px, d.py);
+    d.wx = e.position.x; d.wy = e.position.y;
+    this.place(d);
     cx.notify();
+  }
+
+  scrollY() { return Number(this.scroll?.offset?.()?.y) || 0; }
+
+  // Floor point under the pointer: window position → floor, plus how far the page scrolled since the press.
+  place(d) {
+    const z = this.zoom();
+    d.px = d.wx / z - d.origin.x; d.py = d.wy / z - d.origin.y + (this.scrollY() - d.scroll0);
+    d.target = zoneAt(this.layout, d.px, d.py);
   }
 
   endDrag(cx) {
     const d = this.drag;
     if (!d) return;
     this.drag = null;
+    if (d.moved) this.place(d); // the page may have scrolled since the last move
     const project = this.layoutZones?.find((z) => z.id === d.id);
     const dept = d.moved ? dropDecision({ project, target: d.target, layout: this.layout, demo: shared("hq.demo") === true }) : null;
     const space = dept && spaces().find((s) => s.id === project.space);
-    if (space) {
-      setShared("hq.org", moveSpace(shared("hq.org"), space.id, dept, naturalDept(space)));
-      // Agents labelled org.dept / org.project would keep the project where it was: clear those labels.
-      // The nav copy runs it (hq.relabel), like hq.move, so it survives this view.
-      const stale = labelledAgents(space.id, orgSources().agents, orgSources().terminals);
-      if (stale.length) setShared("hq.relabel", { terminals: stale, at: Date.now() });
-    }
+    // The space's assignment moves the project; agents someone placed by hand (labels) stay where they are.
+    if (space) setShared("hq.org", moveSpace(shared("hq.org"), space.id, dept, naturalDept(space)));
     cx.notify();
   }
 
@@ -418,7 +424,7 @@ export default class Floor {
               const z = byId.get(r.id);
               const held = drag?.moved && drag.id === r.id;
               return div().id(`floor-zone-${r.id}`).absolute().left(r.x).top(r.y).w(r.width).h(r.height)
-                .when(z.kind === "project" && !demo, (el) => el.cursor_grab().on_mouse_down("left", (e, cx) => this.startDrag(e, r, cx)))
+                .when(z.kind === "project" && Boolean(z.space) && !demo, (el) => el.cursor_grab().on_mouse_down("left", (e, cx) => this.startDrag(e, r, cx)))
                 .child(held
                   ? div().size_full().border(2).border_dashed().border_color(mixBorder(z.color))
                   : card(z, r, deptName(z), peers, waits, drag?.target === r.id));
@@ -433,6 +439,7 @@ export default class Floor {
         .child(t("floor.description")),
     )
       // Drag listeners on the view's root, as hq-tabs does: they observe the whole window.
+      .track_scroll(this.scroll)
       .on_window_mouse_move((e, cx) => this.moveDrag(e, cx))
       .on_window_mouse_up("left", (_e, cx) => this.endDrag(cx));
   }

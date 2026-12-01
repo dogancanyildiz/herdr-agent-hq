@@ -11,7 +11,7 @@ Herdr Agent HQ, kodlama ajanlarını piksel sanatlı bir ofiste gösteren; kota,
 | Ekran | Gösterdikleri |
 |---|---|
 | Çalışma | Herdr terminalleri, sekmeleri, panoları, dosyaları ve değişiklikleri; pano başlıklarında ajan rolü ve durumu. |
-| Şirket | Tek açık ofis: ilk bölüm ortada, diğerleri sol ve sağ kanatlarda, projeleri yanlarında küme küme; ajan terminalleri masalardır. Bir projeyi bölüm alanına sürükleyip bırakarak taşıyabilirsiniz. |
+| Şirket | Bölüm sütunları: ilk bölüm ortada, diğerleri sağında ve solunda; her sütunda üstte kendi dekoruyla bölüm odası kartı, altında proje kartları. En üstte toplantı şeridi, en altta mola alanı; ajan terminalleri masalardır. Bir proje kartını başka bir bölümün sütununa sürükleyip bırakarak taşıyabilirsiniz. |
 | Kullanım | Claude, Codex ve Antigravity kota pencereleri ve tahminleri; ayrıca proje, gün ve modele göre token ve tahmini API liste fiyatı maliyetleri. |
 | Tasarruf | [rtk](https://github.com/rtk-ai/rtk) ile komut ve ajan bazında kurtarılan tokenlar. |
 | Skillshare | Beceri dağıtımı, ajanlarda kurulu beceriler ve bağlam maliyetleri. |

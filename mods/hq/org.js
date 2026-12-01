@@ -259,12 +259,18 @@ export function buildOrg({ spaces = [], agents = [], terminals = [], config: raw
 
   let projectIdx = 0;
   const projectKey = (name) => `project:${name}`;
+  // Two spaces with the same name (different folders) get a card each: a duplicated name is keyed by space id.
+  // A project label names a project, so it resolves to the first space of that name.
+  const named = new Map();
+  for (const s of spaces ?? []) named.set(s.name, (named.get(s.name) ?? 0) + 1);
+  const keyFor = (s) => ((named.get(s.name) ?? 0) > 1 ? `${s.name}#${s.id}` : s.name);
+  const labelKey = (label) => { const s = (spaces ?? []).find((v) => v.name === label); return s ? keyFor(s) : label; };
 
-  const ensureProject = (name, space) => ensure(projectKey(name), () => {
+  const ensureProject = (key, space, name = key) => ensure(projectKey(key), () => {
     const color = SERIES[projectIdx % SERIES.length];
     projectIdx += 1;
     return {
-      id: projectKey(name),
+      id: projectKey(key),
       name,
       kind: "project",
       dept: "development",
@@ -347,21 +353,21 @@ export function buildOrg({ spaces = [], agents = [], terminals = [], config: raw
     if (assigned && !labeledProject && zones.get(`dept:${assigned}`)?.space === space.id) {
       zoneKey = `dept:${assigned}`;
     } else if (assigned) {
-      zoneKey = projectKey(labeledProject ?? space.name);
+      zoneKey = projectKey(labeledProject ? labelKey(labeledProject) : keyFor(space));
     } else if (dept === "shared") {
       zoneKey = "shared";
     } else if (dept === "ops") {
       // Project label wins over the Ops room (menu can target an Ops-assigned project).
-      zoneKey = labeledProject ? projectKey(labeledProject) : "dept:ops";
+      zoneKey = labeledProject ? projectKey(labelKey(labeledProject)) : "dept:ops";
     } else if (dept === "development") {
-      if (labeledProject) zoneKey = projectKey(labeledProject);
+      if (labeledProject) zoneKey = projectKey(labelKey(labeledProject));
       // Explicit org.dept=development (no project) → Development room, not the agent's space project.
       else if (labeledDeptRaw === "development" || norm(space.name) === "development") zoneKey = "dept:development";
-      else zoneKey = projectKey(space.name);
+      else zoneKey = projectKey(keyFor(space));
     } else {
       // Custom department: a project label seats there under this dept; else the dept room.
       if (labeledProject) {
-        zoneKey = projectKey(labeledProject);
+        zoneKey = projectKey(labelKey(labeledProject));
       } else {
         if (!zones.has(`dept:${dept}`)) {
           ensure(`dept:${dept}`, () => ({
@@ -381,12 +387,12 @@ export function buildOrg({ spaces = [], agents = [], terminals = [], config: raw
     }
 
     if (zoneKey.startsWith("project:")) {
-      const pname = zoneKey.slice("project:".length);
+      const pkey = zoneKey.slice("project:".length), pname = labeledProject ?? space.name;
       // Real space (same name) owns the zone pointer; a project label must not steal it.
-      const realSpace = (spaces ?? []).find((s) => s.name === pname) ?? null;
-      ensureProject(pname, labeledProject
+      const realSpace = labeledProject ? (spaces ?? []).find((s) => s.name === pname) ?? null : spaceBy.get(space.id) ?? null;
+      ensureProject(pkey, labeledProject
         ? (realSpace ?? { id: null, name: pname, folder: null, branch: null })
-        : space);
+        : space, pname);
       const z = zones.get(zoneKey);
       if (realSpace) {
         const a = resolveAssigned(config.assign[realSpace.id]);
@@ -432,7 +438,7 @@ export function buildOrg({ spaces = [], agents = [], terminals = [], config: raw
       const dept = assigned ?? inferDept(s, config);
       const room = zones.get(`dept:${dept}`);
       if (!assigned && dept !== "development" && room && !room.space) { room.space = s.id; covered.add(s.id); continue; }
-      const z = ensureProject(s.name, s);
+      const z = ensureProject(keyFor(s), s, s.name);
       if (!z.space) z.space = s.id;
       z.dept = dept;
       covered.add(s.id);

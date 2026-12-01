@@ -1,0 +1,140 @@
+// Sample data in the exact shapes of docs/CONTRACT.md. Views get it from `data(key)` in
+// kit.js while `herdr-app check` runs or shared("hq.demo") is true, so every board can be
+// drawn and compared with design/index.html before the fetcher exists.
+
+const HOUR = 3600e3, DAY = 24 * HOUR;
+const now = 1796070000000; // fixed, so the fixtures never change between renders
+
+const wave = (n, seed, base = 1) => Array.from({ length: n }, (_, i) => Math.max(0, base * (0.6 + 0.4 * Math.sin(i * seed) + (i % 8 < 3 ? -0.5 : 0))));
+// 56 buckets spanning the provider window; tokens per project index; empty after `upto`.
+const BUCKET_MS = 3 * HOUR;
+const buckets = (shares, upto, seed) => Array.from({ length: 56 }, (_, i) => (i < upto ? shares.map((s, k) => Math.round(1e6 * s * (0.5 + 0.5 * Math.abs(Math.sin(i * seed + k))) * (i % 8 < 3 ? 0.1 : 1))) : null));
+
+const demoAgents = [
+  ["claude-code", "working", "Lead", "Development", "demo-development"], ["codex", "working", "Backend", "acme-api", "demo-acme-api"],
+  ["cursor", "blocked", "Frontend", "web-shop", "demo-web-shop"], ["antigravity", "idle", "Docs", "docs-site", "demo-docs-site"],
+  ["claude-code", "working", "Lead", "Ops", "demo-ops"], ["codex", "working", "Monitor", "Ops", "demo-ops-build"],
+  ["cursor", "working", "Lead", "Design", "demo-design"], ["antigravity", "done", "Review", "Lounge", "demo-development"],
+  ["claude-code", "working", "Helper", "acme-api", "demo-acme-api", "demo-codex-acme"],
+].map(([app, status, role, space_name, space, address]) => ({ app, status, tab_name: app, pane_name: role, title: role, space_name, space, address: `demo:${address ?? `${app}:${space}`}` }));
+const demoTerminals = demoAgents.map((a) => ({ address: a.address, parent: a.pane_name === "Helper" ? "demo:codex:demo-acme-api" : null, labels: { "org.role": a.pane_name, "hq.msg.from": "demo:codex:demo-acme-api", "hq.msg.at": -120_000 } }));
+
+export const FIXTURES = {
+  "hq.demoOrg": {
+    spaces: [
+      { id: "demo-development", name: "Development", folder: "~/Development", active: true },
+      ...["acme-api", "web-shop", "mobile-app", "docs-site"].map((name) => ({ id: `demo-${name}`, name, folder: `~/Development/${name}` })),
+      { id: "demo-ops", name: "Ops", machine: "ops-room" }, { id: "demo-ops-build", name: "build-01", machine: "build-01" },
+      { id: "demo-design", name: "Design" }, { id: "demo-brand-kit", name: "brand-kit", folder: "~/Development/brand-kit" },
+    ],
+    agents: demoAgents,
+    terminals: demoTerminals,
+  },
+  "hq.quota": {
+    at: now,
+    providers: [
+      { id: "claude", name: "Claude Code", plan: "Max 20x", ok: true, limits: [
+        { id: "session", role: "session", duration_ms: 5 * HOUR, used: 38, elapsed: 52, resets_at: now + 2.4 * HOUR },
+        { id: "weekly", role: "weekly", duration_ms: 7 * DAY, used: 59, elapsed: 62, resets_at: now + 2.66 * DAY, forecast: 94 },
+        { id: "weekly_model", role: "model", scope: "Fable", duration_ms: 7 * DAY, used: 74, elapsed: 62, resets_at: now + 2.66 * DAY },
+      ] },
+      { id: "codex", name: "Codex", plan: "Plus", ok: true, limits: [
+        { id: "session", role: "session", duration_ms: 5 * HOUR, used: 12, elapsed: 30, resets_at: now + 3.5 * HOUR },
+        { id: "weekly", role: "weekly", duration_ms: 7 * DAY, used: 32, elapsed: 55, resets_at: now + 3.15 * DAY, forecast: 58 },
+      ] },
+      { id: "agy", name: "Antigravity", plan: "Pro", ok: true, limits: [
+        { id: "session", role: "session", used: 8, elapsed: 20, resets_at: now + 4 * HOUR, duration_ms: 5 * HOUR },
+        { id: "weekly", role: "weekly", scope: "other_models", used: 27, elapsed: 48, resets_at: now + 3.6 * DAY, forecast: 55, duration_ms: 7 * DAY },
+      ] },
+      { id: "cursor", name: "Cursor", ok: false, reason: "off" },
+      { id: "copilot", name: "Copilot CLI", ok: false, reason: "off" },
+    ],
+  },
+
+  "hq.tokens": {
+    at: now,
+    range: "7d",
+    totals: { tokens: 1.2e9, input: 13e6, output: 11e6, cache_write: 31e6, cache_read: 1.1e9, cost: 1268, unpriced_tokens: 12e6 },
+    projects: [
+      { name: "acme-api", tokens: 374e6, cost: 465, unpriced_tokens: 0, share: 32, trend: wave(14, 1.3) },
+      { name: "web-shop", tokens: 272e6, cost: 347, unpriced_tokens: 0, share: 23, trend: wave(14, 2.1) },
+      { name: "General", tokens: 144e6, cost: 115, unpriced_tokens: 4e6, share: 12, trend: wave(14, 0.7) },
+      { name: "Ops", tokens: 131e6, cost: 70, unpriced_tokens: 0, share: 11, trend: wave(14, 1.9) },
+      { name: "party-game", tokens: 127e6, cost: 131, unpriced_tokens: 0, share: 11, trend: wave(14, 2.6) },
+      { id: "other", tokens: 124e6, cost: 0, unpriced_tokens: 8e6, share: 11, trend: wave(14, 0.4) },
+    ],
+    daily: ["thu", "fri", "sat", "sun", "mon", "tue", "wed"].map((day, i) => ({ day, by: [32, 23, 12, 11, 11, 11].map((s, k) => Math.round(1e6 * s * (0.5 + 0.6 * Math.abs(Math.sin(i * 1.9 + k))))) })),
+    models: [
+      { name: "Fable 5.2", share: 58 }, { name: "Opus 5.5", share: 17 }, { name: "Sonnet 5.5", share: 14 },
+      { name: "Codex", share: 9 }, { name: "Antigravity", share: 2 },
+    ],
+    // Per provider, the current weekly window split by project (indexes match `projects`).
+    weekly: {
+      claude: { start: now - 4.34 * DAY, end: now + 2.66 * DAY, bucket_ms: BUCKET_MS, buckets: buckets([29, 8, 7, 6, 5, 4], 35, 1.7),
+        burn: [{ project: 0, tokens: 8.0e6, rate: 0.5 }, { project: 1, tokens: 4.1e6, rate: 0.4 }, { project: 2, tokens: 3.6e6, rate: 0.4 }] },
+      codex: { start: now - 3.85 * DAY, end: now + 3.15 * DAY, bucket_ms: BUCKET_MS, buckets: buckets([20, 6, 3, 3, 0, 0], 31, 1.1),
+        burn: [{ project: 0, tokens: 6.1e6, rate: 0.5 }, { project: 1, tokens: 571e3, rate: 0.1 }] },
+      agy: { start: now - 3.4 * DAY, end: now + 3.6 * DAY, bucket_ms: BUCKET_MS, buckets: buckets([12, 5, 4, 3, 2, 1], 28, 0.9),
+        burn: [{ project: 0, tokens: 2.2e6, rate: 0.3 }, { project: 1, tokens: 900e3, rate: 0.1 }] },
+    },
+  },
+
+  "hq.rtk": {
+    at: now,
+    summary: { total_commands: 38199, total_input: 12888402, total_output: 9958143, total_saved: 2934953, avg_savings_pct: 22.77, avg_time_ms: 1425, oversized_excluded: 529 },
+    commands: [
+      { cmd: "rtk lint eslint", count: 138, saved: 5.1e6, pct: 99.9 }, { cmd: "rtk grep", count: 10858, saved: 1.9e6, pct: 39.5 },
+      { cmd: "rtk read", count: 5255, saved: 676600, pct: 14.7 }, { cmd: "rtk dotnet build", count: 1, saved: 438900, pct: 99.9 },
+      { cmd: "rtk rg", count: 388, saved: 185700, pct: 47.4 }, { cmd: "rtk git diff", count: 1, saved: 96300, pct: 93.7 },
+    ],
+    daily: Array.from({ length: 30 }, (_, i) => ({ date: `2026-11-${String(i + 1).padStart(2, "0")}`, saved: Math.round(1e3 * Math.max(2, 30 + 45 * Math.abs(Math.sin(i * 0.55)) + 18 * Math.sin(i * 1.9) + (i % 7 > 4 ? -25 : 0))) })),
+    coverage: [
+      { agent: "Claude Code", rtk: "full", ponytail: "full" }, { agent: "Codex", rtk: "full", ponytail: "full" },
+      { agent: "Copilot CLI", rtk: "full", ponytail: "full" }, { agent: "Cursor", rtk: "full", ponytail: "partial" },
+      { agent: "Antigravity", rtk: "full", ponytail: "partial" }, { agent: "opencode", rtk: "none", ponytail: "none" },
+    ],
+  },
+
+  "hq.skills": {
+    at: now,
+    version: { cli: "0.33.0", latest: "0.35.0" },
+    source: { skills: 2, plugins: 1 },
+    last_sync: now - 9.5 * HOUR,
+    targets: ["claude", "codex", "cursor", "copilot", "antigravity-cli", "antigravity", "opencode", "gemini", "grok", "devin", "kimi-code", "universal", "xcode-claude"].map((name) => ({ name, synced: true, skills: 2 })),
+    matrix: [
+      { agent: "Claude Code", skills: "full", ponytail: "full", rtk: "full", hooks: "full" },
+      { agent: "Codex", skills: "full", ponytail: "full", rtk: "full", hooks: "full" },
+      { agent: "Copilot CLI", skills: "full", ponytail: "full", rtk: "full", hooks: "full" },
+      { agent: "Cursor", skills: "full", ponytail: "partial", rtk: "full", hooks: "partial" },
+      { agent: "Antigravity", skills: "full", ponytail: "partial", rtk: "full", hooks: "none" },
+      { agent: "opencode", skills: "full", ponytail: "none", rtk: "none", hooks: "none" },
+    ],
+    context: [
+      { provider: "claude", loading: "always", tokens: 2700 }, { provider: "claude", loading: "on_demand", tokens: 65500 },
+      { provider: "other", loading: "always", tokens: 223 }, { provider: "other", loading: "on_demand", tokens: 15600 },
+    ],
+    library: [
+      { name: "skillshare", kind: "skill", source: "github", reach_count: 13, reach_type: "targets" }, { name: "graphify", kind: "skill", source: "local", reach_count: 13, reach_type: "targets" },
+      { name: "ponytail 5.3.3", kind: "plugin", source: "github", reach_count: 4, reach_type: "targets" }, { name: "rtk 1.2.1", kind: "hook", source: "external", reach_count: 5, reach_type: "agents" },
+    ],
+    log: [
+      { at: now - 9.5 * HOUR, text: "13 skills removed, 13 targets synced", kind: "sync" },
+      { at: now - 10.6 * HOUR, text: "ponytail installed as a plugin for 4 agents", kind: "plugin" },
+    ],
+    trash: { count: 13, days: 7 },
+  },
+
+  "hq.ops": {
+    at: now,
+    machines: [
+      { name: "bu Mac", role: "yerel", online: true, cpu: 31, mem: 58, disk: 64, cpu_series: wave(60, 0.37, 31),
+        facts: [["yük", "2,1"], ["çalışma süresi", "6 gün"], ["ajan", "13"], ["terminal", "14"]], history: Array(48).fill("ok") },
+      { name: "build-01", role: "ssh · bağlı", online: true, cpu: 9, mem: 42, disk: 81, cpu_series: wave(60, 0.23, 9),
+        facts: [["yük", "0,4"], ["çalışma süresi", "41 gün"], ["ajan", "0"], ["herdr-core", "0.1.22"]],
+        history: Array.from({ length: 48 }, (_, i) => ((i >= 30 && i <= 32) || i >= 44 ? "warn" : "ok")) },
+    ],
+    deploys: Array.from({ length: 48 }, (_, i) => (i === 12 || i === 35 ? 1 : 0)),
+    alerts: [{ machine: "build-01", level: "warn", text: "disk %81, eşik %80" }],
+    jobs: [{ name: "Backup check", in_hours: 3 }, { name: "Certificate expiry", in_hours: 9 }, { name: "Disk cleanup", in_hours: 14 }, { name: "Security update", in_hours: 21 }],
+  },
+};

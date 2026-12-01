@@ -1,0 +1,82 @@
+# Herdr Agent HQ
+
+[English](README.md)
+
+Herdr Agent HQ, kodlama ajanlarını piksel sanatlı bir ofiste gösteren; kota, token, tasarruf, beceri ve makine panoları sunan bir Herdr masaüstü uygulaması modu ve yerleşimidir. Herdr'ın yerleşik panolarıyla çalışır; Pixel HQ gerekmez.
+
+![Şirket ekranı](docs/screens/company.png)
+
+## Ekranlar
+
+| Ekran | Gösterdikleri |
+|---|---|
+| Çalışma | Herdr terminalleri, sekmeleri, panoları, dosyaları ve değişiklikleri; pano başlıklarında ajan rolü ve durumu. |
+| Şirket | Bölüm ve projeleri ofis alanları, ajan terminallerini masalar olarak gösterir; ajan açma ve taşıma kontrolleri sunar. |
+| Kullanım | Claude, Codex ve Antigravity kota pencereleri ve tahminleri; ayrıca proje, gün ve modele göre token ve tahmini API liste fiyatı maliyetleri. |
+| Tasarruf | [rtk](https://github.com/rtk-ai/rtk) ile komut ve ajan bazında kurtarılan tokenlar. |
+| Skillshare | Beceri dağıtımı, ajanlarda kurulu beceriler ve bağlam maliyetleri. |
+| Ops | Bağlı makinelerde CPU, bellek, disk, yakın geçmiş ve ajanlar. |
+
+Üst çubuk etkin deponun dalını, uzak dalını, gönderilecek/alınacak commit sayısını, çalışma ağacı değişikliklerini ve worktree sayısını gösterir. Ekran görüntüleri: [kullanım](docs/screens/usage.png), [tasarruf](docs/screens/savings.png), [beceriler](docs/screens/skillshare.png), [ops](docs/screens/ops.png).
+
+## Kurulum
+
+Gerekenler: Herdr masaüstü uygulaması ve `python3`.
+
+```sh
+git clone https://github.com/dogancanyildiz/herdr-agent-hq.git
+cd herdr-agent-hq
+./install.sh
+herdr-app do layout.switch --name hq
+```
+
+Kurucu modu, yerleşimi, temayı ve `hq-send` yardımcısını Herdr yapılandırma klasörüne kopyalar. Herdr değişen dosyaları otomatik yeniler. Yerleşimler arasında `ctrl-shift-l` ile geçebilirsiniz. Uygulamadaki demo seçeneği örnek veriyi gösterir.
+
+İlk açılışta dil seçin veya daha sonra **Marka menüsü → Language…** yolunu kullanın. Çeviriler `mods/hq/i18n/` altındadır; [Çeviri rehberine](docs/TRANSLATING.md) bakın.
+
+## Organizasyon modeli
+
+Ofis, Herdr'ın canlı alanlarından ve ajan terminal etiketlerinden oluşturulur; ayrı bir proje kaydı tutmaz. Ops alanları ve uzak makine alanları Ops altına, Development alanı ortak odasına, diğer alanlar Development projelerine girer. `org.role` ajanın rolünü belirler; yoksa sekme adı kullanılır. `org.role=lead` etiketli ajan alanı yönetir; yoksa ilk Claude ajanı yönetir. `org.dept` ve `org.project` otomatik yerleşimi geçersiz kılar. Organizasyon kenar çubuğundan bölüm oluşturabilir, proje atayabilir ve ajan taşıyabilirsiniz. Ortak atamalar Herdr mod durumunda tutulur; eşleme kuralları [veri sözleşmesinde](docs/CONTRACT.md) açıklanır.
+
+## Veri ve gizlilik
+
+Toplayıcı aşağıdaki yerel kaynakları okur ve yalnızca pencere görünürken çalışır:
+
+| Veri | Kaynak |
+|---|---|
+| Claude kotası | Claude CLI kullanım sorgusu |
+| Codex kotası | `codex app-server` oran sınırları |
+| Antigravity kotası | `agy -p /usage` |
+| Token ve maliyet | Yerel Claude ve Codex oturum kayıtları |
+| rtk | `rtk gain` ve hook dosyalarının varlığı |
+| Skillshare | `skillshare status`, `list`, `plugin list` ve `trash list` |
+| Makine ölçümleri | Yerel ve bağlı makinelerde kısa ölçüm betikleri |
+
+Yardımcı betikler kimlik bilgisi okumaz ve ağ isteği yapmaz; bu yerel komut satırı araçlarını çalıştırır. Cursor ve Copilot kotası kapalıdır; bunları almak oturum belirteçlerini okumayı ve belgelenmemiş uç noktalara bağlanmayı gerektirirdi. Token maliyetleri abonelik ücreti değil, API liste fiyatına göre tahmindir.
+
+Sesle istem isteğe bağlıdır ve macOS'ta yerel `ffmpeg` ile `whisper.cpp` içindeki `whisper-cli`'ı kullanır. İki aracı da kurduktan sonra modeli beklenen konuma indirin:
+
+```sh
+mkdir -p ~/.cache/whisper
+curl -L https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin -o ~/.cache/whisper/ggml-large-v3-turbo.bin
+```
+
+Kayıtlar yazıya çevrildikten sonra silinir.
+
+Spotify durum şeridi yalnızca macOS'ta çalışır. Çalışan Spotify uygulamasını AppleScript ile okur ve kontrol eder; hesap kimlik bilgisi veya ağ API'si kullanmaz. macOS, Herdr'ın Spotify'ı denetlemesine izin vermenizi isteyebilir.
+
+Gönderen ajanı ve mesaj zamanını gönderimden önce alıcı terminaline etiketlemek için proje kurucusuyla `hq-send` aracını kurun. Şirket ekranı bu bilgiyi ajanlar arasındaki konuşma rozeti olarak gösterir. macOS Dock rozeti, engellenmiş ajanların sayısını gösterir.
+
+## Geliştirme
+
+```sh
+herdr-app check mods/hq
+node --test mods/hq/
+(cd mods/hq/helpers && python3 -I -m unittest)
+```
+
+Kurulum, biçem ve çekme isteği rehberi için [CONTRIBUTING.md](CONTRIBUTING.md) dosyasına bakın.
+
+## Teşekkür
+
+Karakter çizimleri, marka, durum çubuğu, pano başlığı, sekmeler ve bildirim altyapısı MIT lisanslı [Pixel HQ](https://github.com/bnhan2710/pixel-hq)'dan gelir; atıf [docs/LICENSE-pixel-hq](docs/LICENSE-pixel-hq) dosyasında korunmuştur. Kullanım panosu [herdr-powertools](https://github.com/stefanoginella/herdr-powertools)'tan, kota kaynakları [herdr-usage-limits](https://github.com/nozikov/herdr-usage-limits)'ten esinlenmiştir. Renkler [Ayu](https://github.com/ayu-theme/ayu-colors) Dark'tır.

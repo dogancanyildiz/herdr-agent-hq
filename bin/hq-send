@@ -1,0 +1,20 @@
+#!/bin/sh
+# hq-send [hc send options] <terminal> <text>: like `hc send`, but first labels the receiver with who sent
+# it and when (hq.msg.from / hq.msg.at), so Herdr Agent HQ can draw the pair on the office floor.
+# The label is best effort: if it fails, the message still goes.
+set -u
+
+target=""
+for arg in "$@"; do
+  case "$arg" in
+    --if|--timeout) skip=1; continue ;;
+  esac
+  if [ "${skip:-0}" = 1 ]; then skip=0; continue; fi
+  case "$arg" in -*) continue ;; esac
+  target="$arg"; break
+done
+
+if [ -n "${HC_TERMINAL_ID:-}" ] && [ -n "$target" ] && [ "$target" != "$HC_TERMINAL_ID" ]; then
+  hc label "$target" "hq.msg.from=$HC_TERMINAL_ID" "hq.msg.at=$(date +%s)000" >/dev/null 2>&1 || true
+fi
+exec hc send "$@"

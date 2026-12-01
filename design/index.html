@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel HQ — Şirket Ekranı (tasarım taslağı v3)</title>
+<style>
+  :root{
+    --bg:#11111b; --chrome:#181825; --panel:#1e1e2e; --raised:#262637; --line:#313244; --line2:#45475a;
+    --fg:#cdd6f4; --mut:#9399b2; --dim:#6c7086;
+    --blue:#89b4fa; --green:#a6e3a1; --yellow:#f9e2af; --red:#f38ba8; --peach:#fab387; --mauve:#cba6f7; --teal:#94e2d5; --pink:#f5c2e7;
+  }
+
+  /* ---------- tema seçenekleri ---------- */
+  :root{--accent:var(--blue);--wall-a:#232338;--wall-b:#1c1c2e;--skirt:#3b3350;--floor-a:#2b2740;--floor-b:#262238;--rug:#211e33;--frame:#585b70}
+  /* Ayu Dark */
+  html[data-t="2"]{--bg:#0b0e14;--chrome:#0d1017;--panel:#0f131a;--raised:#141a23;--line:#1e2530;--line2:#2d3640;--fg:#bfbdb6;--mut:#8a9199;--dim:#565b66;
+    --blue:#59c2ff;--green:#aad94c;--yellow:#ffb454;--red:#f07178;--peach:#ff8f40;--mauve:#d2a6ff;--teal:#95e6cb;--pink:#f29668;
+    --accent:#e6b450;--wall-a:#141a23;--wall-b:#0f131a;--skirt:#2d3640;--floor-a:#161c26;--floor-b:#121821;--rug:#0f131a;--frame:#565b66}
+  /* Ayu Mirage */
+  html[data-t="3"]{--bg:#1a1f29;--chrome:#1f2430;--panel:#242936;--raised:#2b3142;--line:#323a4c;--line2:#454d5f;--fg:#cccac2;--mut:#8a94a6;--dim:#707a8c;
+    --blue:#73d0ff;--green:#d5ff80;--yellow:#ffd173;--red:#f28779;--peach:#ffad66;--mauve:#dfbfff;--teal:#95e6cb;--pink:#f29e74;
+    --accent:#ffcc66;--wall-a:#2b3142;--wall-b:#242936;--skirt:#454d5f;--floor-a:#2a3040;--floor-b:#262b3a;--rug:#1f2430;--frame:#707a8c}
+  .act{border:1px solid var(--line2)!important;margin-left:2px;color:var(--fg)!important;background:var(--raised)}
+  .act.pri{background:var(--accent);color:var(--bg)!important;font-weight:700;border-color:var(--accent)!important}
+  .ico{display:flex;gap:4px;margin-left:auto}.ico i{width:20px;height:20px;border:1px solid var(--line2);display:grid;place-items:center;font-style:normal;color:var(--mut);font-size:11px}
+  .side footer{display:grid;gap:6px}.side footer .btn{display:block;text-align:left;letter-spacing:.1em;font-size:11px}
+  .tabsrow{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+  .tabp{border:1px solid var(--line2);padding:5px 10px;background:var(--raised);white-space:nowrap}.tabp.on{border-color:var(--accent)}
+  .workgrid{display:grid;grid-template-columns:1fr 300px;gap:8px;height:520px}
+  .panehd{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
+  .picker{position:fixed;right:18px;bottom:44px;z-index:9;display:flex;gap:6px;background:var(--chrome);border:1px solid var(--line2);padding:6px}
+  .picker a{display:flex;align-items:center;gap:6px;padding:4px 8px;color:var(--mut);text-decoration:none;border:1px solid transparent}
+  .picker a.on{border-color:var(--accent);color:var(--fg)}
+  .picker i{display:flex}.picker i b{width:8px;height:14px;display:block}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:12px/1.45 "JetBrains Mono","SF Mono",Menlo,monospace}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  .win{display:grid;grid-template-columns:232px 1fr;height:100vh;min-height:760px;gap:8px;padding:8px;background:var(--bg)}
+  .cap{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+  .num{font-variant-numeric:tabular-nums}
+
+  /* ---------- sidebar ---------- */
+  .side{background:var(--chrome);border:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+  .brand{display:flex;gap:10px;align-items:center;padding:12px;border-bottom:1px solid var(--line)}
+  .logo{width:26px;height:26px;background:var(--mauve);box-shadow:inset -6px -6px 0 #0003, inset 6px 6px 0 #fff2}
+  .brand b{display:block;letter-spacing:.14em}
+  .tree{overflow:auto;padding:8px 0;flex:1}
+  .dept{padding:8px 12px 4px;display:flex;justify-content:space-between;align-items:center}
+  .dept span:first-child{font-weight:700;letter-spacing:.1em}
+  .proj{display:flex;align-items:center;gap:8px;padding:5px 12px 5px 20px;color:var(--mut)}
+  .proj:hover,.proj.on{background:var(--raised);color:var(--fg)}
+  .proj i{width:7px;height:7px;flex:none;background:var(--dim)}
+  .proj .n{margin-left:auto;color:var(--dim)}
+  .side footer{border-top:1px solid var(--line);padding:10px 12px;color:var(--dim)}
+
+  /* ---------- main ---------- */
+  .main{display:flex;flex-direction:column;min-width:0;min-height:0;gap:8px}
+  .nav{display:flex;align-items:center;gap:4px;background:var(--chrome);border:1px solid var(--line);padding:6px}
+  .nav button{padding:7px 12px;letter-spacing:.1em;font-size:11px;color:var(--mut)}
+  .nav button:hover{color:var(--fg)}
+  .nav button.on{color:var(--bg);background:var(--accent);font-weight:700}
+  .sp{flex:1}
+  .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);padding:4px 8px;color:var(--mut);white-space:nowrap}
+  .chip b{color:var(--fg)}
+  .view{flex:1;min-height:0;overflow:auto;display:none;background:var(--panel);border:1px solid var(--line);padding:16px}
+  .view.on{display:block}
+  .statusbar{display:flex;gap:14px;align-items:center;background:var(--chrome);border:1px solid var(--line);padding:6px 10px;color:var(--mut);flex-wrap:wrap}
+  .dot{display:inline-block;width:7px;height:7px;margin-right:6px}
+  h2{font-size:13px;letter-spacing:.14em;margin:0 0 4px;text-transform:uppercase}
+  .sub{color:var(--mut);margin:0 0 14px;max-width:90ch}
+  .grid{display:grid;gap:12px}
+  .card{background:var(--chrome);border:1px solid var(--line);padding:12px;min-width:0}
+  .card h3{margin:0 0 10px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);display:flex;justify-content:space-between;gap:8px;align-items:center}
+  .big{font-size:24px;font-weight:700;line-height:1.1}
+  .row{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line)}
+  .row:last-child{border-bottom:0}
+  .bar{position:relative;height:8px;background:#0006;border:1px solid var(--line);margin:4px 0 2px}
+  .bar>s{display:block;height:100%;background:var(--green)}
+  .warn>s{background:var(--yellow)} .hot>s{background:var(--red)}
+  table{border-collapse:collapse;width:100%}
+  th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{color:var(--dim);font-weight:400;font-size:10px;letter-spacing:.1em;text-transform:uppercase}
+  td.r,th.r{text-align:right}
+  .tablewrap{overflow-x:auto}
+  .btn{border:1px solid var(--line2);padding:5px 10px;color:var(--fg);background:var(--raised)}
+  .btn:hover{border-color:var(--accent)}
+  .note{color:var(--dim);font-size:11px;margin-top:10px}
+  svg{display:block;width:100%;height:auto}
+  svg text{font:10px "JetBrains Mono",Menlo,monospace;fill:var(--dim)}
+
+  /* ---------- pixel office ---------- */
+  .needs{display:flex;gap:10px;align-items:center;border:1px solid var(--yellow);background:#f9e2af12;padding:8px 10px;margin-bottom:12px;flex-wrap:wrap}
+  .scene{border:3px solid #0c0c14;min-width:980px}
+  .wall{height:128px;background:linear-gradient(var(--wall-a),var(--wall-b));border-bottom:8px solid var(--skirt);display:flex;align-items:center;gap:26px;padding:0 26px;position:relative}
+  .wall:after{content:"";position:absolute;left:0;right:0;bottom:0;height:10px;background:#2a2a40}
+  .pane{width:118px;height:78px;border:5px solid #585b70;background:linear-gradient(#16203f,#2a2f63 70%,#3b2f5c);position:relative;flex:none;overflow:hidden}
+  .pane:before{content:"";position:absolute;left:50%;top:0;bottom:0;width:4px;margin-left:-2px;background:#585b70;z-index:2}
+  .pane i{position:absolute;bottom:0;width:16px;background:#0e1226}
+  .pane i:after{content:"";position:absolute;left:3px;top:5px;width:3px;height:3px;background:var(--yellow);box-shadow:6px 0 var(--yellow),0 7px var(--yellow),6px 14px var(--yellow),0 21px #f9e2af88}
+  .moon{position:absolute;right:14px;top:9px;width:12px;height:12px;background:var(--yellow);box-shadow:-3px 0 0 #16203f inset}
+  .wb{background:#dfe4f7;color:#1e1e2e;border:5px solid #585b70;padding:7px 12px;font-size:11px;line-height:1.5;flex:none;box-shadow:0 5px 0 #0004}
+  .wb b{display:block;letter-spacing:.1em;border-bottom:2px solid #1e1e2e33;margin-bottom:3px}
+  .wb span{display:inline-block;width:8px;height:8px;margin-right:6px}
+  .gauge{border:5px solid #585b70;background:#11111b;padding:7px 10px;flex:none;width:170px}
+  .gauge .bar{height:10px}
+  .clock{width:34px;height:34px;border:4px solid #cdd6f4;background:#11111b;position:relative;flex:none}
+  .clock:before{content:"";position:absolute;left:11px;top:5px;width:3px;height:9px;background:#cdd6f4;box-shadow:3px 6px 0 0 #cdd6f4,6px 6px 0 0 #cdd6f4}
+  .poster{width:54px;height:66px;border:4px solid #7f6a55;background:var(--mauve);flex:none;display:grid;place-items:center;color:#11111b;font-weight:700;font-size:10px;text-align:center;line-height:1.1}
+  .floorarea{background:
+      repeating-linear-gradient(0deg,transparent 0 23px,#00000026 23px 24px),
+      repeating-linear-gradient(90deg,var(--floor-a) 0 71px,var(--floor-b) 71px 72px);
+    padding:30px 22px 26px;display:grid;grid-template-columns:repeat(12,1fr);gap:30px 20px}
+  .zone{grid-column:span var(--w,4);position:relative;padding:22px 12px 12px;
+    background:color-mix(in srgb,var(--z) 13%,var(--rug));border:4px solid color-mix(in srgb,var(--z) 55%,var(--rug));
+    outline:2px dashed color-mix(in srgb,var(--z) 45%,transparent);outline-offset:-10px;min-width:0}
+  .sign{position:absolute;top:-14px;left:12px;background:var(--z);color:#11111b;padding:3px 9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:11px;box-shadow:0 3px 0 #0005}
+  .sign small{font-weight:400;letter-spacing:.06em;margin-left:6px;opacity:.75}
+  .zmeta{position:absolute;top:-10px;right:12px;background:#11111b;color:var(--mut);padding:1px 7px;font-size:10px;border:1px solid var(--line2)}
+  .stations{display:flex;flex-wrap:wrap;gap:14px 12px;align-items:flex-end}
+
+  /* workstation: pet + desk + monitor */
+  .ws{position:relative;width:104px;height:112px;flex:none}
+  .ws:hover .np{border-color:var(--accent)}
+  .chair{position:absolute;left:6px;top:30px;width:7px;height:36px;background:#585b70}
+  .chair:after{content:"";position:absolute;left:0;top:28px;width:28px;height:6px;background:#585b70}
+  .pet{position:absolute;left:12px;top:22px;width:24px;height:38px}
+  .pet:before{content:"";position:absolute;left:0;top:0;width:24px;height:20px;background:var(--c);box-shadow:inset 0 -4px 0 #0002,inset 0 3px 0 #fff3}
+  .pet:after{content:"";position:absolute;left:3px;top:20px;width:18px;height:16px;background:color-mix(in srgb,var(--c) 70%,#11111b)}
+  .pet i{position:absolute;top:8px;width:4px;height:5px;background:#11111b;z-index:1}
+  .pet i:nth-child(1){left:11px}.pet i:nth-child(2){left:18px}
+  .desk{position:absolute;left:38px;top:54px;width:60px;height:8px;background:#b08968;box-shadow:inset 0 3px 0 #d4a57c,0 3px 0 #0004}
+  .desk:before,.desk:after{content:"";position:absolute;top:8px;width:5px;height:18px;background:#7f5f48}
+  .desk:before{left:4px}.desk:after{right:4px}
+  .mon{position:absolute;left:54px;top:22px;width:36px;height:26px;background:#0d0d16;border:4px solid #7f849c}
+  .mon:after{content:"";position:absolute;left:10px;top:22px;width:8px;height:6px;background:#7f849c}
+  .mon b{position:absolute;left:3px;height:2px;background:var(--s)}
+  .mon b:nth-child(1){top:3px;width:18px}.mon b:nth-child(2){top:8px;width:12px}.mon b:nth-child(3){top:13px;width:21px}
+  .working .mon b{animation:type 1.2s steps(3) infinite}
+  .working .mon b:nth-child(2){animation-delay:.3s}.working .mon b:nth-child(3){animation-delay:.6s}
+  @keyframes type{0%{opacity:.25}100%{opacity:1}}
+  .working .pet{animation:bob .9s steps(2) infinite}
+  @keyframes bob{50%{transform:translateY(-2px)}}
+  .bub{position:absolute;left:8px;top:0;background:#dfe4f7;color:#11111b;font-weight:700;font-size:10px;padding:0 5px;line-height:15px;height:15px}
+  .bub:after{content:"";position:absolute;left:6px;top:15px;width:4px;height:4px;background:#dfe4f7}
+  .blocked .bub{background:var(--yellow);animation:blink 1s steps(2) infinite}.blocked .bub:after{background:var(--yellow)}
+  .done .bub{background:var(--green)}.done .bub:after{background:var(--green)}
+  @keyframes blink{50%{opacity:.35}}
+  .crown{position:absolute;left:17px;top:14px;width:14px;height:6px;background:var(--yellow);clip-path:polygon(0 100%,0 0,25% 55%,50% 0,75% 55%,100% 0,100% 100%)}
+  .np{position:absolute;left:0;right:0;top:82px;background:#11111b;border:1px solid var(--line2);text-align:center;padding:1px 2px;line-height:1.25}
+  .np b{display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+  .np span{font-size:10px;color:var(--mut);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lead .np{border-color:var(--yellow)} .lead .np b{color:var(--yellow)}
+  .hp{position:absolute;left:0;right:0;top:108px;height:4px;background:#000a}
+  .hp s{display:block;height:100%;background:var(--green)}
+  .kids{position:absolute;left:40px;top:66px;display:flex;gap:3px}
+  .kids i{width:7px;height:9px;background:var(--teal);box-shadow:inset 0 -3px 0 #0003}
+  .ws.vacant .mon{border-color:#45475a}.ws.vacant .np{border-style:dashed;color:var(--dim)}
+  .ws.vacant .np b{color:var(--dim)}
+  .ws.stand .desk,.ws.stand .mon,.ws.stand .chair{display:none}
+  .ws.stand{width:70px}.ws.stand .pet{left:23px}.ws.stand .bub{left:19px}
+  /* furniture */
+  .furn{flex:none;position:relative}
+  .couch{width:96px;height:38px;background:#7f6bb0;box-shadow:inset 0 14px 0 #9a86cc,inset 8px 0 0 #6a5797,inset -8px 0 0 #6a5797;margin-bottom:28px}
+  .cooler{width:22px;height:54px;background:#dfe4f7;box-shadow:inset 0 22px 0 #74c7ec,inset 0 26px 0 #89dceb;margin-bottom:28px}
+  .coffee{width:34px;height:46px;background:#585b70;box-shadow:inset 0 10px 0 #313244,inset 0 -12px 0 #7f5f48;margin-bottom:28px}
+  .coffee:after{content:"";position:absolute;left:14px;top:16px;width:6px;height:6px;background:var(--red)}
+  .plant{width:26px;height:26px;background:var(--green);box-shadow:inset -6px -6px 0 #7fc089;margin-bottom:46px}
+  .plant:after{content:"";position:absolute;left:5px;top:26px;width:16px;height:18px;background:#b08968}
+  .table{width:120px;height:14px;background:#b08968;box-shadow:inset 0 4px 0 #d4a57c;margin-bottom:46px}
+  .table:before,.table:after{content:"";position:absolute;top:14px;width:6px;height:24px;background:#7f5f48}
+  .table:before{left:12px}.table:after{right:12px}
+  .rack{width:56px;flex:none;text-align:center}
+  .rack u{display:block;height:84px;background:#0d0d16;border:4px solid #585b70;padding:5px 4px;text-decoration:none}
+  .rack u i{display:block;height:6px;margin-bottom:5px;background:linear-gradient(90deg,var(--green) 0 6px,transparent 6px 9px,var(--l,#45475a) 9px 15px,transparent 15px 18px,#45475a 18px)}
+  .rack u i:nth-child(2n){animation:blink 1.6s steps(2) infinite}
+  .rack span{display:block;font-size:10px;margin-top:3px}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+  /* ---------- usage ---------- */
+  .heads{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:14px}
+  .head{border-left:4px solid var(--hc);padding:2px 0 2px 12px}
+  .head b{font-size:22px;line-height:1.15;display:block}
+  .head span{color:var(--mut)}
+  .wk{margin-bottom:14px}
+  .wk .top{display:flex;gap:12px;align-items:baseline;margin-bottom:5px}
+  .wk .top b{font-size:13px}.wk .top .pct{font-size:18px;font-weight:700}
+  .stack{position:relative;height:30px;background:#11111b;border:1px solid var(--line);display:flex}
+  .stack>i{display:block;height:100%;font-style:normal;color:#11111b;font-size:10px;line-height:28px;padding-left:6px;overflow:hidden;white-space:nowrap}
+  .stack>.proj-hatch{background:repeating-linear-gradient(135deg,#f9e2af55 0 3px,transparent 3px 7px)}
+  .stack>em{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--fg)}
+  .ticks{display:flex;justify-content:space-between;color:var(--dim);font-size:10px;margin-top:3px}
+  .legend{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--mut);font-size:11px}
+  .sw{display:inline-block;width:9px;height:9px;margin-right:6px;vertical-align:-1px}
+  .seg{display:inline-flex;border:1px solid var(--line)}
+  .seg button{padding:4px 10px;color:var(--mut)} .seg button.on{background:var(--raised);color:var(--fg)}
+  .hbar{display:grid;grid-template-columns:150px 1fr 64px 54px;gap:10px;align-items:center;padding:4px 0}
+  .hbar .t{height:14px;background:#11111b;border:1px solid var(--line)}
+  .hbar .t s{display:block;height:100%;background:var(--green)}
+  .matrix{display:grid;grid-template-columns:1.3fr repeat(2,1fr);gap:6px 8px;align-items:center}
+  .cell{height:20px;border:1px solid var(--line);display:grid;place-items:center;font-size:10px;letter-spacing:.08em}
+  .cell.y{background:#a6e3a122;border-color:#a6e3a166;color:var(--green)}
+  .cell.p{background:#f9e2af1c;border-color:#f9e2af66;color:var(--yellow)}
+  .cell.n{color:var(--dim)}
+  .mx5{display:grid;grid-template-columns:1.4fr repeat(4,1fr);gap:6px 8px;align-items:center}
+  .mx5 .cell{font-size:13px;letter-spacing:0}
+  .tl .ev{display:grid;grid-template-columns:10px 44px 1fr;gap:8px;align-items:baseline;padding:5px 0;border-bottom:1px dashed var(--line)}
+  .tl .ev:last-child{border-bottom:0}.tl .ev i{width:8px;height:8px;display:block}
+  .strip{display:grid;grid-template-columns:repeat(48,1fr);gap:2px}
+  .strip i{height:18px;background:var(--green);opacity:.8}.strip i.y{background:var(--yellow)}.strip i.r{background:var(--red)}.strip i.b{background:var(--blue)}.strip i.o{background:#11111b;opacity:1}
+  .sched{position:relative;height:64px;border-bottom:2px solid var(--line2);margin:0 70px 4px 0}
+  .job{position:absolute;bottom:0;display:flex;flex-direction:column-reverse;align-items:flex-start}
+  .job i{display:block;width:2px;height:var(--h,34px);background:var(--jc)}
+  .job span{background:var(--jc);color:#11111b;padding:1px 7px;white-space:nowrap;font-size:11px}
+  .job:nth-child(2n){--h:14px}
+  @media (max-width:1100px){.win{grid-template-columns:1fr}.side{display:none}.heads{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="win">
+  <aside class="side">
+    <div class="brand"><div class="logo"></div><div><b>PIXEL HQ</b><span class="cap">şirket</span></div><div class="ico"><i title="Kısayollar">⌨</i><i title="Ara">⌕</i><i title="Kenar çubuğunu daralt">▯</i></div></div>
+    <div class="tree" id="tree"></div>
+    <footer><button class="btn">+ PROJE</button><button class="btn">⚙ AYARLAR</button><button class="btn">+ MAKİNE EKLE</button></footer>
+  </aside>
+
+  <section class="main">
+    <nav class="nav" id="nav">
+      <button data-v="work">ÇALIŞMA</button>
+      <button data-v="floor" class="on">ŞİRKET</button>
+      <button data-v="usage">KULLANIM</button>
+      <button data-v="save">TASARRUF</button>
+      <button data-v="skills">SKILLSHARE</button>
+      <button data-v="ops">OPS</button>
+      <span class="sp"></span>
+      <button class="act pri" title="Her ekrandan: ajan ya da terminal aç">+ AJAN</button><button class="act" title="Çalışma ekranına geçer ve paneli açar">FILES</button><button class="act">CHANGES</button>
+      <span style="width:8px"></span>
+      <span class="chip">Claude <b class="num">%61</b></span>
+      <span class="chip">Codex <b class="num">%44</b></span>
+      <span class="chip">rtk <b class="num">2,93M</b></span>
+    </nav>
+
+    <div class="view" id="v-work">
+      <div class="tabsrow"><span class="tabp on">Claude Code</span><span class="tabp">cursor-faz0-kahin</span><span class="tabp">cursor-faz1-iskelet</span><span class="tabp" title="Bu alana sekme: terminal ya da ajan">+</span>
+        <span class="sp"></span><span class="cap">acme-api · api-worker-v2</span></div>
+      <div class="workgrid">
+        <div class="card" style="padding:0;display:flex;flex-direction:column"><div class="panehd"><b>Claude Code</b><span class="tabp" style="padding:1px 6px;font-size:10px;color:var(--yellow)">ŞEF</span><span style="color:var(--mut)">~/Development/ExampleDivision/api-worker-v2</span><span class="sp"></span><span class="cap">böl · büyüt · kapat</span></div>
+          <div style="flex:1;display:grid;place-items:center;color:var(--dim)">aktif sekmenin terminalleri</div></div>
+        <div class="card" style="padding:0"><div class="panehd"><b>FILES</b><span class="cap">CHANGES</span><span class="sp"></span><span class="cap">kapat</span></div>
+          <div style="padding:10px;color:var(--dim)">dosya ağacı (Herdr'ın kendi paneli)</div></div>
+      </div>
+      <p class="note">Bugünkü ekranın aynısı. Sekme çubuğu ve + düğmesi yalnız bu ekranda; üstteki + AJAN, FILES ve CHANGES her ekrandan çalışır.</p>
+    </div>
+
+    <!-- ŞİRKET: tek ortak piksel ofis -->
+    <div class="view on" id="v-floor">
+      <div class="needs"><b style="color:var(--yellow)">SENİ BEKLEYEN 1</b>
+        <span>acme-api · Backend (Cursor) izin soruyor</span>
+        <span class="sp"></span><button class="btn">Terminale git</button><button class="btn">Gözat</button></div>
+      <div style="overflow-x:auto"><div class="scene">
+        <div class="wall">
+          <div class="pane"><i style="left:8px;height:38px"></i><i style="left:30px;height:54px"></i><i style="left:78px;height:30px"></i><div class="moon"></div></div>
+          <div class="wb"><b>BUGÜN</b><span style="background:#4a78d6"></span>3 çalışıyor<br><span style="background:#c99a1e"></span>1 bekliyor<br><span style="background:#3f9a54"></span>2 bitti · 7 boşta</div>
+          <div class="clock"></div>
+          <div class="gauge"><div class="cap">Claude · hafta</div><div class="bar warn"><s style="width:61%"></s></div>
+            <div class="cap">Codex · hafta</div><div class="bar"><s style="width:44%"></s></div></div>
+          <div class="poster">SHIP<br>IT</div>
+          <div class="pane"><i style="left:14px;height:46px"></i><i style="left:56px;height:60px"></i><i style="left:84px;height:34px"></i></div>
+          <div class="wb"><b>rtk</b>2,93M token kırpıldı<br>oran %22,8</div>
+          <span class="sp"></span>
+          <div class="pane"><i style="left:6px;height:30px"></i><i style="left:40px;height:50px"></i><i style="left:74px;height:42px"></i></div>
+        </div>
+        <div class="floorarea" id="office"></div>
+      </div></div>
+      <p class="note">Tek ortak ofis: halılar departman ve proje alanları, masalar ajan terminalleri. Taçlı ve sarı plakalı masa orkestrasyon şefi. Boş masa o projede açılmamış rol; tıklayınca o rolle ajan açılır. Masanın altındaki küçük figürler alt ajanlar. Monitör rengi durumu gösterir.</p>
+    </div>
+
+    <!-- KULLANIM -->
+    <div class="view" id="v-usage">
+      <div class="heads">
+        <div class="head" style="--hc:var(--yellow)"><b>Claude haftayı %94 ile kapatacak.</b><span>Günde %13 harcıyorsun; %15'e kadar yeterdi. Sınırda.</span></div>
+        <div class="head" style="--hc:var(--green)"><b>Codex %58'e gidiyor.</b><span>Son saat %1,2/sa. Bu hızla hafta rahat çıkar.</span></div>
+      </div>
+      <div id="weeks"></div>
+      <div class="legend" id="legend" style="margin:0 0 14px"></div>
+      <div class="grid" style="grid-template-columns:1fr 1fr">
+        <div class="card"><h3>Claude · bu hafta<span>birikimli kullanım</span></h3><div id="ch1"></div><div id="burn1"></div></div>
+        <div class="card"><h3>Codex · bu hafta<span>birikimli kullanım</span></h3><div id="ch2"></div><div id="burn2"></div></div>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <h3><span class="seg"><button>24 saat</button><button class="on">7 gün</button><button>30 gün</button><button>Tümü</button></span>
+          <span style="color:var(--fg);font-size:13px"><b class="num">1,2 Mr</b> token · ≈ $1.268 API karşılığı</span></h3>
+        <div class="grid" style="grid-template-columns:1.1fr 1fr 1fr;align-items:start">
+          <div><div class="cap" style="margin-bottom:6px">Projeler</div><div id="projs"></div></div>
+          <div><div class="cap" style="margin-bottom:6px">Günlük · projeye göre</div><div id="daily"></div></div>
+          <div><div class="cap" style="margin-bottom:6px">Modele göre</div><div id="models"></div>
+            <div class="cap" style="margin:12px 0 6px">Kota okunamayanlar</div>
+            <div class="row"><span>Cursor</span><span style="color:var(--dim)">kapalı</span></div>
+            <div class="row"><span>Copilot CLI</span><span style="color:var(--dim)">kapalı</span></div></div>
+        </div>
+      </div>
+      <p class="note">Örnek veri. Çubuktaki dikey çizgi haftanın neresinde olduğunu gösterir; taralı bölüm bu hızla nereye varacağının tahmini.</p>
+    </div>
+
+    <!-- TASARRUF -->
+    <div class="view" id="v-save">
+      <div class="heads">
+        <div class="head" style="--hc:var(--green)"><b>rtk 2,93 milyon token kırptı.</b><span>38.199 komutun çıktısı ortalama %22,8 küçüldü. Bu makinenin gerçek verisi.</span></div>
+        <div class="head" style="--hc:var(--blue)"><b>Kazancın çoğu iki komuttan.</b><span>lint ve grep toplam kazancın büyük kısmını getiriyor.</span></div>
+      </div>
+      <div class="card">
+        <h3>Komut çıktısı: ajana giden ve kırpılan<span>12,89M token ham çıktı</span></h3>
+        <div class="stack" style="height:34px"><i style="width:77.2%;background:var(--blue);line-height:32px">ajana giden 9,96M</i><i style="width:22.8%;background:var(--green);line-height:32px">kırpılan 2,93M</i></div>
+      </div>
+      <div class="grid" style="grid-template-columns:1.4fr 1fr;margin-top:12px">
+        <div class="card"><h3>Günlük kazanç<span>son 30 gün · örnek eğri</span></h3><div id="chs"></div></div>
+        <div class="card"><h3>Kırpma oranı · komuta göre</h3><div id="rates"></div></div>
+      </div>
+      <div class="grid" style="grid-template-columns:1.4fr 1fr;margin-top:12px">
+        <div class="card"><h3>En çok kazandıran komutlar<span>token</span></h3><div id="cmds"></div></div>
+        <div class="card"><h3>Ajan kapsaması</h3>
+          <div class="matrix" id="matrix"></div>
+          <p class="note">Tam = hook ile her komutta. Kısmi = yalnız beceri ya da ayrı kurulum.</p></div>
+      </div>
+    </div>
+
+    <!-- SKILLSHARE -->
+    <div class="view" id="v-skills">
+      <div class="heads">
+        <div class="head" style="--hc:var(--green)"><b>13 hedefin hepsi eşit.</b><span>2 beceri ve 1 eklenti tek kaynaktan dağıtılıyor. Son eşitleme bugün 13:47.</span></div>
+        <div class="head" style="--hc:var(--yellow)"><b>Skillshare 0.35 hazır.</b><span>Kurulu sürüm 0.33. Çöp kutusunda 13 beceri var, 7 gün sonra silinir.</span></div>
+      </div>
+      <div class="grid" style="grid-template-columns:1.25fr 1fr">
+        <div class="card"><h3>Dağıtım<span><button class="btn">Eşitle</button></span></h3><div id="flow"></div></div>
+        <div class="card"><h3>Ajan başına ne kurulu</h3><div class="mx5" id="skmx"></div>
+          <p class="note">Dolu = eklenti ya da hook olarak tam. Yarım = yalnız beceri ya da skillshare dışı kurulum.</p></div>
+      </div>
+      <div class="grid" style="grid-template-columns:1fr 1fr 1fr;margin-top:12px">
+        <div class="card"><h3>Bağlam maliyeti<span>oturum başına token</span></h3><div id="ctxcost"></div></div>
+        <div class="card"><h3>Kütüphane</h3><div id="lib"></div></div>
+        <div class="card"><h3>Bugün</h3><div class="tl" id="sktl"></div></div>
+      </div>
+    </div>
+
+    <!-- OPS -->
+    <div class="view" id="v-ops">
+      <div class="heads">
+        <div class="head" style="--hc:var(--green)"><b>2 makine ayakta.</b><span>Son 24 saatte kesinti yok. Nöbette 2 ajan var, ikisi de boşta.</span></div>
+        <div class="head" style="--hc:var(--yellow)"><b>build-01 diski %81.</b><span>Eşik %80. Bu hızla 9 günde dolar.</span></div>
+      </div>
+      <div class="grid" style="grid-template-columns:1fr 1fr" id="machines"></div>
+      <div class="grid" style="grid-template-columns:1.4fr 1fr;margin-top:12px">
+        <div class="card"><h3>Son 24 saat<span>her kare 30 dakika</span></h3><div id="uptime"></div>
+          <div class="legend" style="margin-top:8px"><span><i class="sw" style="background:var(--green)"></i>sorunsuz</span><span><i class="sw" style="background:var(--yellow)"></i>uyarı</span><span><i class="sw" style="background:var(--red)"></i>kesinti</span><span><i class="sw" style="background:var(--blue)"></i>dağıtım</span></div></div>
+        <div class="card"><h3>Nöbet</h3><div id="duty" style="display:flex;gap:14px;align-items:flex-end;min-height:118px"></div></div>
+      </div>
+      <div class="card" style="margin-top:12px"><h3>Zamanlanmış işler<span>sonraki 24 saat · ikinci aşama</span></h3><div id="sched"></div></div>
+      <p class="note">Örnek veri. Makine kartları Herdr'a bağlı makinelerden okunur.</p>
+    </div>
+
+    <div class="statusbar">
+      <span><i class="dot" style="background:var(--blue)"></i>3 çalışıyor</span>
+      <span><i class="dot" style="background:var(--yellow)"></i>1 bekliyor</span>
+      <span><i class="dot" style="background:var(--green)"></i>2 bitti</span>
+      <span><i class="dot" style="background:var(--dim)"></i>7 boşta</span>
+      <span style="margin-left:auto"></span><span class="chip">MÜZİK</span><span class="chip">⌘P GEÇİŞ</span><span class="chip">KISAYOLLAR</span><span class="chip">⌘⇧P KOMUTLAR</span>
+    </div>
+  </section>
+</div>
+
+<script>
+const TH={2:['Ayu Dark'],3:['Ayu Mirage'],1:['Pixel HQ (şimdiki)']};
+const T=new URLSearchParams(location.search).get('t')||'2';document.documentElement.dataset.t=T;
+const $=id=>document.getElementById(id);
+const C={claude:'var(--peach)',cursor:'var(--blue)',codex:'var(--green)',agy:'var(--mauve)'};
+const S={working:'var(--blue)',blocked:'var(--yellow)',done:'var(--green)',idle:'#45475a'};
+const B={working:'…',blocked:'!',done:'✓',idle:'z'};
+// ---------- office ----------
+const ws=(role,app,st,ctx,o={})=>`<div class="ws ${st} ${o.lead?'lead':''} ${o.stand?'stand':''}" title="${role} · ${app}">
+  <div class="bub">${B[st]}</div>${o.lead?'<div class="crown"></div>':''}<div class="chair"></div>
+  <div class="pet" style="--c:${C[o.k]||C.claude}"><i></i><i></i></div>
+  <div class="mon" style="--s:${S[st]}"><b></b><b></b><b></b></div><div class="desk"></div>
+  ${o.sub?`<div class="kids">${'<i></i>'.repeat(o.sub)}</div>`:''}
+  <div class="np"><b>${role}</b><span>${app}</span></div>
+  <div class="hp"><s style="width:${ctx}%;background:${ctx>80?'var(--red)':ctx>60?'var(--yellow)':'var(--green)'}"></s></div></div>`;
+const vac=r=>`<div class="ws vacant" title="${r}: ajan aç"><div class="chair"></div><div class="mon" style="--s:#313244"><b></b><b></b><b></b></div><div class="desk"></div><div class="np"><b>${r}</b><span>+ ajan aç</span></div></div>`;
+const zone=(w,color,name,kind,meta,body)=>`<div class="zone" style="--w:${w};--z:${color}"><div class="sign">${name}<small>${kind}</small></div><div class="zmeta">${meta}</div><div class="stations">${body}</div></div>`;
+const f=c=>`<div class="furn ${c}"></div>`;
+const rack=(n,l,c)=>`<div class="rack"><u style="--l:${c}"><i></i><i></i><i></i><i></i><i></i><i></i></u><span>${n}</span><span class="cap">${l}</span></div>`;
+$('office').innerHTML=[
+  zone(4,'var(--blue)','Development','departman','genel işler',
+    ws('Genel şef','Claude · Fable','working',21,{lead:1,sub:4})+vac('Yardımcı')+f('plant')),
+  zone(4,'var(--teal)','Ortak alan','mola · inceleme','2 kişi',
+    f('couch')+ws('Mola','Antigravity','done',44,{k:'agy',stand:1})+f('cooler')+f('coffee')+ws('İnceleme','Claude · Opus','idle',9,{stand:1})),
+  zone(4,'var(--peach)','Ops','departman · sunucu odası','2 makine',
+    ws('Nöbetçi','Claude · Opus','idle',34)+ws('Dağıtım','Claude · Sonnet','idle',12)+rack('bu Mac','yük 2,1','var(--green)')+rack('build-01','disk %81','var(--yellow)')),
+  zone(8,'var(--mauve)','acme-api','proje','api-worker-v2 · 3 worktree',
+    ws('Şef','Claude · Fable','working',47,{lead:1})+ws('Frontend','Cursor','done',58,{k:'cursor'})+ws('Backend','Cursor','blocked',71,{k:'cursor'})+ws('Test','Codex','working',33,{k:'codex',sub:2})+vac('DevOps')+vac('Docs')),
+  zone(4,'var(--pink)','web-shop','proje','feat/tanitim',
+    ws('Şef','Claude · Fable','working',62,{lead:1})+vac('Frontend')+f('plant')),
+  zone(4,'var(--yellow)','party-game','proje','main', ws('Şef','Claude · Sonnet','idle',18,{lead:1})+vac('Backend')),
+  zone(4,'var(--green)','docs-site','proje','main', ws('Şef','Claude · Sonnet','idle',26,{lead:1})+vac('Docs')),
+  zone(4,'var(--teal)','Toplantı','ortak','boş', f('table')+f('plant')+`<div style="color:var(--dim);align-self:center">şefler burada buluşur:<br>devir, karar, inceleme</div>`),
+].join('');
+
+// ---------- sidebar ----------
+$('tree').innerHTML=[
+ ['Development','var(--blue)',[['Genel','working',1],['acme-api','blocked',4],['web-shop','working',1],['web-shop','idle',1],['party-game','idle',1],['docs-site','idle',1],['mobile-app','idle',1],['SampleApp','idle',2]]],
+ ['Ops','var(--peach)',[['Nöbet','idle',2],['build-01','idle',0]]],
+ ['Ortak alan','var(--teal)',[['İnceleme','idle',1],['Mola','done',1]]],
+].map(([d,c,ps])=>`<div class="dept" style="color:${c}"><span>${d}</span><span class="cap">${ps.length}</span></div>`+
+  ps.map(([n,s,k])=>`<div class="proj ${n=='acme-api'?'on':''}"><i style="background:${S[s]}"></i>${n}<span class="n num">${k}</span></div>`).join('')).join('');
+
+// ---------- usage ----------
+const P=[['acme-api','#89b4fa'],['web-shop','#fab387'],['Genel','#cba6f7'],['Ops','#94e2d5'],['party-game','#f5c2e7'],['diğer','#f9e2af']];
+$('legend').innerHTML=P.map(p=>`<span><i class="sw" style="background:${p[1]}"></i>${p[0]}</span>`).join('');
+const DAYS=['Per','Cum','Cmt','Paz','Pzt','Sal','Çar','Per'];
+const week=(name,plan,shares,used,fc,now,reset,pace)=>`<div class="wk"><div class="top"><b>${name}</b><span class="cap">${plan}</span><span class="sp"></span>
+  <span style="color:var(--mut)">${pace}</span><span class="pct num">%${used}</span><span style="color:var(--mut)">%${fc} ile biter · ${reset}</span></div>
+  <div class="stack">${shares.map((s,i)=>`<i style="width:${s}%;background:${P[i][1]}">${s>6?P[i][0]+' '+s:''}</i>`).join('')}<i class="proj-hatch" style="width:${fc-used}%"></i><em style="left:${now}%"></em></div>
+  <div class="ticks">${DAYS.map(d=>`<span>${d}</span>`).join('')}</div></div>`;
+$('weeks').innerHTML=week('Claude · hafta','Max 20x',[29,8,7,6,5,4],59,94,62,'Perşembe 10:00','hızın 4 puan üstünde')+
+                      week('Codex · hafta','Plus',[20,6,3,3,0,0],32,58,55,'Cumartesi 09:00','hızın 23 puan altında');
+function cumChart(shares,used,fc,nowF,color){
+  const W=600,H=220,L=34,R=8,T=10,Bm=22,n=56,ni=Math.round(n*nowF),x=i=>L+(W-L-R)*i/n,y=v=>T+(H-T-Bm)*(1-v/100);
+  let c=[0],a=0;for(let i=1;i<=ni;i++){a+=(i%8<3?0.08:1)*(0.6+0.4*Math.sin(i*1.7));c.push(a)}c=c.map(v=>v/a*used);
+  const tot=shares.reduce((s,v)=>s+v,0);let acc=0,layers='';
+  const tops=shares.map(s=>{acc+=s;return acc/tot});
+  for(let k=tops.length-1;k>=0;k--){layers+=`<polygon fill="${P[k][1]}" fill-opacity=".8" points="${x(0)},${y(0)} ${c.map((v,i)=>x(i)+','+y(v*tops[k])).join(' ')} ${x(ni)},${y(0)}"/>`}
+  const grid=[0,50,100].map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#313244"/><text x="2" y="${y(v)+3}">%${v}</text>`).join('');
+  const days=DAYS.slice(0,7).map((d,i)=>`<text x="${x(i*8)+4}" y="${H-6}">${d}</text><rect x="${x(i*8)}" y="${T}" width="${x(3)-x(0)}" height="${H-T-Bm}" fill="#0000002e"/>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="haftalık birikimli kullanım">${days}${grid}${layers}
+   <polyline fill="none" stroke="#fff" stroke-width="1.5" points="${c.map((v,i)=>x(i)+','+y(v)).join(' ')}"/>
+   <line x1="${x(0)}" y1="${y(0)}" x2="${x(n)}" y2="${y(100)}" stroke="#7f849c" stroke-width="1"/><text x="${x(n*.72)}" y="${y(72)-24}">eşit hız</text>
+   <line x1="${x(ni)}" y1="${y(used)}" x2="${x(n)}" y2="${y(fc)}" stroke="${color}" stroke-width="1.5" stroke-dasharray="5 4"/>
+   <text x="${x(n)-70}" y="${y(fc)-6}" style="fill:${color}">tahmin %${fc}</text>
+   <line x1="${x(ni)}" x2="${x(ni)}" y1="${T}" y2="${H-Bm}" stroke="#cdd6f4" stroke-opacity=".4"/></svg>`}
+$('ch1').innerHTML=cumChart([29,8,7,6,5,4],59,94,.62,'#f9e2af');
+$('ch2').innerHTML=cumChart([20,6,3,3],32,58,.55,'#a6e3a1');
+const burn=(rows)=>`<div class="cap" style="margin:10px 0 4px">Şu an yakan · son saat</div>`+rows.map(r=>`<div class="row"><span><i class="sw" style="background:${r[3]}"></i>${r[0]}</span><span class="num">${r[1]} &nbsp; <b>${r[2]}</b></span></div>`).join('');
+$('burn1').innerHTML=burn([['acme-api','8,0M','%0,5/sa','#89b4fa'],['web-shop','4,1M','%0,4/sa','#fab387'],['Genel','3,6M','%0,4/sa','#cba6f7']]);
+$('burn2').innerHTML=burn([['acme-api · Test','6,1M','%0,5/sa','#89b4fa'],['web-shop','571K','%0,1/sa','#fab387']]);
+const spark=(seed,color)=>{let p=[];for(let i=0;i<14;i++)p.push((i*5)+','+(11-9*(0.5+0.5*Math.sin(i*seed+seed))).toFixed(1));return `<svg viewBox="0 0 65 14" style="width:65px;height:14px"><polyline fill="none" stroke="${color}" stroke-width="1.3" points="${p.join(' ')}"/></svg>`};
+$('projs').innerHTML=[['374M','$465',32],['272M','$347',23],['144M','$115',12],['131M','$70',11],['127M','$131',11],['124M','$139',11]].map((r,i)=>
+ `<div class="row" style="align-items:center"><span style="flex:1"><i class="sw" style="background:${P[i][1]}"></i>${P[i][0]}</span>${spark(i+1.3,P[i][1])}<span class="num" style="width:54px;text-align:right">${r[0]}</span><span class="num" style="width:48px;text-align:right;color:var(--mut)">${r[1]}</span><span class="num" style="width:34px;text-align:right">%${r[2]}</span></div>`).join('');
+(()=>{const W=300,H=150,d=7,bw=30;let s='';for(let i=0;i<d;i++){let yb=H-18;const tot=0.45+0.5*Math.abs(Math.sin(i*1.9+1));
+  P.forEach((p,k)=>{const h=(H-30)*tot*[.32,.23,.12,.11,.11,.11][k]*(0.7+0.6*Math.abs(Math.sin(i+k)));yb-=h;s+=`<rect x="${10+i*41}" y="${yb}" width="${bw}" height="${h}" fill="${p[1]}"/>`});
+  s+=`<text x="${14+i*41}" y="${H-4}">${DAYS[i]}</text>`}
+  $('daily').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="günlük token">${s}</svg>`})();
+$('models').innerHTML=[['Fable 5.2',58,'var(--peach)'],['Opus 5.5',17,'var(--mauve)'],['Sonnet 5.5',14,'var(--blue)'],['Codex',9,'var(--green)'],['Haiku 5.5',2,'var(--teal)']].map(m=>
+ `<div style="display:grid;grid-template-columns:86px 1fr 34px;gap:8px;align-items:center;padding:3px 0"><span>${m[0]}</span><div class="bar" style="margin:0"><s style="width:${m[1]}%;background:${m[2]}"></s></div><span class="num" style="text-align:right">%${m[1]}</span></div>`).join('');
+
+// ---------- savings ----------
+(()=>{const W=600,H=200,L=34,T=10,Bm=20,n=30,x=i=>L+(W-L-8)*i/(n-1),v=[];for(let i=0;i<n;i++)v.push(30+45*Math.abs(Math.sin(i*.55))+18*Math.sin(i*1.9)+(i%7>4?-25:0));
+  const mx=110,y=q=>T+(H-T-Bm)*(1-Math.max(q,2)/mx),pts=v.map((q,i)=>x(i)+','+y(q)).join(' ');
+  $('chs').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="günlük kazanç">${[0,50,100].map(g=>`<line x1="${L}" x2="${W-8}" y1="${y(g)}" y2="${y(g)}" stroke="#313244"/><text x="2" y="${y(g)+3}">${g?g+'K':'0'}</text>`).join('')}
+   <polygon fill="#a6e3a1" fill-opacity=".28" points="${x(0)},${y(0)} ${pts} ${x(n-1)},${y(0)}"/><polyline fill="none" stroke="#a6e3a1" stroke-width="2" points="${pts}"/>
+   ${v.map((q,i)=>i%5==0?`<text x="${x(i)-8}" y="${H-5}">${i+1}.</text>`:'').join('')}</svg>`})();
+const CM=[['rtk lint eslint','5,1M',100,'%99,9',99.9],['rtk grep','1,9M',37,'%39,5',39.5],['rtk read','676,6K',13,'%14,7',14.7],['rtk dotnet build','438,9K',9,'%99,9',99.9],['rtk rg','185,7K',4,'%47,4',47.4],['rtk git diff','96,3K',2,'%93,7',93.7]];
+$('cmds').innerHTML=CM.map(c=>`<div class="hbar"><span>${c[0]}</span><div class="t"><s style="width:${c[2]}%"></s></div><b class="num" style="text-align:right">${c[1]}</b><span class="num" style="text-align:right;color:var(--mut)">${c[3]}</span></div>`).join('');
+$('rates').innerHTML=`<svg viewBox="0 0 300 190" role="img" aria-label="kırpma oranı">${CM.map((c,i)=>{const yy=14+i*29;return `<text x="0" y="${yy+4}" style="fill:#cdd6f4">${c[0].replace('rtk ','')}</text><line x1="110" x2="290" y1="${yy}" y2="${yy}" stroke="#313244"/><rect x="${110+180*c[4]/100-5}" y="${yy-5}" width="10" height="10" fill="${c[4]>80?'#a6e3a1':c[4]>30?'#f9e2af':'#fab387'}"/>`}).join('')}
+  <text x="110" y="186">%0</text><text x="272" y="186">%100</text></svg>`;
+$('matrix').innerHTML=`<span></span><span class="cap" style="text-align:center">rtk</span><span class="cap" style="text-align:center">ponytail</span>`+
+ [['Claude Code','y','y'],['Codex','y','y'],['Copilot CLI','y','y'],['Cursor','y','p'],['Antigravity','y','p'],['opencode','n','n']].map(r=>
+  `<span>${r[0]}</span>`+[r[1],r[2]].map(v=>`<div class="cell ${v}">${{y:'tam',p:'kısmi',n:'yok'}[v]}</div>`).join('')).join('');
+
+// ---------- skillshare ----------
+(()=>{const T=['claude','codex','cursor','copilot','antigravity-cli','antigravity','opencode','gemini','grok','devin','kimi-code','universal','xcode'],W=620,H=300,sx=92,sy=H/2;
+  let g='';T.forEach((t,i)=>{const y=14+i*(H-28)/(T.length-1),x=470;
+    g+=`<path d="M${sx+56},${sy} C${sx+200},${sy} ${x-170},${y} ${x},${y}" fill="none" stroke="#a6e3a1" stroke-opacity=".55" stroke-width="${i<5?2.4:1.2}"/>
+        <rect x="${x}" y="${y-5}" width="10" height="10" fill="${i<5?'#a6e3a1':'#7fc089'}"/><text x="${x+18}" y="${y+4}" style="fill:#cdd6f4;font-size:11px">${t}</text>`});
+  $('flow').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="kaynaktan hedeflere dağıtım">${g}
+    <rect x="${sx-56}" y="${sy-40}" width="112" height="80" fill="#262637" stroke="#89b4fa" stroke-width="2"/>
+    <text x="${sx-44}" y="${sy-18}" style="fill:#89b4fa;font-size:11px;letter-spacing:.1em">KAYNAK</text>
+    <text x="${sx-44}" y="${sy+2}" style="fill:#cdd6f4;font-size:12px">2 beceri</text><text x="${sx-44}" y="${sy+18}" style="fill:#cdd6f4;font-size:12px">1 eklenti</text>
+    <text x="250" y="${sy-8}" style="fill:#a6e3a1;font-size:11px">13 / 13 eşit</text></svg>`})();
+$('skmx').innerHTML=['','beceri','ponytail','rtk','hook'].map(h=>`<span class="cap" style="text-align:center">${h}</span>`).join('')+
+ [['Claude Code','y','y','y','y'],['Codex','y','y','y','y'],['Copilot CLI','y','y','y','y'],['Cursor','y','p','y','p'],['Antigravity','y','p','y','n'],['opencode','y','n','n','n'],['diğer 7 hedef','y','n','n','n']].map(r=>
+  `<span>${r[0]}</span>`+r.slice(1).map(v=>`<div class="cell ${v}">${{y:'■',p:'◧',n:'·'}[v]}</div>`).join('')).join('');
+$('ctxcost').innerHTML=[['Claude Code · her zaman','2,7K',17,'var(--peach)'],['Claude Code · istenince','65,5K',100,'#fab38766'],['Diğer ajanlar · her zaman','223',2,'var(--blue)'],['Diğer ajanlar · istenince','15,6K',24,'#89b4fa66']].map(r=>
+  `<div style="margin-bottom:9px"><div class="row" style="border:0;padding:0"><span>${r[0]}</span><b class="num">${r[1]}</b></div><div class="bar" style="height:10px"><s style="width:${r[2]}%;background:${r[3]}"></s></div></div>`).join('')+
+  `<p class="note">Bugünkü temizlikten sonraki gerçek değerler.</p>`;
+$('lib').innerHTML=[['skillshare','beceri · github','var(--blue)','13 hedef'],['graphify','beceri · yerel','var(--blue)','13 hedef'],['ponytail 5.3.3','eklenti · github','var(--mauve)','4 hedef'],['rtk 1.2.1','hook · skillshare dışı','var(--green)','5 ajan']].map(r=>
+  `<div class="row" style="align-items:center"><span><i class="sw" style="background:${r[2]}"></i><b>${r[0]}</b><br><span class="cap" style="margin-left:15px">${r[1]}</span></span><span style="color:var(--mut)">${r[3]}</span></div>`).join('');
+$('sktl').innerHTML=[['13:47','13 beceri kaldırıldı, 13 hedef eşitlendi','var(--green)'],['12:58','rtk Copilot ve Antigravity\'ye kuruldu','var(--green)'],['12:41','ponytail 4 ajana eklenti olarak kuruldu','var(--mauve)'],['12:39','Cursor\'daki eski ponytail kaldırıldı','var(--dim)']].map(r=>
+  `<div class="ev"><i style="background:${r[2]}"></i><span class="num cap">${r[0]}</span><span>${r[1]}</span></div>`).join('');
+
+// ---------- ops ----------
+const ring=(p,label,c)=>{const r=26,C=2*Math.PI*r;return `<svg viewBox="0 0 70 84" style="width:70px;height:84px" role="img" aria-label="${label} %${p}">
+  <circle cx="35" cy="35" r="${r}" fill="none" stroke="#11111b" stroke-width="8"/>
+  <circle cx="35" cy="35" r="${r}" fill="none" stroke="${c}" stroke-width="8" stroke-dasharray="${C*p/100} ${C}" transform="rotate(-90 35 35)"/>
+  <text x="35" y="39" text-anchor="middle" style="fill:#cdd6f4;font-size:13px;font-weight:700">%${p}</text><text x="35" y="80" text-anchor="middle">${label}</text></svg>`};
+const col=p=>p>85?'#f38ba8':p>75?'#f9e2af':'#a6e3a1';
+const cpuLine=(seed,base)=>{const W=420,H=90,n=60,v=[];for(let i=0;i<n;i++)v.push(Math.max(3,base+base*.7*Math.sin(i*seed)+base*.5*Math.sin(i*seed*2.7+1)+(i>44&&i<50?base*1.4:0)));
+  const x=i=>W*i/(n-1),y=q=>H-4-(H-12)*Math.min(q,100)/100,pts=v.map((q,i)=>x(i).toFixed(1)+','+y(q).toFixed(1)).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:90px" role="img" aria-label="CPU son saat"><line x1="0" x2="${W}" y1="${y(50)}" y2="${y(50)}" stroke="#313244"/>
+   <polygon fill="#89b4fa" fill-opacity=".25" points="0,${H} ${pts} ${W},${H}"/><polyline fill="none" stroke="#89b4fa" stroke-width="1.6" points="${pts}"/></svg>`};
+const mach=(n,role,cpu,mem,disk,seed,extra)=>`<div class="card"><h3><span style="color:var(--fg);font-size:13px">${n}</span><span>${role}</span></h3>
+  <div style="display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center"><div><div class="cap">CPU · son saat</div>${cpuLine(seed,cpu)}</div>
+  <div style="display:flex;gap:8px">${ring(cpu,'CPU',col(cpu))}${ring(mem,'Bellek',col(mem))}${ring(disk,'Disk',col(disk))}</div></div>
+  <div class="legend" style="margin-top:8px">${extra.map(e=>`<span>${e[0]} <b style="color:var(--fg)">${e[1]}</b></span>`).join('')}</div></div>`;
+$('machines').innerHTML=mach('bu Mac','yerel',31,58,64,.37,[['yük','2,1'],['çalışma süresi','6 gün'],['ajan','13'],['terminal','14']])+
+                         mach('build-01','ssh · bağlı',9,42,81,.23,[['yük','0,4'],['çalışma süresi','41 gün'],['ajan','0'],['herdr-core','0.1.22']]);
+$('uptime').innerHTML=[['bu Mac',{}],['build-01',{30:'y',31:'y',32:'y',44:'y',45:'y',46:'y',47:'y'}],['dağıtımlar',{12:'b',35:'b'},1]].map(([n,m,d])=>
+  `<div style="display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:center;margin-bottom:6px"><span>${n}</span><div class="strip">${Array.from({length:48},(_,i)=>`<i class="${m[i]||(d?'o':'g')}"></i>`).join('')}</div></div>`).join('')+
+  `<div class="ticks" style="margin-left:106px"><span>24 sa önce</span><span>18</span><span>12</span><span>6</span><span>şimdi</span></div>`;
+$('duty').innerHTML=ws('Nöbetçi','Claude · Opus','idle',34)+ws('Dağıtım','Claude · Sonnet','idle',12)+vac('İzleme');
+$('sched').innerHTML=(()=>{const J=[['Yedek kontrolü',3,'var(--blue)'],['Sertifika süresi',9,'var(--mauve)'],['Disk temizliği',14,'var(--yellow)'],['Güvenlik güncellemesi',21,'var(--teal)']];
+  return `<div class="sched">${J.map(j=>`<div class="job" style="left:${j[1]/24*100}%;--jc:${j[2]}"><i></i><span>${j[0]}</span></div>`).join('')}</div>
+  <div class="ticks"><span>şimdi</span><span>+6 sa</span><span>+12 sa</span><span>+18 sa</span><span>+24 sa</span></div>`})();
+
+// ---------- nav ----------
+const go=v=>{document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id=='v-'+v));
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v==v))};
+$('nav').addEventListener('click',e=>{const v=e.target.dataset.v;if(v){go(v);history.replaceState(0,'','#'+v)}});
+if(location.hash&&$('v-'+location.hash.slice(1)))go(location.hash.slice(1));
+// retint: the charts were written with the Pixel HQ hexes; map them onto the chosen theme
+(()=>{const cs=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const M={'#11111b':'--bg','#181825':'--chrome','#1e1e2e':'--panel','#262637':'--raised','#313244':'--line','#45475a':'--line2','#cdd6f4':'--fg','#9399b2':'--mut','#7f849c':'--mut','#6c7086':'--dim',
+    '#89b4fa':'--blue','#a6e3a1':'--green','#f9e2af':'--yellow','#f38ba8':'--red','#fab387':'--peach','#cba6f7':'--mauve','#94e2d5':'--teal','#f5c2e7':'--pink'};
+  const sw=v=>v&&v.replace(/#[0-9a-f]{6}/gi,h=>M[h.toLowerCase()]?cs(M[h.toLowerCase()]):h);
+  document.querySelectorAll('.main *,.side *').forEach(e=>{for(const a of ['style','fill','stroke']){const v=e.getAttribute(a);if(v&&/#[0-9a-f]{6}/i.test(v))e.setAttribute(a,sw(v))}});
+  const pk=document.createElement('div');pk.className='picker';
+  pk.innerHTML=Object.entries(TH).map(([k,[n]])=>`<a href="?t=${k}" data-k="${k}" class="${k==T?'on':''}">${n}</a>`).join('');
+  pk.addEventListener('click',e=>{const a=e.target.closest('a');if(a){e.preventDefault();location.href='?t='+a.dataset.k+location.hash}});
+  document.body.appendChild(pk)})();
+</script>
+</body>
+</html>

@@ -1,0 +1,246 @@
+const VOWELS = "aeıioöuü";
+const ACC_BUF = { a: "ı", ı: "ı", e: "i", i: "i", o: "u", u: "u", ö: "ü", ü: "ü" };
+const SOFTEN = { p: "b", ç: "c", t: "d", k: "ğ" };
+
+/** Last vowel of a Turkish word (for suffix harmony). */
+function lastVowel(s) {
+  let lastV = "e";
+  for (let i = s.length - 1; i >= 0; i--) {
+    const ch = s[i].toLocaleLowerCase("tr");
+    if (VOWELS.includes(ch)) { lastV = ch; break; }
+  }
+  return lastV;
+}
+
+/** Accusative buffer vowel from last stem vowel. */
+function accBuf(v) {
+  return ACC_BUF[v] || "i";
+}
+
+/**
+ * Turkish accusative. Numbers get an apostrophe (30 → 30'u).
+ * Softens p/ç/t/k before a vowel suffix (kapak → kapağı).
+ */
+function turkishAccusative(word) {
+  const s = String(word || "").trim();
+  if (!s) return s;
+  if (/\d$/.test(s)) {
+    // Read the trailing number's ones/tens for harmony; default ı-class.
+    const m = /(\d+)$/.exec(s);
+    const n = Number(m[1]);
+    const ones = n % 10;
+    const tens = Math.floor(n / 10) % 10;
+    // Pronunciation last vowel ≈ ones digit, else tens: 0/9→ı, 1/4/7→i, 2/8→i, 3/5→ü, 6→ı
+    const NUM_V = { 0: "ı", 1: "i", 2: "i", 3: "ü", 4: "e", 5: "e", 6: "ı", 7: "i", 8: "i", 9: "u" };
+    const TEN_V = { 1: "o", 2: "i", 3: "u", 4: "ı", 5: "i", 6: "ı", 7: "i", 8: "e", 9: "a" };
+    const v = ones !== 0 ? NUM_V[ones] : (tens !== 0 ? TEN_V[tens] : "ü");
+    return `${s}'${accBuf(v)}`;
+  }
+  let stem = s;
+  let last = stem.slice(-1);
+  const lower = last.toLocaleLowerCase("tr");
+  if (SOFTEN[lower] && stem.length > 1) {
+    const soft = SOFTEN[lower];
+    stem = stem.slice(0, -1) + (last === lower ? soft : soft.toLocaleUpperCase("tr"));
+    last = stem.slice(-1);
+  }
+  const buf = accBuf(lastVowel(stem));
+  if (VOWELS.includes(last.toLocaleLowerCase("tr"))) return `${stem}y${buf}`;
+  return `${stem}${buf}`;
+}
+
+/**
+ * Dative suffix for a percent number: 60→a, 40→a, 7→ye, 0→a, 94→e.
+ * Based on the last non-zero digit's Turkish pronunciation.
+ */
+function turkishPercentDative(n) {
+  const abs = Math.abs(Math.round(Number(n) || 0));
+  const ONES = { 0: "a", 1: "e", 2: "ye", 3: "e", 4: "e", 5: "e", 6: "ya", 7: "ye", 8: "e", 9: "a" };
+  const TENS = { 1: "a", 2: "ye", 3: "a", 4: "a", 5: "ye", 6: "a", 7: "e", 8: "e", 9: "a" };
+  if (abs === 0) return "a";
+  if (abs % 100 === 0) return "e"; // 100, 200…
+  const ones = abs % 10;
+  const tens = Math.floor(abs / 10) % 10;
+  if (ones !== 0) return ONES[ones];
+  if (tens !== 0) return TENS[tens];
+  return "e";
+}
+
+
+export default {
+  code: "tr", name: "Turkish", native: "Türkçe",
+  plural: (n) => n === 1 ? "one" : "other",
+  fmt: { turkishAccusative, turkishPercentDative, periodWords: (limit) => { const dur = Number(limit?.duration_ms), label = String(limit?.label || ""), days = Number(limit?.days) || (dur > 0 ? dur / 864e5 : (Number((/(\d+)\s*gün/i.exec(label) || [])[1]) || 7)), nearWeek = !(days > 0) || Math.abs(days - 7) < 1; if (nearWeek) return { noun:"hafta", accusative:"haftayı", this:"bu hafta", of:"haftanın", short:"hafta", days:7 }; const raw = label.split("·").pop().trim() || `${days} günlük`, noun = /pencere/i.test(raw) ? raw : `${raw} pencere`; return { noun, accusative:turkishAccusative(noun), this:"bu pencere", of:"pencerenin", short:raw, days }; } },
+  strings: {
+    "nav.workview": "ÇALIŞMA", "nav.floor": "ŞİRKET", "nav.usage": "KULLANIM", "nav.save": "TASARRUF", "nav.skills": "SKILLSHARE", "nav.ops": "OPS",
+    "nav.noRepo": "depo değil", "nav.repo": "depo", "nav.branch": "dal", "nav.remote": "uzak", "nav.none": "yok", "nav.push": "gönderilecek", "nav.pull": "alınacak", "nav.changes": "değişiklik", "nav.worktree": "worktree", "nav.startupError": "Başlangıç: {message}", "nav.error": "hq.{kind}",
+    "brand.renameHint": "Değiştirmek için tıkla", "brand.settings": "AYARLAR", "brand.addMachine": "MAKİNE EKLE", "brand.search": "Ara", "brand.collapse": "Kenar çubuğunu daralt", "brand.menu": "Marka seçenekleri", "brand.language": "Dil…", "brand.rename": "Yeniden adlandır…", "brand.renameTop": "Üst satırı yeniden adlandır", "brand.renameName": "Adı değiştir", "brand.edit": "Markayı düzenle", "brand.renamePrompt": "Bir marka satırı seç", "brand.languageTitle": "Dil",
+    "status.thisComputer": "bu bilgisayar", "status.commands": "KOMUTLAR", "status.working": "çalışıyor", "status.blocked": "bekliyor", "status.done": "bitti", "status.idle": "boşta",
+    "pane.rename": "Adı değiştir", "pane.changeRole": "Rolü değiştir", "pane.roleWriteFailed": "Rol yazılamadı", "pane.moveAgent": "Ajanı taşı", "pane.splitRight": "Sağa böl", "pane.splitDown": "Aşağı böl", "pane.zoomOut": "Küçült", "pane.zoomIn": "Büyüt", "pane.close": "Kapat", "pane.terminal": "Terminal", "pane.roleLead": "Şef", "pane.roleFrontend": "Frontend", "pane.roleBackend": "Backend", "pane.roleDevops": "DevOps", "pane.roleTest": "Test", "pane.roleDocs": "Docs", "pane.roleReview": "İnceleme",
+    "tree.newDepartment": "+ bölüm", "tree.newProject": "+ proje", "tree.departmentName": "bölüm adı", "tree.projectName": "proje adı", "tree.moveProject": "Başka bölüme taşı", "tree.moveAgent": "Ajanı taşı", "tree.addProject": "Bu bölüme proje aç", "tree.removeDepartment": "Bölümü kaldır (projeleri eski yerine döner)", "tree.empty": "boş · proje taşıyabilirsin", "tree.newProjectLabel": "yeni proje → {name}", "tree.moveDepartment": "BÖLÜME TAŞI", "tree.room": "{name} odası", "tree.shared": "Ortak alan", "tree.reset": "Kendi yerine döndür", "tree.moveFailed": "bölüm alanı açılamadı",
+    "agentMenu.moving": "TAŞINIYOR…", "agentMenu.move": "TAŞI", "agentMenu.shared": "Ortak alan", "agentMenu.reset": "Kendi yerine döndür", "agentMenu.labelFailed": "hc label başarısız", "agentMenu.moveFailed": "Ajan taşınamadı",
+    "voice.title": "Sesle istem", "voice.startup": "Başlangıç: {message}", "voice.micError": "Mikrofon açılamadı (izin?)", "voice.recordingMissing": "Kayıt süreci bulunamadı", "voice.fileMissing": "Kayıt dosyası bulunamadı", "voice.whisperFailed": "Ses yazıya çevrilemedi; whisper-cli ve modeli kontrol edin", "voice.noSpeech": "Konuşma algılanmadı", "voice.clipboard": "Metin panoda, ⌘V ile yapıştır", "voice.busy": "Başka bir bölmede kayıt sürüyor", "voice.selectAgent": "Önce bir ajan seç", "voice.stop": "Kaydı durdur ve yazıya çevir", "voice.write": "Sesle istem yaz", "voice.transcribing": "Ses yazıya çevriliyor", "voice.recording": "KAYIT", "voice.transcribingShort": "ÇEVRİLİYOR", "voice.label": "SES", "voice.statusTooltip": "Seçili ajana sesle yaz (⌃⇧M)", "voice.error": "Sesle istem", "voice.microphone": "Mikrofon açılamadı (izin?)",
+    "spotify.closed": "Spotify kapalı", "spotify.permission": "Spotify izni yok", "spotify.permissionHint": "Sistem Ayarları → Gizlilik ve Güvenlik → Otomasyon: Herdr için Spotify'ı aç", "spotify.unknown": "Reklam ya da bilinmeyen parça", "spotify.previous": "Önceki parça", "spotify.playPause": "Oynat / duraklat", "spotify.next": "Sonraki parça", "spotify.sampleTrack": "Örnek Şarkı", "spotify.sampleArtist": "Örnek Sanatçı",
+    "picker.title": "Choose your language / Dilini seç", "picker.language": "Dil", "picker.choose": "Dilini seç", "picker.english": "İngilizce", "picker.turkish": "Türkçe", "common.language": "Dil", "common.rename": "Yeniden adlandır", "common.copied": "KOPYALANDI", "common.copy": "KOPYALA", "common.loginRequired": "{name} için giriş gerekli", "common.noRole": "hq: rol yok \"{role}\"",
+    "usage.noData":"Kota ve token verisi yok", "usage.noQuota":"Kota okunamadı", "usage.noTokens":"Token verisi yok", "usage.noWeeklyQuota":"Haftalık kota yok", "usage.noWeeklyWindow":"Haftalık pencere yok", "usage.model":"model", "usage.forecast":"{value} ile biter · {reset}", "usage.costNote":"Maliyet API liste fiyatı karşılığıdır (abonelik faturası değil).", "usage.costLine":"{tokens} token · ≈ ${cost} API karşılığı", "usage.costUnpriced":"{tokens} token · ≈ ${cost} API karşılığı + {unpriced} fiyatsız token (Antigravity)", "usage.noPrice":"fiyat yok", "usage.projects":"Projeler", "usage.dailyProjects":"Günlük · projeye göre", "usage.byModel":"Modele göre", "usage.quotaUnavailable":"Kota okunamadı", "usage.off":"kapalı", "usage.window":"{name} · {period}", "usage.weekly":"Haftalık", "usage.modelScoped":"{provider} · {scope} · {period}", "usage.paceNote":"{note}", "usage.burn":"birikimli kullanım", "usage.burnNow":"Şu an yakan · son saat", "usage.otherProject":"diğer", "usage.unknownProject":"proje {index}", "usage.unpricedOnly":"fiyat yok", "usage.range24h":"24 saat", "usage.range7d":"7 gün", "usage.range30d":"30 gün", "usage.day.sun":"Paz", "usage.day.mon":"Pzt", "usage.day.tue":"Sal", "usage.day.wed":"Çar", "usage.day.thu":"Per", "usage.day.fri":"Cum", "usage.day.sat":"Cmt", "usage.rangeAll":"Tümü",
+    "boards.week":"hafta", "boards.thisWeek":"bu hafta", "boards.weekOf":"haftanın", "boards.window":"{name} pencere", "boards.thisWindow":"bu pencere", "boards.windowOf":"pencerenin", "boards.forecastHigh":"{provider} {period} %{value} ile kapatacak.", "boards.forecastLow":"{provider} %{value}'{suffix} gidiyor.", "boards.paceHigh":"Günde %{daily} harcıyorsun; %{budget}'{suffix} kadar yeterdi. Aşıyor.", "boards.paceNear":"Günde %{daily} harcıyorsun; %{budget}'{suffix} kadar yeterdi. Sınırda.", "boards.paceGood":"Günde %{daily} harcıyorsun. Bu hızla {period} rahat çıkar.", "boards.paceAbove":"hızın {value} puan üstünde", "boards.paceBelow":"hızın {value} puan altında", "boards.paceEqual":"eşit hızda",
+    "boards.resetNow":"şimdi", "boards.resetMinutes":"{minutes} dk", "boards.resetHoursMinutes":"{hours} sa {minutes} dk", "boards.resetAt":"{weekday} {time}", "boards.weekday.sun":"Pazar", "boards.weekday.mon":"Pazartesi", "boards.weekday.tue":"Salı", "boards.weekday.wed":"Çarşamba", "boards.weekday.thu":"Perşembe", "boards.weekday.fri":"Cuma", "boards.weekday.sat":"Cumartesi", "boards.noCommandSavings":"Henüz komut kazancı yok.", "boards.topCommandOne":"{first} toplam kazancın büyük kısmını getiriyor.", "boards.topCommandTwo":"{first} ve {second} toplam kazancın büyük kısmını getiriyor.", "boards.coverageFull":"tam", "boards.coveragePartial":"kısmi", "boards.coverageNone":"yok",
+    "quota.session":"5 saatlik", "quota.week":"Haftalık", "quota.days":"{days} günlük", "quota.otherModels":"Diğer modeller", "quota.otherWeekly":"Diğer modeller · haftalık", "quota.model":"Claude · {scope} · Haftalık", "tokens.other":"diğer",
+     "skills.countSkills":"{count} beceri", "skills.countPlugins":"{count} eklenti", "skills.synced":"{synced} / {total} eşit", "skills.kind.skill":"beceri", "skills.kind.plugin":"eklenti", "skills.kind.hook":"hook", "skills.matrix.skill":"BECERİ", "skills.matrix.ponytail":"PONYTAIL", "skills.matrix.rtk":"RTK", "skills.matrix.hook":"HOOK", "skills.contextFootnote":"Bugünkü temizlikten sonraki gerçek değerler.", "skills.dashboardError":"Skillshare arayüzü açılamadı", "skills.dashboard":"Tam arayüz ↗",       "skills.matrixHint":"Dolu = eklenti ya da hook olarak tam. Yarım = yalnız beceri ya da Skillshare dışı kurulum.",     "skills.missing":"Skillshare verisi yok", "skills.context.provider.claude":"Claude Code", "skills.context.provider.other":"Diğer ajanlar", "skills.context.mode.always":"her zaman", "skills.context.mode.on_demand":"istenince", "skills.contextLabel":"{provider} · {mode}", "skills.error":"Skillshare: {message}", "skills.source.external":"Skillshare dışı", "skills.source.github":"GitHub", "skills.source.local":"yerel", "skills.reachTargets":"{count} hedef", "skills.reachAgents":"{count} ajan",
+    "usage.noCumulative":"Birikimli veri yok", "panels.targetsAll":"{count} hedefin hepsi eşit.", "panels.targetsSome":"{count} hedef eşit değil.", "panels.justNow":"az önce", "panels.hoursAgo":"{count} saat önce", "panels.hourAgo":"1 saat önce", "panels.versionReady":"Skillshare {latest} hazır.", "panels.versionInstalled":"Kurulu sürüm {version}.", "panels.versionCurrent":"Skillshare {version} güncel.", "panels.sameVersion":"Kurulu sürüm en son sürümle aynı.", "panels.skillsPlugins":"{skills} beceri ve {plugins} eklenti tek kaynaktan dağıtılıyor.", "panels.lastSync":"Son eşitleme {ago}.", "panels.trash":"Çöp kutusunda {count} beceri var, {days} gün sonra silinir.", "panels.distribution":"Dağıtım", "panels.perAgent":"Ajan başına ne kurulu", "panels.skillshareMissing":"Skillshare verisi yok",
+    "git.detached": "ayrık HEAD",
+    "spaceOps.terminal_closed": "Terminal kapalı",
+    "spaceOps.terminal_park_failed": "Terminal sekmeden ayrılamadı (hc ls ile bulunur)",
+    "spaceOps.terminal_moved_elsewhere": "Sekme başka bir alanda açıldı",
+    "spaceOps.terminal_open_failed": "Sekme açılamadı (hc ls ile bulunur)",
+    "floor.hireAgent": "+ ajan aç", "floor.noAgents": "Kurulu ajan yok",
+    "floor.hireTitle": "Ajan aç · {seat}",
+    "org.department": "bölüm",
+    "org.project": "proje",
+    "org.shared": "Ortak Alan",
+    "org.development": "Development",
+    "org.ops": "Ops",
+    "org.empty": "boş",
+    "org.breakReview": "mola · inceleme",
+    "org.people": { one: "{n} kişi", other: "{n} kişi" },
+    "org.role.lead": "Şef",
+    "org.role.review": "İnceleme",
+    "org.role.helper": "Yardımcı",
+    "org.role.monitor": "İzleme",
+    "org.role.break": "Mola",
+    "org.role.agent": "Ajan",
+    "org.role.generalLead": "Genel şef",
+    "org.role.onCall": "Nöbetçi",
+    "org.role.frontend": "Frontend",
+    "org.role.backend": "Backend",
+    "org.role.devops": "DevOps",
+    "org.role.test": "Test",
+    "org.role.docs": "Docs",
+    "units.hour": "sa", "units.minute": "dk", "units.day": "gün", "units.perHour": "/sa", "ops.hourOffset": "+{n} sa",
+    "ops.memory": "Bellek",
+    "ops.noCpuData": "CPU verisi yok",
+    "ops.cpuLastHour": "CPU · son saat",
+    "ops.local": "yerel",
+    "ops.sshConnected": "SSH · bağlı",
+    "ops.sshClosed": "SSH · kapalı",
+    "ops.unreachable": "erişilemiyor",
+    "ops.deployments": "dağıtımlar",
+    "ops.24hAgo": "24 sa önce",
+    "ops.now": "şimdi",
+    "ops.healthy": "sorunsuz",
+    "ops.warning": "uyarı",
+    "ops.outage": "kesinti",
+    "ops.deployment": "dağıtım",
+    "ops.noDutyAgents": "Nöbette ajan yok.",
+    "ops.noScheduledJobs": "Henüz tanımlı iş yok.",
+    "ops.both": "ikisi de",
+    "ops.all": "hepsi",
+    "ops.outageNoDuty": "Son 24 saatte kesinti var. Nöbette ajan yok.",
+    "ops.okNoDuty": "Son 24 saatte kesinti yok. Nöbette ajan yok.",
+    "ops.outageDutyIdle": "Son 24 saatte kesinti var. Nöbette {n} ajan var, {all} boşta.",
+    "ops.okDutyIdle": "Son 24 saatte kesinti yok. Nöbette {n} ajan var, {all} boşta.",
+    "ops.outageDuty": "Son 24 saatte kesinti var. Nöbette {n} ajan var.",
+    "ops.okDuty": "Son 24 saatte kesinti yok. Nöbette {n} ajan var.",
+    "ops.machinesOnline": "{n} makine ayakta.",
+    "ops.noAlerts": "Uyarı yok.",
+    "ops.noThresholds": "Eşik aşımı yok.",
+    "ops.alertCount": "{n} uyarı var; en önemlisi bu.",
+    "ops.noMoreAlerts": "Başka uyarı yok.",
+    "ops.noData": "Ops verisi yok",
+    "ops.last24Hours": "Son 24 saat",
+    "ops.eachCell30Minutes": "her kare 30 dakika",
+    "ops.duty": "Nöbet",
+    "ops.scheduledJobs": "Zamanlanmış işler",
+    "ops.next24Hours": "sonraki 24 saat",
+    "ops.machineSource": "Makine kartları Herdr'a bağlı makinelerden okunur.",
+    "ops.alert.machineUnreachable": "makine erişilemez",
+    "ops.alert.diskThreshold": "disk %{value}, eşik %{threshold}",
+    "ops.alert.memoryThreshold": "bellek %{value}, eşik %{threshold}",
+    "ops.fact.load": "yük",
+    "ops.fact.uptime": "çalışma süresi",
+    "ops.fact.agents": "ajan",
+    "ops.fact.terminals": "terminal",
+    "ops.fact.status": "durum",
+    "floor.meetingHeading": "Şefler burada buluşur:",
+    "floor.meetingSubheading": "devir, karar, inceleme",
+    "floor.goToTerminal": "Terminale git",
+    "floor.peek": "Gözat",
+    "floor.description": "Tek ortak ofis: halılar departman ve proje alanları, masalar ajan terminalleri.",
+    "org.waitingCount": "SENİ BEKLEYEN {n}",
+    "org.need": "{space} · {role} ({who}) izin istiyor",
+    "org.needLead": "Şef izin istiyor",
+    "ops.diskValue": "disk %{value}",
+    "org.generalWork": "genel işler",
+    "org.serverRoom": "sunucu odası",
+    "org.remote": "uzak",
+    "save.noData": "rtk verisi yok",
+    "save.totalSaved": "rtk {amount} token kırptı.",
+    "save.outputReduced": "{count} komutun çıktısı ortalama {pct} küçüldü. Bu makinenin gerçek verisi.",
+    "save.topTwo": "Kazancın çoğu iki komuttan.",
+    "save.commandOutput": "Komut çıktısı: ajana giden ve kırpılan",
+    "save.rawOutput": "{amount} token ham çıktı",
+    "save.sentToAgent": "ajana giden {amount}",
+    "save.trimmed": "kırpılan {amount}",
+    "save.dailySavings": "Günlük kazanç",
+    "save.noDailySeries": "Günlük seri yok",
+    "save.lastDays": "son {n} gün",
+    "save.trimRateByCommand": "Kırpma oranı · komuta göre",
+    "save.noCommands": "Komut yok",
+    "save.topCommands": "En çok kazandıran komutlar",
+    "save.token": "token",
+    "save.agentCoverage": "Ajan kapsaması",
+    "save.noCoverage": "Kapsama yok",
+    "save.coverageHint": "Tam = hook ile her komutta. Kısmi = yalnız beceri ya da ayrı kurulum.",
+    "skills.source": "KAYNAK",
+    "skills.skillCount": "{n} beceri",
+    "skills.pluginCount": "{n} eklenti",
+    "skills.syncedCount": "{synced} / {total} eşit",
+    "skills.contextHint": "Bugünkü temizlikten sonraki gerçek değerler.",
+    "skills.local": "yerel",
+    "skills.github": "GitHub",
+    "skills.dashboardFailed": "Skillshare arayüzü açılamadı",
+    "skills.fullInterface": "Tam arayüz ↗",
+    "skills.syncing": "Eşitleniyor…",
+    "skills.sync": "Eşitle",
+    "skills.syncComplete": "Eşitleme tamam",
+    "skills.targetsSynced": "Hedefler eşitlendi.",
+    "skills.syncFailed": "Eşitleme başarısız",
+    "skills.exitCode": "çıkış {code}",
+    "skills.title": "Skillshare",
+    "skills.noData": "Skillshare verisi yok",
+    "skills.trashInfo": "Çöp kutusunda {count} beceri var, {days} gün sonra silinir.",
+    "skills.distribution": "Dağıtım",
+    "skills.perAgent": "Ajan başına ne kurulu",
+    "skills.contextCost": "Bağlam maliyeti",
+    "skills.tokensPerSession": "oturum başına token",
+    "skills.library": "Kütüphane",
+    "skills.today": "Bugün",
+    "skills.context.claude.always": "Claude Code · her zaman",
+    "skills.context.claude.onDemand": "Claude Code · istenince",
+    "skills.context.others.always": "Diğer ajanlar · her zaman",
+    "skills.context.others.onDemand": "Diğer ajanlar · istenince",
+    "common.cancel": "Vazgeç",
+    "floor.today": "BUGÜN",
+    "floor.workingCount": "{n} çalışıyor",
+    "floor.blockedCount": "{n} bekliyor",
+    "floor.doneIdleCount": "{done} bitti · {idle} boşta",
+    "floor.claudeWeek": "Claude · hafta",
+    "floor.codexWeek": "Codex · hafta",
+    "floor.tokensTrimmed": "{amount} token kırpıldı",
+    "floor.ratio": "oran {value}",
+    "floor.meeting": "Toplantı",
+    "ops.machineCount": "{n} makine",
+    "save.coverage.full": "tam",
+    "save.coverage.partial": "kısmi",
+    "save.coverage.none": "yok",
+    "save.noSavingsCommands": "Henüz komut kazancı yok.",
+    "save.oneSavingsCommand": "{first} toplam kazancın büyük kısmını getiriyor.",
+    "save.twoSavingsCommands": "{first} ve {second} toplam kazancın büyük kısmını getiriyor.",
+    "floor.ship": "SHIP",
+    "floor.it": "IT",
+    "ops.days": "{n} {unit}",
+    "save.million": "milyon",
+    "ops.cpu": "CPU",
+    "ops.disk": "Disk",
+  }
+};

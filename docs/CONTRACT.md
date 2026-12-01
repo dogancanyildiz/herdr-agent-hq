@@ -1,0 +1,75 @@
+# Data contract
+
+The single collector (`data.js`, role `data`) publishes the following shared values. Views read them with `data(key)`. Exact sample shapes live in `mods/hq/fixtures.js`. The collector publishes a value only when its contents change.
+
+Every value starts with `{ at: <epoch milliseconds>, ... }`. A collection failure is represented by `null` or `{ at, error: "<short reason>" }`; views show an empty state rather than inventing zero values.
+
+| Key | Contents | Source | Interval |
+|---|---|---|---|
+| `hq.quota` | Quota windows per provider | Local provider CLIs | 5 min |
+| `hq.tokens` | Tokens, API-equivalent cost, project/day/model breakdown, weekly buckets | Local session logs | 5 min |
+| `hq.rtk` | RTK savings, commands, daily series, agent coverage | `rtk gain -f json` and derived data | 2 min |
+| `hq.skills` | Skillshare status | `skillshare ... --json` | 1 min while visible |
+| `hq.ops` | Machines, 24-hour history (30-minute marks: `ok`, `warn`, `down`, `gap`), alerts | `exec(..., { on: machine })` | 30 sec fast, 5 min slow |
+
+## Quota data
+
+Credentials are never read directly. Claude Code uses `claude -p` with the `get_usage` control request (stream-json); its status-line tags are a fallback. Codex uses `codex app-server` JSON-RPC `account/rateLimits/read`, falling back to the latest `rate_limits` from `~/.codex/sessions/**/*.jsonl`. Antigravity uses `agy -p /usage --output-format json` (or `/quota` on older versions). Cursor and Copilot are disabled and reported with `ok: false, reason: "off"`. No keychain, OAuth token, or undocumented endpoint is used.
+
+A provider limit has `id`, `role`, `used`, `duration_ms`, and optional `elapsed`, `resets_at`, and `forecast`. `role` is `session`, `weekly`, or `model`. At most one limit per provider has role `weekly`; when no weekly window is supplied, the longest window takes that role. `duration_ms` is the window length. Model-scoped limits include a neutral `scope` string. Non-weekly day windows may include `days`. These are data fields; views compose localized labels. For one release, views also render a legacy cached `label` when present.
+
+`elapsed` is the percentage of the window that has passed. `forecast` is null during the first 10% of the window; otherwise it is the projected ending percentage (`used / elapsed * 100`), capped at 999.
+
+## Token data
+
+Claude usage comes from `~/.claude/projects/<encoded-cwd>/*.jsonl` (`message.usage` and `message.model`). Codex usage comes from `~/.codex/sessions/**/rollout-*.jsonl` (`event_msg` / `token_count`). Antigravity usage comes from its local transcript logs under `~/.gemini/antigravity-cli/brain/**/.system_generated/logs/`; the working folder is resolved through local conversation history.
+
+Project names are matched to live Herdr spaces using `org.js` rules. Unmatched sessions use the neutral project id `other`; views translate that id. At most five named projects plus `other` are returned. API list-price cost is not a subscription bill. Events without known prices do not contribute to `cost`; their token counts are included in `totals.unpriced_tokens` and each project's `unpriced_tokens`.
+
+`hq.tokens.weekly[provider]` contains the provider's current weekly window as `[start, end)`, divided into 56 buckets. `bucket_ms = (end - start) // 56`. Each bucket is an array of project token counts, or `null` for a future or unavailable bucket. Project array indices match `projects`. `daily[].day` is a neutral weekday id (`sun` through `sat`); the view localizes it.
+
+Incremental read offsets are stored under `~/.cache/hq/`; logs are not reread from the beginning on every collection.
+
+## Ops and Skillshare data
+
+Helpers emit neutral codes; views translate them. The local machine name is `thisComputer`.
+
+- `hq.ops` machine `facts` are `[key, value]` pairs with keys `load`, `uptime`, `agents`, `terminals`, `status`.
+  Machine `role` is `local`, `sshConnected` or `sshClosed`. Alerts carry `code` with optional `value` and `threshold`
+  instead of a localized `text`. Views still read older Turkish keys/values from a cached snapshot for one release.
+- `hq.skills.context[]` items are `{ provider: "claude" | "other", loading: "always" | "on_demand", tokens }`.
+  `hq.skills.library[].source` is `local` or `github`; `reach_count` with `reach_type` (`targets` or `agents`).
+- Seat roles in the org model are stable codes: `lead`, `review`, `agent`, `helper`, `monitor`, `generalLead`, `onCall`, `break`, `Frontend`, `Backend`, `DevOps`, `Test`, and `Docs`; views translate them. Zone metadata may be `people:<n>`, `machines:<n>`, `remote:<machine>`, `generalWork`, `serverRoom`, `breakReview`, or `empty`.
+
+## Organization (`org.js`)
+
+`org()` derives live zones from `spaces()`, `agents()`, and `terminals()`:
+
+```js
+{
+  zones: [{ id, name, kind: "dept" | "project" | "shared", dept, color, meta, space,
+    seats: [{ role, lead, agent: { address, name, app, status, ctx, subs } | null }],
+    racks: [{ name, note, level }] }],
+  links: [{ from, to, at, active }],
+  needs: [{ address, space, role, who }],
+  counts: { working, blocked, done, idle },
+  departments: [{ id, name, color, builtin }]
+}
+```
+
+Terminal labels (`org.dept`, `org.project`, `org.role`) are authoritative. Without labels, department and project are inferred from space/folder rules, and role from the tab name. `org.dept=<department>` with no project label puts an agent in that department room; `org.project=<name>` puts it in that project's room. `org.dept=shared` selects the shared room. Clearing labels returns to inference.
+
+Defaults place Ops and remote spaces in Ops, Development in its general room, and other spaces as projects under Development. User assignments in `~/.config/herdr-app/hq-org.json` can add departments or match spaces by folder, machine, or space id. The editable sidebar state is in `shared("hq.org")` and is merged with that file; malformed configuration is ignored. Department order is Development, shared, Ops, custom departments, then projects.
+
+Recent agent messages (last 15 minutes) create links when both endpoints are live agents. Blocked agents appear in `needs`. Completed agents and reviewers are drawn in the shared room without being removed from their project. Empty desks are generated for missing standard roles.
+
+## User state
+
+The collector does not write these values.
+
+| Key | Contents | Writer |
+|---|---|---|
+| `hq.org` | Custom departments and project assignments | Sidebar (`tree.js`, `orgstore.js`) |
+| `hq.brand` | The two top-left brand lines (`{ top?, name? }`) | Brand header (`chrome.js`) |
+| `hq.range` | Usage range: `24h`, `7d`, `30d`, or `all` | Usage view |
+| `hq.demo` | Draw sample data without collector writes | `herdr-app do hq.demo` |

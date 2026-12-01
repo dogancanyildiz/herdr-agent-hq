@@ -1,0 +1,82 @@
+# Herdr Agent HQ
+
+[Türkçe](README.tr.md)
+
+Herdr Agent HQ is a Herdr desktop app mod and layout for seeing coding agents as a pixel-art office, with quota, token, savings, skills, and machine dashboards. It works with Herdr's built-in panels; Pixel HQ is not required.
+
+![Company screen](docs/screens/company.png)
+
+## Screens
+
+| Screen | What it shows |
+|---|---|
+| Work | Herdr terminals, tabs, panels, files, and changes, with agent role and status in pane headers. |
+| Company | Departments and projects as office areas, agent terminals as desks, and controls to open and move agents. |
+| Usage | Claude, Codex, and Antigravity quota windows and forecasts, plus tokens and estimated API list-price costs by project, day, and model. |
+| Savings | Tokens saved by [rtk](https://github.com/rtk-ai/rtk), by command and agent. |
+| Skillshare | Skill distribution, installed skills by agent, and their context cost. |
+| Ops | CPU, memory, disk, recent history, and agents on connected machines. |
+
+The top bar also shows the active repository's branch, remote, ahead/behind counts, working-tree changes, and worktree count. Screenshots: [usage](docs/screens/usage.png), [savings](docs/screens/savings.png), [skills](docs/screens/skillshare.png), [ops](docs/screens/ops.png).
+
+## Install
+
+Requirements: the Herdr desktop app and `python3`.
+
+```sh
+git clone https://github.com/dogancanyildiz/herdr-agent-hq.git
+cd herdr-agent-hq
+./install.sh
+herdr-app do layout.switch --name hq
+```
+
+The installer copies the mod, layout, theme, and `hq-send` helper to the Herdr config directory. Herdr reloads changed files automatically. Use `ctrl-shift-l` to cycle layouts. The demo toggle in the app displays sample data.
+
+Choose a language on first run, or use **Brand menu → Language…** later. Translations live in `mods/hq/i18n/`; see [Translating](docs/TRANSLATING.md).
+
+## Organisation model
+
+The office is derived from live Herdr spaces and agent terminal labels; it keeps no separate project registry. Ops areas and remote machine areas go under Ops, the Development area is its common room, and other areas become Development projects. `org.role` sets an agent's role; otherwise the tab name supplies it. An agent tagged `org.role=lead` leads its area, or the first Claude agent does. `org.dept` and `org.project` override automatic placement. The organisation sidebar can create departments, assign projects, and move agents. Its shared assignments are stored as Herdr mod state; the mapping rules are described in [the data contract](docs/CONTRACT.md).
+
+## Data and privacy
+
+A collector reads these local sources and runs only while the window is visible:
+
+| Data | Source |
+|---|---|
+| Claude quota | Claude CLI usage query |
+| Codex quota | `codex app-server` rate limits |
+| Antigravity quota | `agy -p /usage` |
+| Tokens and costs | Local Claude and Codex session logs |
+| rtk | `rtk gain` and hook-file presence |
+| Skillshare | `skillshare status`, `list`, `plugin list`, and `trash list` |
+| Machine metrics | Short local and connected-machine probes |
+
+Helpers do not read credentials or make network requests; they invoke these local command line tools. Cursor and Copilot quotas are disabled because fetching them would require reading session tokens and calling undocumented endpoints. Token costs are estimates at API list prices, not subscription charges.
+
+Voice prompting is optional and runs locally on macOS with `ffmpeg` and `whisper.cpp`'s `whisper-cli`. Install both tools, then download the `ggml-large-v3-turbo.bin` model to the path the mod expects:
+
+```sh
+mkdir -p ~/.cache/whisper
+curl -L https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin -o ~/.cache/whisper/ggml-large-v3-turbo.bin
+```
+
+Recordings are temporary and removed after transcription.
+
+The Spotify status strip is macOS-only. It reads and controls the running Spotify app through AppleScript; it does not use account credentials or a network API. macOS may ask you to allow Herdr to automate Spotify.
+
+Install `hq-send` with the project installer to label the receiving terminal with the sender and message time before sending. The Company screen uses that metadata to show a conversation badge between agents. The macOS Dock badge shows the number of blocked agents.
+
+## Development
+
+```sh
+herdr-app check mods/hq
+node --test mods/hq/
+(cd mods/hq/helpers && python3 -I -m unittest)
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, style, and pull request guidance.
+
+## Credits
+
+The character art, brand, status bar, pane header, tabs, and notification foundation come from [Pixel HQ](https://github.com/bnhan2710/pixel-hq), used under MIT; its attribution remains in [docs/LICENSE-pixel-hq](docs/LICENSE-pixel-hq). The usage dashboard was informed by [herdr-powertools](https://github.com/stefanoginella/herdr-powertools), quota sources by [herdr-usage-limits](https://github.com/nozikov/herdr-usage-limits), and colors by [Ayu](https://github.com/ayu-theme/ayu-colors) Dark.

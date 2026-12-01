@@ -1,0 +1,74 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { addDepartment, removeDepartment, moveSpace, slug, emptyStore } from "./orgstore.js";
+import { buildOrg, mergeConfig } from "./org.js";
+
+test("adding a department gives it a slug id and ignores blanks, duplicates and built-in names", () => {
+  let s = addDepartment(emptyStore(), "  Müşteri İşleri ");
+  assert.deepEqual(s.departments.map((d) => [d.id, d.name]), [["musteri-isleri", "Müşteri İşleri"]]);
+  assert.equal(addDepartment(s, "müşteri işleri").departments.length, 1);
+  assert.equal(addDepartment(s, "   ").departments.length, 1);
+  assert.equal(addDepartment(s, "Ops").departments.length, 1);
+  for (const name of ["Development", "DEV", "Ops", "OPS", "Shared", "Lounge", "Ortak Alan", "ORTAK ALAN", "Dev!", "dev-", "Dev.", "ortak-alan", " Ops? "]) {
+    assert.equal(addDepartment(s, name).departments.length, 1, name);
+  }
+  const isler = addDepartment(emptyStore(), "İşler");
+  assert.equal(addDepartment(isler, "isler").departments.length, 1);
+  assert.equal(slug("ops"), "ops-2");
+  assert.equal(slug("Tasarım", ["tasarim"]), "tasarim-2");
+});
+
+test("moving keeps an override, moving home forgets it, removing a department frees its projects", () => {
+  let s = addDepartment(emptyStore(), "Tasarım");
+  s = moveSpace(s, "sp1", "tasarim", "development");
+  s = moveSpace(s, "sp2", "ops", "development");
+  assert.deepEqual(s.assign, { sp1: "tasarim", sp2: "ops" });
+  assert.deepEqual(moveSpace(s, "sp2", "development", "development").assign, { sp1: "tasarim" });
+  const gone = removeDepartment(s, "tasarim");
+  assert.deepEqual(gone.assign, { sp2: "ops" });
+  assert.equal(gone.departments.length, 0);
+});
+
+test("a wrong-shaped store or file never throws and yields an empty config", () => {
+  for (const bad of [null, 7, "x", { departments: {} }, { departments: [null, 3, {}] }, { assign: [] }, { assign: { a: 1 } }]) {
+    assert.deepEqual(mergeConfig(bad, bad), { departments: [], assign: {} });
+    assert.doesNotThrow(() => buildOrg({ spaces: [], agents: [], terminals: [], config: bad }));
+    assert.deepEqual(removeDepartment(bad, "x"), { departments: [], assign: {} });
+  }
+});
+
+const space = (id, name, extra = {}) => ({ id, name, folder: "/w/" + name, machine: null, branch: "main", ...extra });
+const agent = (address, sp, extra = {}) => ({ address, space: sp.id, space_name: sp.name, tab_name: "1", status: "idle", app: "claude-code", program: { name: "Claude Code", key: "claude" }, ...extra });
+
+test("an assigned project keeps its own room and shows under the chosen department", () => {
+  const a = space("sp1", "web-shop"), b = space("sp2", "cargo");
+  const config = { departments: [{ id: "tasarim", name: "Tasarım" }], assign: { sp1: "tasarim", sp2: "ops" } };
+  const m = buildOrg({ spaces: [a, b], agents: [agent("t1", a), agent("t2", b)], terminals: [], config });
+  const zone = (name) => m.zones.find((z) => z.name === name);
+  assert.equal(zone("web-shop").kind, "project");
+  assert.equal(zone("web-shop").dept, "tasarim");
+  assert.equal(zone("cargo").dept, "ops");
+  assert.equal(zone("cargo").kind, "project"); // not merged into the Ops room
+  assert.deepEqual(m.departments.map((d) => d.id), ["development", "ops", "tasarim"]);
+});
+
+test("an assignment to an unknown department is ignored, and an org.dept label beats an assignment", () => {
+  const a = space("sp1", "web-shop");
+  const lost = buildOrg({ spaces: [a], agents: [agent("t1", a)], terminals: [], config: { assign: { sp1: "yok" } } });
+  assert.equal(lost.zones.find((z) => z.name === "web-shop").dept, "development");
+  const labelled = buildOrg({ spaces: [a], agents: [agent("t1", a)], terminals: [{ address: "t1", labels: { "org.dept": "ops" } }], config: { assign: { sp1: "development" } } });
+  assert.ok(labelled.zones.find((z) => z.id === "dept:ops").seats.some((s) => s.agent?.address === "t1"));
+});
+
+test("a space with no agent still gets a room, with one desk to start at", () => {
+  const a = space("sp1", "bos-proje");
+  const m = buildOrg({ spaces: [a], agents: [], terminals: [] });
+  const z = m.zones.find((x) => x.name === "bos-proje");
+  assert.equal(z.space, "sp1");
+  assert.deepEqual(z.seats.map((s) => [s.role, s.agent]), [["lead", null]]);
+});
+
+test("an added department with nothing in it is still listed", () => {
+  const m = buildOrg({ spaces: [], agents: [], terminals: [], config: { departments: [{ id: "tasarim", name: "Tasarım", color: "#fff" }] } });
+  assert.deepEqual(m.departments.at(-1), { id: "tasarim", name: "Tasarım", color: "#fff", builtin: false });
+});

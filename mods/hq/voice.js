@@ -1,7 +1,7 @@
 import { div } from "gpui-kit";
 import { agents, checking, exec, focused, home, notify, run, setShared, shared, spaces } from "herdr";
 import { P } from "./kit.js";
-import { t } from "./i18n/index.js";
+import { t, lang } from "./i18n/index.js";
 
 // <pure>
 export function voicePrompt(spaceNames = [], agentNames = []) {
@@ -158,7 +158,10 @@ function stopRecording(current, cx, transcribe = true, resumed = false) {
       if (file.code) throw new Error(t("voice.fileMissing"));
       const model = `${home()}/.cache/whisper/ggml-large-v3-turbo.bin`;
       const prompt = voicePrompt(spaces().map((s) => s.name), agents().map((a) => a.title));
-      const result = await exec("/opt/homebrew/bin/whisper-cli", ["-m", model, "-l", "tr", "-nt", "-np", "-f", wav, "--prompt", prompt], { timeout: 180000 });
+      // Speech language follows the UI language; whisper-cli from Homebrew, else PATH.
+      const speech = lang() ?? "en";
+      const result = await exec("sh", ["-c", 'w=/opt/homebrew/bin/whisper-cli; test -x "$w" || w=$(command -v whisper-cli) || exit 127; exec "$w" "$@"', "hq-voice",
+        "-m", model, "-l", speech, "-nt", "-np", "-f", wav, "--prompt", prompt], { timeout: 180000 });
       if (result.code) throw new Error(t("voice.whisperFailed"));
       const text = cleanTranscript(result.stdout);
       if (!text) { error(t("voice.noSpeech")); return; }

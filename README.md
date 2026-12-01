@@ -27,7 +27,7 @@ Requirements: the Herdr desktop app and `python3`.
 git clone https://github.com/dogancanyildiz/herdr-agent-hq.git
 cd herdr-agent-hq
 ./install.sh
-herdr-app do layout.switch --name hq
+herdr-app do layout.switch --name agent-hq
 ```
 
 The installer copies the mod, layout, theme, and `hq-send` helper to the Herdr config directory. Herdr reloads changed files automatically. Use `ctrl-shift-l` to cycle layouts. The demo toggle in the app displays sample data.

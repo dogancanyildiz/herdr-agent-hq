@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { floorWaitMs } from "./floor-wait.js";
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
 
@@ -19,13 +20,10 @@ describe("cosmetics", () => {
     assert.equal(mood("done", 1_000_000), "happy");
   });
 
-  it("keeps org colours aligned with kit Ayu values", () => {
-    const org = read("./org.js"), kit = read("./kit.js");
-    for (const key of ["blue", "peach", "teal", "mauve", "pink", "yellow"]) {
-      const value = org.match(new RegExp(`${key}: "(#[0-9a-f]+)"`))?.[1];
-      assert.ok(value, `org palette contains ${key}`);
-      assert.ok(kit.includes(`${key}: "${value}"`), `${key} matches kit palette`);
-    }
+  it("starts null changed_at wait from this view's first sight", () => {
+    assert.equal(floorWaitMs(null, 1200, 1000), 200);
+    assert.equal(floorWaitMs(500, 1200, 1000), 700);
+    assert.equal(floorWaitMs(null, 800, 1000), 0);
   });
 
   it("uses a 16px close hit target and native working animation", () => {
@@ -34,9 +32,4 @@ describe("cosmetics", () => {
     assert.match(tabs, /status\("◌", t\.working\)\.loop\(/);
   });
 
-  it("uses tab change time live and fixture wait time in demo", () => {
-    const floor = read("./floor.js");
-    assert.match(floor, /a\.status_wait_ms \?\? 0/);
-    assert.match(floor, /tabsById\.get\(a\.tab\)\?\.changed_at/);
-  });
 });

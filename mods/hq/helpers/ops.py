@@ -35,7 +35,7 @@ def _cron_values(field, low, high):
             a, b = base.split("-", 1)
             start, end = int(a), int(b)
         else:
-            start = end = int(base)
+            start, end = int(base), (high if slash else int(base))
         if start < low or end > high or start > end:
             raise ValueError()
         values.update(range(start, end + 1, stride))
@@ -43,10 +43,20 @@ def _cron_values(field, low, high):
 
 
 def _cron_next(fields, now):
+    aliases = {"@yearly": "0 0 1 1 *", "@annually": "0 0 1 1 *", "@monthly": "0 0 1 * *", "@weekly": "0 0 * * 0", "@daily": "0 0 * * *", "@midnight": "0 0 * * *", "@hourly": "0 * * * *"}
+    if len(fields) == 1 and fields[0].lower() in aliases:
+        fields = aliases[fields[0].lower()].split()
     if len(fields) != 5:
         return None
+    names = {name: i for i, name in enumerate(("jan feb mar apr may jun jul aug sep oct nov dec".split()), 1)}
+    names.update({name: i for i, name in enumerate("sun mon tue wed thu fri sat".split())})
+    def numeric(field):
+        for name, value in names.items():
+            field = re.sub(rf"(?i)\b{name}\b", str(value), field)
+        return field
     try:
         minute, hour, dom, month, dow = fields
+        month, dow = numeric(month), numeric(dow)
         mins = _cron_values(minute, 0, 59)
         hours = _cron_values(hour, 0, 23)
         doms = _cron_values(dom, 1, 31)
@@ -54,16 +64,19 @@ def _cron_next(fields, now):
         dows = _cron_values(dow, 0, 7)
     except (ValueError, TypeError):
         return None
-    end = now + datetime.timedelta(hours=24)
+    tz = now.tzinfo
+    end = now.astimezone(datetime.timezone.utc) + datetime.timedelta(hours=24) if now.tzinfo else now + datetime.timedelta(hours=24)
     candidate = now.replace(second=0, microsecond=0) + datetime.timedelta(minutes=1)
     while candidate <= end:
         cron_dow = (candidate.weekday() + 1) % 7
         day_match = candidate.day in doms
         week_match = cron_dow in dows or (cron_dow == 0 and 7 in dows)
-        day_ok = day_match and week_match if dom == "*" or dow == "*" else day_match or week_match
-        if candidate.minute in mins and candidate.hour in hours and candidate.month in months and day_ok:
+        day_ok = day_match and week_match if dom.startswith("*") or dow.startswith("*") else day_match or week_match
+        valid_local = not tz or candidate.astimezone(datetime.timezone.utc).astimezone(tz).replace(tzinfo=None) == candidate.replace(tzinfo=None)
+        within_window = candidate.astimezone(datetime.timezone.utc) <= end if tz else candidate <= end
+        if valid_local and within_window and candidate.minute in mins and candidate.hour in hours and candidate.month in months and day_ok:
             return candidate
-        candidate += datetime.timedelta(minutes=1)
+        candidate = (candidate.replace(tzinfo=None) + datetime.timedelta(minutes=1)).replace(tzinfo=tz)
     return None
 
 
@@ -72,7 +85,27 @@ def _cron_name(command):
         words = shlex.split(command)
         if not words:
             return "Scheduled command"
-        exe = os.path.basename(words[0])
+        i = 0
+        wrappers = {"env", "nice", "sudo", "nohup", "command"}
+        while i < len(words):
+            word = words[i]
+            if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", word):
+                i += 1
+            elif os.path.basename(word) in wrappers:
+                i += 1
+                while i < len(words):
+                    if "=" in words[i] or words[i] in ("-n", "-u", "-g", "-C", "-D"):
+                        takes_value = words[i] in ("-n", "-u", "-g", "-C", "-D")
+                        i += 1 + (1 if takes_value and i + 1 < len(words) else 0)
+                    elif words[i].startswith("-"):
+                        i += 1
+                    else:
+                        break
+            else:
+                break
+        if i >= len(words) or "=" in words[i]:
+            return "Scheduled command"
+        exe = os.path.basename(words[i])
         return exe[:48] or "Scheduled command"
     except Exception:
         return "Scheduled command"
@@ -86,7 +119,13 @@ def _systemd_time(raw, tz):
         parsed = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
         parsed = None
+        zones = {"EST": -5, "EDT": -4, "CST": -6, "CDT": -5, "MST": -7, "MDT": -6, "PST": -8, "PDT": -7, "CET": 1, "CEST": 2}
+        m = re.fullmatch(r"(\w{3} \d{4}-\d\d-\d\d \d\d:\d\d:\d\d) ([A-Z]{2,4})", value)
+        if m:
+            fallback_tz = datetime.timezone(datetime.timedelta(hours=zones[m.group(2)])) if m.group(2) in zones else tz
+            parsed = datetime.datetime.strptime(m.group(1), "%a %Y-%m-%d %H:%M:%S").replace(tzinfo=fallback_tz)
         for fmt in ("%a %Y-%m-%d %H:%M:%S %z", "%a %Y-%m-%d %H:%M:%S %Z"):
+            if parsed is not None: break
             try:
                 parsed = datetime.datetime.strptime(value, fmt).replace(tzinfo=tz)
                 break
@@ -109,16 +148,23 @@ def scheduled_jobs(now=None, system=None, home=None):
             jobs.append({"name": str(name)[:80], "in_hours": round((next_run - now).total_seconds() / 3600, 2), "source": source})
 
     if system == "Darwin":
+        loaded = None
+        code, out, _ = _run_jobs(["launchctl", "list"])
+        if code == 0:
+            loaded = {line.split()[-1] for line in out.splitlines() if line.split()}
         code, out, _ = _run_jobs(["crontab", "-l"])
         if code == 0:
             for line in out.splitlines():
                 line = line.strip()
                 if not line or line.startswith("#"):
                     continue
+                line = line.split("%", 1)[0]
                 fields = line.split(None, 5)
+                if fields and fields[0].startswith("@"):
+                    fields = [fields[0], "", "", "", "", " ".join(fields[1:])]
                 if len(fields) == 6:
-                    nxt = _cron_next(fields[:5], now.replace(tzinfo=None))
-                    add(_cron_name(fields[5]), nxt.replace(tzinfo=now.tzinfo) if nxt else None, "cron")
+                    nxt = _cron_next(fields[:5] if fields[1] else fields[:1], now)
+                    add(_cron_name(fields[5]), nxt if nxt else None, "cron")
         folder = os.path.join(home, "Library", "LaunchAgents")
         try:
             paths = [os.path.join(folder, x) for x in os.listdir(folder) if x.endswith(".plist")]
@@ -128,7 +174,11 @@ def scheduled_jobs(now=None, system=None, home=None):
             try:
                 with open(path, "rb") as f:
                     item = plistlib.load(f)
+                if item.get("Disabled") is True:
+                    continue
                 label = item.get("Label", os.path.basename(path))
+                if loaded is not None and label not in loaded:
+                    continue
                 intervals = item.get("StartCalendarInterval")
                 if isinstance(intervals, dict): intervals = [intervals]
                 for spec in intervals or []:
@@ -144,12 +194,19 @@ def scheduled_jobs(now=None, system=None, home=None):
                             add(label, candidate, "launchagent")
                             break
                         candidate += datetime.timedelta(minutes=1)
-                if isinstance(item.get("StartInterval"), int) and item["StartInterval"] > 0:
-                    add(label, now + datetime.timedelta(seconds=item["StartInterval"]), "launchagent")
+                interval = item.get("StartInterval")
+                if isinstance(interval, int) and interval > 0:
+                    last = item.get("LastRunTime")
+                    if isinstance(last, datetime.datetime):
+                        add(label, last.astimezone(now.tzinfo) + datetime.timedelta(seconds=interval), "launchagent")
+                    elif isinstance(last, (int, float)):
+                        add(label, datetime.datetime.fromtimestamp(last, now.tzinfo) + datetime.timedelta(seconds=interval), "launchagent")
+                    else:
+                        jobs.append({"name": str(label)[:80], "interval_hours": round(interval / 3600, 2), "source": "launchagent"})
             except Exception:
                 continue
     elif system == "Linux":
-        code, out, _ = _run_jobs(["systemctl", "--user", "list-timers", "--all", "--output=json"])
+        code, out, _ = _run_jobs(["systemctl", "--user", "list-timers", "--all", "--json=short"])
         rows = None
         if code == 0:
             try:
@@ -159,28 +216,35 @@ def scheduled_jobs(now=None, system=None, home=None):
         if isinstance(rows, list):
             for row in rows:
                 if not isinstance(row, dict): continue
-                raw = row.get("NEXT") or row.get("next") or row.get("NEXT_ELAPSE")
+                raw = row.get("next")
                 nxt = _systemd_time(raw, now.tzinfo)
-                add(row.get("UNIT") or row.get("unit") or "Scheduled timer", nxt, "systemd")
+                unit = row.get("unit") or row.get("activates") or "Scheduled timer"
+                add(unit, nxt, "systemd")
         else:
             code, out, _ = _run_jobs(["systemctl", "--user", "list-timers", "--all"])
             parsed = False
             if code == 0:
                 for line in out.splitlines():
+                    if line.startswith(("NEXT", "-", "\u25cf")) or not line.strip(): continue
                     fields = line.split()
-                    if len(fields) < 6 or not fields[4].endswith(".timer"): continue
-                    nxt = _systemd_time(" ".join(fields[:4]), now.tzinfo)
+                    unit_i = next((i for i, word in enumerate(fields) if word.endswith(".timer")), None)
+                    if unit_i is None: continue
+                    raw = " ".join(fields[:min(unit_i, 4)])
+                    nxt = _systemd_time(raw, now.tzinfo)
                     if nxt:
-                        add(fields[4], nxt, "systemd"); parsed = True
+                        add(fields[unit_i], nxt, "systemd"); parsed = True
             if not parsed:
                 code, out, _ = _run_jobs(["crontab", "-l"])
                 if code == 0:
                     for line in out.splitlines():
+                        line = line.split("%", 1)[0]
                         fields = line.split(None, 5)
+                        if fields and fields[0].startswith("@"):
+                            fields = [fields[0], "", "", "", "", " ".join(fields[1:])]
                         if len(fields) == 6:
-                            nxt = _cron_next(fields[:5], now.replace(tzinfo=None))
-                            add(_cron_name(fields[5]), nxt.replace(tzinfo=now.tzinfo) if nxt else None, "cron")
-    return sorted(jobs, key=lambda job: job["in_hours"])
+                            nxt = _cron_next(fields[:5] if fields[1] else fields[:1], now)
+                            add(_cron_name(fields[5]), nxt if nxt else None, "cron")
+    return sorted(jobs, key=lambda job: job.get("in_hours", job.get("interval_hours", 0)))
 
 
 def emit(obj):

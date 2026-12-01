@@ -25,4 +25,5 @@ export function alertMessage(alert, translate) {
   return alert?.text ?? translate(`ops.alert.${alert?.code}`, { value: alert?.value, threshold: alert?.threshold });
 }
 
-export function scheduledJobsEmpty(jobs) { return !Array.isArray(jobs) || jobs.length === 0; }
+export function scheduledJobsEmpty(jobs) { return Array.isArray(jobs) && jobs.length === 0; }
+export function scheduledJobsLoading(jobs) { return jobs == null; }

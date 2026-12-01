@@ -82,7 +82,7 @@ The six screens (all boards use a 16px-padded `#10141c` page with 1px `#1b1f29` 
 | USAGE | `usage` | per provider: big forecast headline (22px semibold, green/yellow/red bar), a 30px weekly bar split by project colour with a yellow hatched forecast tail and a 2px elapsed tick, weekday labels; cumulative burn charts; a breakdown card with a 24h / 7d / 30d / all range switch, tokens and API list-price cost, per-project sparkline rows, daily stacked bars, per-model bars, unavailable providers |
 | SAVINGS | `save` | rtk: total saved headline, top-two commands, a 34px output-vs-trimmed bar, daily savings area chart, trim rate per command (dots on a 0–100% line), top commands bars, rtk / ponytail coverage per agent |
 | SKILLSHARE | `skills` | distribution flow map (source box with curves to each target, green synced / yellow not), Dashboard and Sync buttons, agent × (skill, ponytail, rtk, hook) matrix with ■ ◧ ·, context cost bars, library, today's log |
-| OPS | `ops` | machines online and alert headlines; per machine: last-hour CPU area chart and three 70px rings (CPU, memory, disk; green ≤65, yellow ≤85, red above); last 24 hours strips (48 cells of 30 min: ok green, warn yellow, down red, gap grey) plus a deployments strip; duty list (agents in the space named "Ops"); scheduled jobs |
+| OPS | `ops` | machines online and alert headlines; per machine: last-hour CPU area chart and three 70px rings (CPU, memory, disk; green ≤65, yellow ≤85, red above); last 24 hours strips (48 cells of 30 min: ok green, warn yellow, down red, gap grey); duty list (agents in the space named "Ops"); scheduled jobs |
 
 Floor details: each zone is a rug with a 4px border in its colour at `8c` alpha over a `22`-alpha fill,
 a coloured name tab sticking out 14px above its top-left and a meta tag top-right. A project with ≤2
@@ -306,7 +306,7 @@ Palette: Ayu Dark (`kit.js` `P`).
 
 - `herdr-app check mods/hq`, `herdr-app check mods/hq-tabs` and `herdr-app check mods/hq-toast` each
   print `check passed`.
-- `node --test 'mods/hq/*.test.mjs'` passes (130 tests) and `(cd mods/hq/helpers && python3 -I -m unittest)` passes
+- `node --test 'mods/**/*.test.mjs'` passes (130 tests) and `(cd mods/hq/helpers && python3 -I -m unittest)` passes
   (61 tests).
 - `herdr-app do layout.switch '{"name":"agent-hq"}'` shows the sidebar, nav, FLOOR screen and status bar;
   each of the six nav buttons shows its screen and highlights in amber.

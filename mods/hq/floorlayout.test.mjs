@@ -168,3 +168,13 @@ test("dropping decides the move; demo, no target or the same department never mo
   assert.equal(dropDecision({ project: { ...p, space: null }, target: "dept:sec", layout: l, demo: false }), null);
   assert.equal(dropDecision({ project: model.zones[0], target: "dept:sec", layout: l, demo: false }), null);
 });
+
+test("project desks sit 4 in a row when the card is wide, else 2 + 2 (never 3 + 1)", () => {
+  const project = { kind: "project", seats: [{}, {}, {}, {}] };
+  assert.equal(cardSize(project, 520).perRow, 4);
+  assert.equal(cardSize(project, 420).perRow, 2); // room for 3: still 2 + 2
+  assert.equal(cardSize(project, 300).perRow, 2);
+  assert.equal(cardSize(project, 150).perRow, 1);
+  // Room cards keep the natural count.
+  assert.equal(cardSize({ kind: "dept", seats: [{}, {}, {}, {}] }, 420).perRow, 3);
+});

@@ -35,7 +35,9 @@ const items = (zone) => (zone.seats?.length ?? 0) + (zone.racks?.length ?? 0);
 
 /** A card of `width`: its desks (and racks) in rows, then (room cards) its decor; height and desks per row. */
 export function cardSize(zone, width, decor = null) {
-  const inner = width - 2 * CARD_PAD, perRow = Math.max(1, Math.floor((inner + 12) / ITEM_W));
+  const inner = width - 2 * CARD_PAD, fits = Math.max(1, Math.floor((inner + 12) / ITEM_W));
+  // Project desks sit 4 in a row when the card is wide enough, else 2 + 2 (never 3 + 1).
+  const perRow = zone.kind === "project" ? (fits >= 4 ? 4 : fits >= 2 ? 2 : 1) : fits;
   const rows = Math.ceil(items(zone) / perRow);
   const desks = rows ? rows * ROW_H - 14 : 24; // an empty card still shows its "empty" line
   return { height: CARD_TOP + desks + (decor?.items.length ? DECOR_GAP + decor.height : 0) + CARD_PAD, perRow };
@@ -92,8 +94,9 @@ export function layoutFloor(model, order, width) {
       out.push({ id: d.id, kind: "dept", dept: d.dept, x, y, width: w, height: room.height, perRow: room.perRow });
       const decorY = y + room.height - CARD_PAD - set.height;
       for (const it of set.items) decorations.push({ kind: it.kind, dept: d.dept, x: x + CARD_PAD + it.x, y: decorY + it.y, width: it.width, height: it.height });
-      // Project cards: two per row in a column wide enough for two, else one; a row shares its tallest card.
-      const per = w >= 2 * PROJECT_MIN + GAP_X ? 2 : 1, pw = Math.floor((w - (per - 1) * GAP_X) / per);
+      // Project cards: up to three per row where each card still gets PROJECT_MIN, else two, else one;
+      // a row shares its tallest card.
+      const per = w >= 3 * PROJECT_MIN + 2 * GAP_X ? 3 : w >= 2 * PROJECT_MIN + GAP_X ? 2 : 1, pw = Math.floor((w - (per - 1) * GAP_X) / per);
       let cy = y + room.height + GAP_Y;
       const list = projectsOf.get(d.dept);
       for (let i = 0; i < list.length; i += per) {

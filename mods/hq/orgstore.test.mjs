@@ -184,3 +184,13 @@ test("the sidebar and the floor list a department's projects in the same saved o
   assert.deepEqual(floor, tree);
   assert.deepEqual(projects(plain), ["sp1", "sp2", "sp3"], "legacy: today's order");
 });
+
+test("reordering keeps the saved slot of a project that is not shown right now", () => {
+  const store = { departments: [], assign: {}, projectOrder: { development: ["A", "B", "C"] } };
+  // C's space is closed: only A and B are shown. Move A after B.
+  const next = reorderProjects(store, "development", "A", "B", "after", ["A", "B"]);
+  assert.deepEqual(next.projectOrder.development, ["B", "A", "C"]);
+  // A hidden id in the middle stays in the middle.
+  const mid = reorderProjects({ departments: [], assign: {}, projectOrder: { development: ["A", "H", "B"] } }, "development", "B", "A", "before", ["A", "B"]);
+  assert.deepEqual(mid.projectOrder.development, ["B", "H", "A"]);
+});

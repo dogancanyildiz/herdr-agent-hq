@@ -32,12 +32,18 @@ export function projectsInOrder(store, deptId, projects) {
 
 // Moves project `fromId` right before (or after) `toId` inside `deptId`'s list. Views pass the space ids as
 // shown (`shown`), so projects never saved before keep their place; ids not in the list change nothing.
+// Saved ids that are not shown right now (a closed space, an offline machine) keep their slots.
 export function reorderProjects(store, deptId, fromId, toId, place = "before", shown = null) {
-  const s = clean(store), list = (shown ?? s.projectOrder?.[deptId] ?? []).filter((id) => typeof id === "string" && id);
+  const s = clean(store), saved = s.projectOrder?.[deptId] ?? [];
+  const list = (shown ?? saved).filter((id) => typeof id === "string" && id);
   if (!fromId || fromId === toId || !list.includes(toId)) return s;
   const rest = list.filter((id) => id !== fromId);
   rest.splice(rest.indexOf(toId) + (place === "after" ? 1 : 0), 0, fromId);
-  return { ...s, projectOrder: { ...s.projectOrder, [deptId]: rest } };
+  // Walk the saved list: a shown id's slot takes the next id of the new shown order, a hidden id stays put.
+  const queue = [...rest], inShown = new Set(rest), merged = [];
+  for (const id of saved) merged.push(inShown.has(id) ? queue.shift() : id);
+  merged.push(...queue);
+  return { ...s, projectOrder: { ...s.projectOrder, [deptId]: merged } };
 }
 
 export function departmentOrder(store, model) {

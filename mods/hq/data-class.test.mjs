@@ -17,11 +17,11 @@ test("Data.publish calls withTouchOk and stores successful timestamps", () => {
   const body = method("publish", "enqueue");
   const writes = [], saved = [];
   const publish = fn(["shared", "setShared", "Date", "publishDecision", "withTouchOk", "saveLastOkAt", "HOLD_MS"], "key, value", body)(
-    () => false, (k, v) => writes.push([k, v]), Date, () => ({ write: true, touchOk: true }),
+    () => false, (k, v) => writes.push([k, v]), { now: () => 1_000_000 }, () => ({ write: true, touchOk: true }),
     (map, key, ok, now) => ({ ...map, [key]: ok ? now : map[key] }), (v) => saved.push(v), 900_000);
   const ctx = { lastOkAt: { "hq.x": 1 } };
   publish.call(ctx, "hq.x", { value: 2 });
-  assert.equal(ctx.lastOkAt["hq.x"], Date.now());
+  assert.equal(ctx.lastOkAt["hq.x"], 1_000_000); // fixed clock: a real Date.now() can tick between calls
   assert.deepEqual(saved, [ctx.lastOkAt]);
   assert.equal(writes.length, 1);
 });

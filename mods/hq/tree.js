@@ -135,8 +135,8 @@ export default class Tree {
         const next = { row: z.id, dept: z.dept, ...(z.kind === "project" && z.space ? { space: z.space, after } : {}) };
         if (to?.row !== next.row || to?.after !== next.after) { dp.to = next; cx.notify(); }
       })
-      .when(draggable, (el) => el.on_mouse_down("left", (e, cx) => { this.dragProj = { space: z.space, dept: z.dept, to: null, x: e.position.x, y: e.position.y }; this.handle?.focus(); }))
-      .on_click(() => { if (shared("hq.demo") === true) return; if (z.space) run("space.select", { id: z.space }); show("workview"); })
+      .when(draggable, (el) => el.on_mouse_down("left", (e, cx) => { this.suppressClick = false; this.dragProj = { space: z.space, dept: z.dept, to: null, x: e.position.x, y: e.position.y }; this.handle?.focus(); }))
+      .on_click(() => { if (this.suppressClick) { this.suppressClick = false; return; } if (shared("hq.demo") === true) return; if (z.space) run("space.select", { id: z.space }); show("workview"); })
       .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); if (z.space) openMove(z); })
       .child(div().id(`tree-open-${z.id}`).w(12).flex_none().text_size(10).text_color(n ? P.dim : P.chrome)
         .when(n > 0, (el) => el.hover((s) => s.text_color(P.fg)).on_click((_e, cx) => {
@@ -235,6 +235,8 @@ export default class Tree {
       })
       .on_window_mouse_up("left", (_e, cx) => {
         const d = this.dragDept, p = this.dragProj; this.dragDept = null; this.dragProj = null;
+        // A real drag (past the threshold) must not also fire the row's click (select + Work screen).
+        this.suppressClick = Boolean(p?.moved || d?.moved);
         const demo = shared("hq.demo") === true, move = reorderDecision(d, demo), drop = projectDropDecision(p, demo);
         if (move) setShared("hq.org", reorderDepartments({ ...(shared("hq.org") ?? {}), order }, move.from, move.to, move.after));
         if (drop?.kind === "reorder") {

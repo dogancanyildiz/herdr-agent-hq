@@ -11,7 +11,7 @@ Herdr Agent HQ, kodlama ajanlarını piksel sanatlı bir ofiste gösteren; kota,
 | Ekran | Gösterdikleri |
 |---|---|
 | Çalışma | Herdr terminalleri, sekmeleri, panoları, dosyaları ve değişiklikleri; pano başlıklarında ajan rolü ve durumu. |
-| Şirket | Bölüm ve projeleri ofis alanları, ajan terminallerini masalar olarak gösterir; ajan açma ve taşıma kontrolleri sunar. |
+| Şirket | Tek açık ofis: ilk bölüm ortada, diğerleri sol ve sağ kanatlarda, projeleri yanlarında küme küme; ajan terminalleri masalardır. Bir projeyi bölüm alanına sürükleyip bırakarak taşıyabilirsiniz. |
 | Kullanım | Claude, Codex ve Antigravity kota pencereleri ve tahminleri; ayrıca proje, gün ve modele göre token ve tahmini API liste fiyatı maliyetleri. |
 | Tasarruf | [rtk](https://github.com/rtk-ai/rtk) ile komut ve ajan bazında kurtarılan tokenlar. |
 | Skillshare | Beceri dağıtımı, ajanlarda kurulu beceriler ve bağlam maliyetleri. |
@@ -51,7 +51,7 @@ varsayılan kısayollarını artık eklemez.
 
 ## Organizasyon modeli
 
-Ofis, Herdr'ın canlı alanlarından ve ajan terminal etiketlerinden oluşturulur; ayrı bir proje kaydı tutmaz. Ops alanları ve uzak makine alanları Ops altına, Development alanı ortak odasına, diğer alanlar Development projelerine girer. `org.role` ajanın rolünü belirler; yoksa sekme adı kullanılır. `org.role=lead` etiketli ajan alanı yönetir; yoksa ilk Claude ajanı yönetir. `org.dept` ve `org.project` otomatik yerleşimi geçersiz kılar. Organizasyon kenar çubuğundan bölüm oluşturabilir, proje atayabilir ve ajan taşıyabilirsiniz. Ortak atamalar Herdr mod durumunda tutulur; eşleme kuralları [veri sözleşmesinde](docs/CONTRACT.md) açıklanır.
+Ofis, Herdr'ın canlı alanlarından ve ajan terminal etiketlerinden oluşturulur; ayrı bir proje kaydı tutmaz. Ops alanları ve uzak makine alanları Ops altına, Development alanı ortak odasına, diğer alanlar Development projelerine girer. `org.role` ajanın rolünü belirler; yoksa sekme adı kullanılır. `org.role=lead` etiketli ajan alanı yönetir; yoksa ilk Claude ajanı yönetir. `org.dept` ve `org.project` otomatik yerleşimi geçersiz kılar. Organizasyon kenar çubuğundan bölüm oluşturabilir, bölüm başlıklarını sürükleyerek sıralayabilir (sıra Şirket ekranındaki merkez ve kanatları belirler), proje atayabilir ve ajan taşıyabilirsiniz. Ortak atamalar Herdr mod durumunda tutulur; eşleme kuralları [veri sözleşmesinde](docs/CONTRACT.md) açıklanır.
 
 ## Veri ve gizlilik
 

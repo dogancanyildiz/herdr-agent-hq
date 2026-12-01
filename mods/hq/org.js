@@ -7,6 +7,8 @@ const P = { blue: "#59c2ff", peach: "#ff8f40", teal: "#95e6cb", mauve: "#d2a6ff"
 export const SERIES = [P.blue, P.peach, P.mauve, P.teal, P.pink, P.yellow];
 
 const STANDARD = ["Frontend", "Backend", "DevOps", "Test", "Docs"];
+export const OPEN_ROLES = ["Frontend", "Backend", "Docs"];
+const MORE_ROLES = ["Test", "DevOps", "review"];
 const TAB_ROLES = {
   frontend: "Frontend", backend: "Backend", devops: "DevOps", test: "Test", docs: "Docs",
   şef: "lead", sef: "lead", lead: "lead", review: "review", inceleme: "review",
@@ -456,31 +458,21 @@ export function buildOrg({ spaces = [], agents = [], terminals = [], config: raw
     for (const s of z.seats) if (s.lead && s.role === "agent") s.role = LEAD_NAME[id] ?? "lead";
   }
 
-  // Empty seats.
+  // Empty seats. A department room keeps one open desk. Every project with a space shows an open desk for
+  // each of OPEN_ROLES nobody holds, then a "+" desk that suggests the remaining roles.
   for (const z of zones.values()) {
     if (z.kind === "shared") continue;
     const filled = z.seats.filter((s) => s.agent);
-    const n = filled.length;
-    if (n === 0) {
-      // An empty project still offers a desk to start at.
-      if (z.kind === "project" && z.space) z.seats.push({ role: "lead", lead: false, agent: null });
-      continue;
-    }
-    // A department gets one open desk; so does a one-agent project (its first missing role).
     if (z.kind === "dept") {
-      z.seats.push({ role: z.dept === "ops" ? "monitor" : "helper", lead: false, agent: null });
+      if (filled.length) z.seats.push({ role: z.dept === "ops" ? "monitor" : "helper", lead: false, agent: null });
       continue;
     }
-    if (n === 1) {
-      const have = new Set(filled.map((s) => s.role));
-      const missing = STANDARD.find((r) => !have.has(r)) ?? STANDARD[0];
-      z.seats.push({ role: missing, lead: false, agent: null });
-      continue;
-    }
+    if (!z.space) continue; // a label-only project has nowhere to open an agent
     const have = new Set(filled.map((s) => s.role));
-    for (const r of STANDARD) {
-      if (!have.has(r)) z.seats.push({ role: r, lead: false, agent: null });
-    }
+    const open = OPEN_ROLES.filter((r) => !have.has(r));
+    for (const r of open) z.seats.push({ role: r, lead: false, agent: null });
+    const suggest = [...new Set([...MORE_ROLES, ...STANDARD])].filter((r) => !have.has(r) && !open.includes(r));
+    z.seats.push({ role: "more", lead: false, agent: null, plus: true, suggest });
   }
 
   // Shared meta.
@@ -565,6 +557,7 @@ function cleanZone(z) {
       lead: !!s.lead,
       agent: s.agent,
       ...(s.stand ? { stand: true } : {}),
+      ...(s.plus ? { plus: true, suggest: s.suggest } : {}),
     })),
     racks: z.racks ?? [],
   };

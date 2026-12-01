@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addDepartment, removeDepartment, moveSpace, slug, emptyStore } from "./orgstore.js";
+import { addDepartment, removeDepartment, moveSpace, slug, emptyStore, reorderDepartments, departmentOrder } from "./orgstore.js";
 import { buildOrg, mergeConfig } from "./org.js";
 
 test("adding a department gives it a slug id and ignores blanks, duplicates and built-in names", () => {
@@ -27,6 +27,23 @@ test("moving keeps an override, moving home forgets it, removing a department fr
   const gone = removeDepartment(s, "tasarim");
   assert.deepEqual(gone.assign, { sp2: "ops" });
   assert.equal(gone.departments.length, 0);
+});
+
+test("department order preserves legacy order, reorders built-ins, and appends missing ids", () => {
+  const model = { departments: [{ id: "development" }, { id: "ops" }, { id: "design" }] };
+  assert.deepEqual(departmentOrder({}, model), ["development", "ops", "design"]);
+  assert.deepEqual(departmentOrder({ order: ["ops", "lost"] }, model), ["ops", "development", "design"]);
+  const next = reorderDepartments({ order: ["development", "ops", "design"] }, "design", "development");
+  assert.deepEqual(next.order, ["design", "development", "ops"]);
+  // A legacy store without `order` gets one; departments and assignments are untouched.
+  const legacy = { departments: [{ id: "design", name: "Design" }], assign: { sp1: "design" } };
+  const moved = reorderDepartments(legacy, "ops", "development");
+  assert.deepEqual(moved, { ...legacy, order: ["ops", "development", "design"] });
+  // Ids the store does not know (label-made departments) stay in the order.
+  assert.deepEqual(reorderDepartments({ order: ["development", "ops", "lab"] }, "lab", "development").order, ["lab", "development", "ops"]);
+  assert.deepEqual(reorderDepartments(legacy, "nope", "ops"), legacy);
+  assert.deepEqual(departmentOrder(moved, model), ["ops", "development", "design"]);
+  assert.deepEqual(removeDepartment(moved, "design").order, ["ops", "development"]);
 });
 
 test("a wrong-shaped store or file never throws and yields an empty config", () => {
@@ -60,15 +77,19 @@ test("an assignment to an unknown department is ignored, and an org.dept label b
   assert.ok(labelled.zones.find((z) => z.id === "dept:ops").seats.some((s) => s.agent?.address === "t1"));
 });
 
-test("a space with no agent still gets a room, with one desk to start at", () => {
+test("a space with no agent still gets a room, with open desks to start at", () => {
   const a = space("sp1", "bos-proje");
   const m = buildOrg({ spaces: [a], agents: [], terminals: [] });
   const z = m.zones.find((x) => x.name === "bos-proje");
   assert.equal(z.space, "sp1");
-  assert.deepEqual(z.seats.map((s) => [s.role, s.agent]), [["lead", null]]);
+  assert.deepEqual(z.seats.map((s) => [s.role, s.agent]), [["Frontend", null], ["Backend", null], ["Docs", null], ["more", null]]);
+  assert.deepEqual(z.seats.at(-1).suggest, ["Test", "DevOps", "review"]);
 });
 
 test("an added department with nothing in it is still listed", () => {
   const m = buildOrg({ spaces: [], agents: [], terminals: [], config: { departments: [{ id: "tasarim", name: "Tasarım", color: "#fff" }] } });
   assert.deepEqual(m.departments.at(-1), { id: "tasarim", name: "Tasarım", color: "#fff", builtin: false });
+  const room = buildOrg({ spaces: [space("sp", "Tasarım")], agents: [], terminals: [], config: { departments: [{ id: "tasarim", name: "Tasarım" }], assign: { sp: "tasarim" } } })
+    .zones.find((z) => z.id === "dept:tasarim");
+  assert.deepEqual(room.seats, [], "an empty department room offers no desk until someone works there");
 });

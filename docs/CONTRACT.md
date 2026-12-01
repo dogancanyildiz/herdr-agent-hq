@@ -60,9 +60,9 @@ Helpers emit neutral codes; views translate them. The local machine name is `thi
 
 Terminal labels (`org.dept`, `org.project`, `org.role`) are authoritative. Without labels, department and project are inferred from space/folder rules, and role from the tab name. `org.dept=<department>` with no project label puts an agent in that department room; `org.project=<name>` puts it in that project's room. `org.dept=shared` selects the shared room. Clearing labels returns to inference.
 
-Defaults place Ops and remote spaces in Ops, Development in its general room, and other spaces as projects under Development. User assignments in `~/.config/herdr-app/hq-org.json` can add departments or match spaces by folder, machine, or space id. The editable sidebar state is in `shared("hq.org")` and is merged with that file; malformed configuration is ignored. Department order is Development, shared, Ops, custom departments, then projects.
+Defaults place Ops and remote spaces in Ops, Development in its general room, and other spaces as projects under Development. User assignments in `~/.config/herdr-app/hq-org.json` can add departments or match spaces by folder, machine, or space id. The editable sidebar state is in `shared("hq.org")` and is merged with that file; malformed configuration is ignored. `org()` lists zones as Development, shared, Ops, custom departments, then projects. `hq.org.order` (optional array of department ids, written when a sidebar header is dragged) sets the department order for the sidebar and the Company floor (first = centre); ids it lacks follow in that default order, unknown ids are ignored, and a store without it keeps the default.
 
-Recent agent messages (last 15 minutes) create links when both endpoints are live agents. Blocked agents appear in `needs`. Completed agents and reviewers are drawn in the shared room without being removed from their project. Empty desks are generated for missing standard roles.
+Recent agent messages (last 15 minutes) create links when both endpoints are live agents. Blocked agents appear in `needs`. Completed agents and reviewers are drawn in the shared room without being removed from their project. Empty desks: a department room with agents gets one (`helper`, or `monitor` in Ops). Every project with a space, whatever its agent count, gets an empty desk for each of Frontend, Backend and Docs that no agent holds, then one `more` desk (`plus: true`) whose `suggest` lists Test, DevOps, review and any other standard role not yet held; clicking it opens the hire popup with that role choice first. A project without a space (label only) gets no empty desks.
 
 ## User state
 
@@ -70,7 +70,7 @@ The collector does not write these values.
 
 | Key | Contents | Writer |
 |---|---|---|
-| `hq.org` | Custom departments and project assignments | Sidebar (`tree.js`, `orgstore.js`) |
+| `hq.org` | Custom departments, project assignments and department order | Sidebar (`tree.js`, `orgstore.js`) |
 | `hq.brand` | The two top-left brand lines (`{ top?, name? }`) | Brand header (`chrome.js`) |
 | `hq.range` | Usage range: `24h`, `7d`, `30d`, or `all` | Usage view |
 | `hq.demo` | Draw sample data without collector writes | `herdr-app do hq.demo` |

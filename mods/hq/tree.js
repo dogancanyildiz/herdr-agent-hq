@@ -5,10 +5,10 @@
 
 import { div } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
-import { spaces, agents, terminals, focused, run, setAgentOrder, appHome, readTextFile, shared, setShared, openOverlay, closeOverlay, props } from "herdr";
+import { spaces, agents, terminals, focused, run, setAgentOrder, appHome, readTextFile, shared, setShared, openOverlay, closeOverlay, props, pickFolder } from "herdr";
 import { P, STATUS } from "./kit.js";
 import { bindOrg, org, orgSources, naturalDept } from "./org.js";
-import { addDepartment, removeDepartment, moveSpace } from "./orgstore.js";
+import { addDepartment, removeDepartment, moveSpace, departmentOrder, reorderDepartments } from "./orgstore.js";
 import { show } from "./nav.js";
 import { openAgentMenu } from "./agentmenu.js";
 import { openSpace, devRoot, folderName } from "./spaceops.js";
@@ -47,6 +47,7 @@ export default class Tree {
     this.adding = false;
     this.hover = null;
     this.open = new Set();
+    this.dragDept = null;
     this.input = InputState.new({ placeholder: t("tree.departmentName") });
     this.input.on("submit", (_e, cx) => {
       const name = this.input.value();
@@ -78,6 +79,23 @@ export default class Tree {
     this.projectInput.set_value("");
     cx.notify();
     cx.timer.after(40, () => this.projectInput.focus());
+  }
+
+  // An existing folder becomes a project: a space already on that folder just moves to the department.
+  pickExisting(dept, cx) {
+    cx.spawn(async (cx) => {
+      const picked = await pickFolder({ prompt: t("tree.pickFolderPrompt") });
+      if (!picked) return;
+      const folder = String(picked).replace(/\/+$/, "") || picked;
+      const known = spaces().find((s) => !s.machine && String(s.folder ?? "").replace(/\/+$/, "") === folder);
+      if (known) {
+        setShared("hq.org", moveSpace(shared("hq.org"), known.id, dept, naturalDept(known)));
+        run("space.select", { id: known.id });
+      } else {
+        await openSpace(cx, { name: folder.split("/").pop() || folder, folder, dept });
+      }
+      show("workview");
+    });
   }
 
   newProject(name, dept, cx) {
@@ -133,7 +151,9 @@ export default class Tree {
     if (!demo) setAgentOrder(agentOrder(model));
     const names = new Map(sourceAgents.map((a) => [a.address, a.pane_name]));
 
-    const groups = model.departments.map((d) => ({
+    const store = shared("hq.org") ?? {};
+    const order = departmentOrder(store, model);
+    const groups = order.map((id) => model.departments.find((d) => d.id === id)).filter(Boolean).map((d) => ({
       ...d,
       // the department's own room first, then its projects
       zones: departmentZones(model.zones, d.id),
@@ -141,8 +161,13 @@ export default class Tree {
 
     const head = (g) => {
       const hovered = this.hover === `dept-${g.id}`;
+      const dropHere = this.dragDept?.moved && this.dragDept.to === g.id && this.dragDept.from !== g.id;
       return h_flex().id(`tree-dept-${g.id}`).px(12).pt(10).pb(4).gap(6).items_center()
-        .on_hover((h, cx) => { this.hover = h ? `dept-${g.id}` : (this.hover === `dept-${g.id}` ? null : this.hover); cx.notify(); })
+        .when(!demo, (el) => el.cursor_grab())
+        .when(Boolean(dropHere), (el) => el.bg(P.line).border_t(2).border_color(P.accent))
+        .on_hover((h, cx) => { this.hover = h ? `dept-${g.id}` : (this.hover === `dept-${g.id}` ? null : this.hover); if (this.dragDept && h) this.dragDept.to = g.id; cx.notify(); })
+        // Drag a header onto another to reorder departments; the order drives the floor's centre and wings.
+        .on_mouse_down("left", (e, cx) => { if (demo) return; cx.stop_propagation(); this.dragDept = { from: g.id, to: g.id, x: e.position.x, y: e.position.y }; })
         .child(div().flex_1().min_w(0).truncate().font_semibold().text_color(g.color).child(g.name.toLocaleUpperCase(shared("hq.lang") === "tr" ? "tr" : "en")))
         .when(hovered && !demo, (el) => el.child(div().id(`tree-addproj-${g.id}`).px(4).text_color(P.mut).cursor_pointer()
           .tooltip(t("tree.addProject")).hover((s) => s.text_color(P.accent))
@@ -157,6 +182,18 @@ export default class Tree {
       div().id(id).h(24).flex().items_center().text_color(P.dim).cursor_pointer().hover((s) => s.text_color(P.fg)).on_click(action).child(label);
 
     return v_flex().size_full().bg(P.chrome).text_size(12).text_color(P.fg)
+      .when(Boolean(this.dragDept?.moved), (el) => el.cursor_grabbing())
+      .on_window_mouse_move((e, cx) => {
+        const d = this.dragDept;
+        if (!d) return;
+        if (e.pressed_button !== "left") { this.dragDept = null; cx.notify(); return; }
+        if (!d.moved && Math.hypot(e.position.x - d.x, e.position.y - d.y) >= 4) { d.moved = true; cx.notify(); }
+      })
+      .on_window_mouse_up("left", (_e, cx) => {
+        const d = this.dragDept; this.dragDept = null;
+        if (d?.moved && d.to !== d.from && !demo) setShared("hq.org", reorderDepartments({ ...(shared("hq.org") ?? {}), order }, d.from, d.to));
+        cx.notify();
+      })
       .child(v_flex().id("hq-tree").flex_1().min_h(0).overflow_y_scrollbar().py(6).children(
         groups.flatMap((g) => [
           head(g),
@@ -172,7 +209,12 @@ export default class Tree {
           .child(div().h(18).text_size(10).text_color(P.dim)
             .child(t("tree.newProjectLabel", { name: model.departments.find((d) => d.id === this.projectDept)?.name ?? "" })))
           .child(div().id("tree-project-input").h(24).px(4).mb(4).border(1).border_color(P.accent).bg(P.bg)
-            .child(Input.new(this.projectInput).h_full().text_size(12).text_color(P.fg))))
+            .child(Input.new(this.projectInput).h_full().text_size(12).text_color(P.fg)))
+          // mouse_down, not click: the input's blur would close this row before a click lands.
+          .child(div().id("tree-project-folder").h(22).mb(4).flex().items_center().text_size(11).text_color(P.mut)
+            .cursor_pointer().hover((s) => s.text_color(P.accent))
+            .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); const dept = this.projectDept; this.projectDept = null; this.pickExisting(dept, cx); cx.notify(); })
+            .child(t("tree.chooseFolder"))))
         .when(!demo, (el) => el.child(this.adding
           ? div().id("tree-dept-input").h(24).px(4).border(1).border_color(P.accent).bg(P.bg)
               .child(Input.new(this.input).h_full().text_size(12).text_color(P.fg))

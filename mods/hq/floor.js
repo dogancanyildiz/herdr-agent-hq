@@ -4,17 +4,20 @@ import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import {
   spaces, agents, terminals, run, exec, hc, knownAgents, openOverlay, closeOverlay,
-  props, checking, settings, appHome, readTextFile, shared,
+  props, checking, settings, appHome, readTextFile, shared, setShared,
 } from "herdr";
 import { P, STATUS, heat, num, pct, data, page, bar, cap, weeklyOf } from "./kit.js";
-import { bindOrg, org, orgSources } from "./org.js";
+import { bindOrg, org, orgSources, naturalDept } from "./org.js";
+import { departmentOrder, moveSpace } from "./orgstore.js";
+import { layoutFloor, zoneAt, dropDecision, SIGN_H } from "./floorlayout.js";
+import { decorItem } from "./decor.js";
 import { show } from "./nav.js";
 import { speciesOf, mood, duckMood, duckWidth } from "./pets.js";
 import { floorWaitMs } from "./floor-wait.js";
 import { openAgentMenu } from "./agentmenu.js";
 import { t, lang } from "./i18n/index.js";
 
-const roleKey = { lead: "lead", review: "review", helper: "helper", monitor: "monitor", break: "break", agent: "agent", generalLead: "generalLead", onCall: "onCall", Frontend: "frontend", Backend: "backend", DevOps: "devops", Test: "test", Docs: "docs" };
+const roleKey = { more: "more", lead: "lead", review: "review", helper: "helper", monitor: "monitor", break: "break", agent: "agent", generalLead: "generalLead", onCall: "onCall", Frontend: "frontend", Backend: "backend", DevOps: "devops", Test: "test", Docs: "docs" };
 const roleLabel = (role) => roleKey[role] ? t(`org.role.${roleKey[role]}`) : role;
 
 bindOrg({ spaces, agents, terminals, appHome, readTextFile, shared });
@@ -25,17 +28,6 @@ const PET_H = 36;
 const rect = (x, y, w, h, c, extra = (el) => el) =>
   extra(div().absolute().left(x).top(y).w(w).h(h).bg(c));
 
-function zoneSpan(zone) {
-  const n = zone.seats.length;
-  if (zone.kind !== "project") return 4; // departments and shared rooms: desks wrap inside
-  if (n <= 2) return 4;
-  if (n <= 7) return 8;
-  return 12;
-}
-
-function mixBg(color) {
-  return color.length === 7 ? color + "22" : color;
-}
 function mixBorder(color) {
   return color.length === 7 ? color + "8c" : color;
 }
@@ -110,7 +102,7 @@ function plate(role, name, { lead, vacant, stand } = {}) {
     .child(div().text_size(10).font_semibold().text_color(lead ? P.yellow : (vacant ? P.dim : P.fg))
       .child(String(roleLabel(role)).toLocaleUpperCase(lang() === "tr" ? "tr" : "en")))
     .child(div().text_size(10).text_color(P.mut).truncate().w_full().text_center()
-      .child(vacant ? t("floor.hireAgent") : (name ?? "")));
+      .child(vacant ? t(role === "more" ? "floor.pickRole" : "floor.hireAgent") : (name ?? "")));
 }
 
 function ctxBar(ctx) {
@@ -156,9 +148,10 @@ function workstation(seat, zone, idx, peer, waits) {
       if (vacant) {
         if (shared("hq.demo") === true) return;
         if (!zone.space) return;
+        // The "+" desk opens the same popup with a role choice first.
         openOverlay({
           mod: "hq", kind: "popup", width: 280, height: 320,
-          props: { role: "hire", space: zone.space, seat: seat.role },
+          props: seat.plus ? { role: "hire", space: zone.space, seat: null, roles: seat.suggest ?? [] } : { role: "hire", space: zone.space, seat: seat.role },
         });
         return;
       }
@@ -177,23 +170,6 @@ function workstation(seat, zone, idx, peer, waits) {
 }
 
 function furn(kind) {
-  if (kind === "couch") {
-    return div().relative().flex_none().w(96).h(38).mb(28).bg("#7f6bb0")
-      .child(div().absolute().left(0).top(0).w_full().h(14).bg("#9a86cc"))
-      .child(div().absolute().left(0).top(0).w(8).h_full().bg("#6a5797"))
-      .child(div().absolute().right(0).top(0).w(8).h_full().bg("#6a5797"));
-  }
-  if (kind === "cooler") {
-    return div().relative().flex_none().w(22).h(54).mb(28).bg("#d9d7ce")
-      .child(div().absolute().left(0).top(0).w_full().h(22).bg("#74c7ec"))
-      .child(div().absolute().left(0).top(22).w_full().h(4).bg("#89dceb"));
-  }
-  if (kind === "coffee") {
-    return div().relative().flex_none().w(34).h(46).mb(28).bg("#5a6673")
-      .child(div().absolute().left(0).top(0).w_full().h(10).bg("#1b1f29"))
-      .child(div().absolute().left(0).bottom(0).w_full().h(12).bg("#7f5f48"))
-      .child(div().absolute().left(14).top(16).w(6).h(6).bg(P.red));
-  }
   if (kind === "plant") {
     return div().relative().flex_none().w(26).h(44).mb(28)
       .child(div().w(26).h(26).bg(P.green))
@@ -276,18 +252,11 @@ function wall(counts, quota, rtk) {
     .child(paneWin(2));
 }
 
-function zoneCard(zone, floorW, deptName, peers, waits) {
-  const span = zoneSpan(zone);
-  // Three 4-column units per row; the area has 22 px of side padding and 20 px gaps.
-  const gap = 20, unit = Math.floor((floorW - 44 - 2 * gap) / 3) - 1;
-  const width = Math.max(240, span === 12 ? floorW - 44 : span === 8 ? unit * 2 + gap : unit);
+// No boxes: a cluster is its sign and its desks on the open floor. A department adds a pixel-stepped rug
+// under its desks (cross-shaped, so the corners read soft); the drop target's rug lights up while dragging.
+function cluster(zone, rect, deptName, peers, waits, target) {
   const stations = [];
-
-  if (zone.kind === "shared") {
-    stations.push(furn("couch"));
-    for (const [i, seat] of zone.seats.entries()) stations.push(workstation(seat, zone, i, peers.get(seat.agent?.address), waits));
-    stations.push(furn("cooler"), furn("coffee"));
-  } else if (zone.id === "meeting") {
+  if (zone.id === "meeting") {
     stations.push(furn("table"), furn("plant"));
     stations.push(v_flex().text_color(P.dim).self_center()
       .child(t("floor.meetingHeading"))
@@ -295,10 +264,9 @@ function zoneCard(zone, floorW, deptName, peers, waits) {
   } else {
     for (const [i, seat] of zone.seats.entries()) stations.push(workstation(seat, zone, i, peers.get(seat.agent?.address), waits));
     for (const r of zone.racks ?? []) stations.push(rack(r));
-    if (zone.kind === "dept" && zone.dept === "development") stations.push(furn("plant"));
   }
 
-  const kindLabel = zone.kind === "dept" ? t("org.department") : zone.kind === "project" ? (deptName ? `${t("org.project")} · ${deptName}` : t("org.project")) : zone.kind === "shared" ? t("org.breakReview") : t("org.shared");
+  const kindLabel = zone.kind === "dept" ? t("org.department") : zone.kind === "project" ? (deptName ? `${t("org.project")} · ${deptName}` : t("org.project")) : zone.id === "shared" ? t("org.breakReview") : t("org.shared");
   const zoneName = zone.id === "dept:development" ? t("org.development") : zone.id === "dept:ops" ? t("org.ops") : zone.id === "shared" ? t("org.shared") : zone.id === "meeting" ? t("floor.meeting") : zone.name;
   const meta = zone.meta === "empty" ? t("org.empty") : zone.meta === "breakReview" ? t("org.breakReview")
     : zone.meta === "generalWork" ? t("org.generalWork") : zone.meta === "serverRoom" ? t("org.serverRoom")
@@ -306,15 +274,33 @@ function zoneCard(zone, floorW, deptName, peers, waits) {
         : typeof zone.meta === "string" && zone.meta.startsWith("machines:") ? t("ops.machineCount", { n: zone.meta.slice(9) })
           : typeof zone.meta === "string" && zone.meta.startsWith("people:") ? t("org.people", { n: Number(zone.meta.slice(7)) }) : zone.meta || "";
 
-  return div().relative().w(width).min_w(0).p(12).pt(22)
-    .bg(mixBg(zone.color)).border(4).border_color(mixBorder(zone.color))
-    .child(h_flex().absolute().left(12).top(-14).bg(zone.color).text_color("#0b0e14").px(9).py(3)
-      .text_size(11).font_semibold().gap(6).items_center()
-      .child(div().child(String(zoneName).toLocaleUpperCase(lang() === "tr" ? "tr" : "en")))
-      .child(div().text_size(10).opacity(0.75).child(kindLabel)))
-    .child(div().absolute().right(8).top(6).bg("#0b0e14").text_color(P.mut).px(7).py(1)
-      .text_size(10).border(1).border_color(P.line2).child(meta))
-    .child(h_flex().flex_wrap().gap_y(14).gap_x(12).items_end().children(stations.filter(Boolean)));
+  const { width: w, height: h, pad } = rect, dept = zone.kind === "dept";
+  const rugC = zone.color.length === 7 ? zone.color + (target ? "40" : "16") : zone.color;
+  const upper = (s) => String(s).toLocaleUpperCase(lang() === "tr" ? "tr" : "en");
+  return div().relative().w(w).h(h)
+    .when(dept || target, (el) => el
+      .child(div().absolute().left(0).top(8).w(w).h(h - 16).bg(rugC))
+      .child(div().absolute().left(8).top(0).w(w - 16).h(h).bg(rugC)))
+    // The sign row is clipped to the cluster so a long name never runs over a neighbour.
+    .child(h_flex().absolute().left(pad).top(pad).w(w - 2 * pad).overflow_hidden().gap(8).items_center().whitespace_nowrap()
+      .child(h_flex().flex_none().bg(zone.color).text_color("#0b0e14").px(dept ? 10 : 7).py(dept ? 4 : 2)
+        .text_size(dept ? 12 : 10).font_semibold().gap(6).items_center()
+        .border_b(3).border_color(target ? P.accent : "#00000055")
+        .child(div().child(upper(zoneName)))
+        .when(dept, (el) => el.child(div().text_size(10).opacity(0.75).child(kindLabel))))
+      .child(div().min_w(0).truncate().text_size(10).text_color(P.dim).child(dept ? meta : [deptName, meta].filter(Boolean).join(" · "))))
+    .child(h_flex().absolute().left(pad).top(pad + SIGN_H).w(w - 2 * pad).flex_wrap().gap_y(16).gap_x(12).items_end()
+      .children(stations.filter(Boolean)));
+}
+
+// Plank floor: seams every 40 px with staggered butt joints; low contrast on the Ayu background.
+function planks(width, height) {
+  const out = [];
+  for (let y = 40, i = 0; y < height; y += 40, i++) {
+    out.push(div().absolute().left(0).top(y).w(width).h(2).bg("#0b0e14"));
+    for (let x = ((i % 3) * 90) + 60; x < width; x += 270) out.push(div().absolute().left(x).top(y - 40).w(2).h(40).bg("#0d1118"));
+  }
+  return out;
 }
 
 function needsBanner(needs) {
@@ -336,9 +322,45 @@ function needsBanner(needs) {
 }
 
 export default class Floor {
-  init() {
+  init(_p, cx) {
     this.floorW = 980;
     this.firstSeen = new Map();
+    this.drag = null;
+    this.handle = cx?.focus_handle?.() ?? null; // keyboard for Esc while dragging
+  }
+
+  zoom() { return Number(settings()?.zoom) > 0 ? Number(settings().zoom) : 1; }
+
+  // Drag a project cluster (pattern from hq-tabs): press, 4 px threshold, follow, drop on a department.
+  startDrag(e, r, cx) {
+    if (shared("hq.demo") === true || !e.local_position) return;
+    cx.stop_propagation();
+    const z = this.zoom();
+    this.drag = { id: r.id, ox: e.local_position.x / z, oy: e.local_position.y / z, sx: e.position.x, sy: e.position.y, moved: false, target: null };
+    this.handle?.focus();
+  }
+
+  moveDrag(e, cx) {
+    const d = this.drag;
+    if (!d) return;
+    if (e.pressed_button !== "left") { this.drag = null; cx.notify(); return; }
+    if (!d.moved && Math.hypot(e.position.x - d.sx, e.position.y - d.sy) < 4) return;
+    const z = this.zoom();
+    d.moved = true;
+    d.px = e.local_position.x / z; d.py = e.local_position.y / z;
+    d.target = zoneAt(this.layout, d.px, d.py, d.id);
+    cx.notify();
+  }
+
+  endDrag(cx) {
+    const d = this.drag;
+    if (!d) return;
+    this.drag = null;
+    const project = this.layoutZones?.find((z) => z.id === d.id);
+    const dept = d.moved ? dropDecision({ project, target: d.target, layout: this.layout, demo: shared("hq.demo") === true }) : null;
+    const space = dept && spaces().find((s) => s.id === project.space);
+    if (space) setShared("hq.org", moveSpace(shared("hq.org"), space.id, dept, naturalDept(space)));
+    cx.notify();
   }
 
   render() {
@@ -369,6 +391,13 @@ export default class Floor {
     const live = new Map(sources.map((a) => [a.address, a.pane_name || a.space_name || a.tab_name || a.address]));
     const tabsById = new Map(spaces().flatMap((s) => s.tabs).map((tab) => [tab.id, tab]));
     const demo = shared("hq.demo") === true;
+    // Every department has a floor area, even an empty one just added with "+ department".
+    const all = [...zones, ...model.departments.filter((d) => !zones.some((z) => z.id === `dept:${d.id}`)).map((d) => ({
+      id: `dept:${d.id}`, name: d.name, kind: "dept", dept: d.id, color: d.color, meta: "empty", space: null, seats: [], racks: [],
+    })), meeting];
+    const layout = layoutFloor({ zones: all }, departmentOrder(shared("hq.org"), model), this.floorW);
+    this.layout = layout;
+    this.layoutZones = all;
     const now = Date.now();
     const waits = new Map(sources.map((a) => {
       if (!this.firstSeen.has(a.address)) this.firstSeen.set(a.address, now);
@@ -385,18 +414,40 @@ export default class Floor {
       add(link.to, link.from, link.active);
     }
 
+    const byId = new Map(all.map((z) => [z.id, z]));
+    const deptName = (z) => z.kind === "project" ? model.departments.find((d) => d.id === z.dept)?.name : null;
+    const drag = this.drag;
+    const heldRect = drag?.moved ? layout.zones.find((r) => r.id === drag.id) : null;
+
     return page(
       needsBanner(model.needs),
-      div().id("floor-scene").overflow_x_scroll().child(
-        v_flex().min_w(980).border(3).border_color("#07090d")
+      div().id("floor-scene").overflow_x_scroll().on_size_change((size, cx) => {
+        // The floor fills the scene minus its 3 px frame; below 560 it scrolls sideways (last resort).
+        const w = size?.width ? Math.max(560, size.width / this.zoom() - 6) : 0;
+        if (w && Math.abs(w - this.floorW) > 2) { this.floorW = w; cx.notify(); }
+      }).child(
+        v_flex().min_w(0).border(3).border_color("#07090d")
           .child(wall(model.counts, quota, rtk))
-          .child(h_flex().id("floor-area").flex_wrap().items_start().gap_x(20).gap_y(30).p(30).px(22)
-            .bg("#0f131a")
-            .on_size_change((size, cx) => {
-              const w = size?.width ? size.width / (Number(settings().zoom) || 1) : 0;
-              if (w && Math.abs(w - this.floorW) > 2) { this.floorW = w; cx.notify(); }
-            })
-            .children([...zones, meeting].map((z) => zoneCard(z, this.floorW, z.kind === "project" ? model.departments.find((d) => d.id === z.dept)?.name : null, peers, waits))))
+          .child(div().id("floor-area").relative().w(this.floorW).h(layout.height).bg("#121721")
+            .when(Boolean(this.handle), (el) => el.track_focus(this.handle))
+            .on_key_down((e, cx) => { if (this.drag && (e.key === "escape" || e.keystroke === "escape")) { cx.stop_propagation(); this.drag = null; cx.notify(); } })
+            .on_window_mouse_move((e, cx) => this.moveDrag(e, cx))
+            .on_window_mouse_up("left", (_e, cx) => this.endDrag(cx))
+            .when(Boolean(drag?.moved), (el) => el.cursor_grabbing())
+            .children(planks(this.floorW, layout.height))
+            .children(layout.decorations.map(decorItem))
+            .children(layout.zones.map((r) => {
+              const z = byId.get(r.id);
+              const held = drag?.moved && drag.id === r.id;
+              return div().id(`floor-zone-${r.id}`).absolute().left(r.x).top(r.y).w(r.width).h(r.height)
+                .when(z.kind === "project" && !demo, (el) => el.cursor_grab().on_mouse_down("left", (e, cx) => this.startDrag(e, r, cx)))
+                .child(held
+                  ? div().size_full().border(2).border_dashed().border_color(mixBorder(z.color))
+                  : cluster(z, r, deptName(z), peers, waits, drag?.target === r.id));
+            }))
+            // The held cluster is drawn last so it rides over the others.
+            .when(Boolean(heldRect), (el) => el.child(div().absolute().left(drag.px - drag.ox).top(drag.py - drag.oy).opacity(0.85)
+              .child(cluster(byId.get(heldRect.id), heldRect, deptName(byId.get(heldRect.id)), peers, waits, false)))))
       ),
       div().text_color(P.dim).text_size(11).mt(10)
         .child(t("floor.description")),
@@ -408,7 +459,8 @@ export class Hire {
   init(p, cx) {
     const pr = props() ?? p ?? {};
     this.space = pr.space;
-    this.seat = pr.seat ?? "Ajan";
+    this.roles = Array.isArray(pr.roles) ? pr.roles : null;
+    this.seat = pr.seat ?? (this.roles ? null : "agent");
     this.overlay = pr.overlay;
     this.list = [];
     this.busy = false;
@@ -455,6 +507,18 @@ export class Hire {
   }
 
   render() {
+    if (!this.seat) {
+      return v_flex().p(12).gap(8).bg(P.chrome).text_size(12).text_color(P.fg).min_w(240)
+        .child(div().font_semibold().child(t("floor.hirePick")))
+        .children((this.roles ?? []).map((r) =>
+          div().id(`hire-role-${r}`).px(10).py(8).border(1).border_color(P.line).bg(P.raised).cursor_pointer()
+            .hover((s) => s.border_color(P.blue))
+            .on_click((_e, cx) => { this.seat = r; cx.notify(); })
+            .child(roleLabel(r))))
+        .child(div().id("hire-cancel").mt(4).text_color(P.mut).cursor_pointer()
+          .on_click(() => { if (this.overlay) closeOverlay(this.overlay); })
+          .child(t("common.cancel")));
+    }
     return v_flex().p(12).gap(8).bg(P.chrome).text_size(12).text_color(P.fg).min_w(240)
       .child(div().font_semibold().child(t("floor.hireTitle", { seat: roleLabel(this.seat) })))
       .when(Boolean(this.err), (el) => el.child(div().text_color(P.red).child(this.err)))

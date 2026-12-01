@@ -31,6 +31,7 @@ function label(tab, lead) {
 }
 
 const cross = (c, size) => div().text_size(size).text_color(c).child("×");
+export const CLOSE_HIT_SIZE = 16;
 
 const status = (glyph, color) => div().flex_none().text_color(color).child(glyph);
 
@@ -182,10 +183,10 @@ export default class Tabs extends View {
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
         .when(Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(c.active ? t.accent : t.muted) : image(program.icon).size(14)))
         .child(div().max_w(170).truncate().font_bold().text_size(11).text_color(c.active ? t.foreground : t.muted).child(c.zoomed ? `${name} Z` : name))
-        .when(c.status === "working", el => el.child(status("◌", t.working)))
+        .when(c.status === "working", el => el.child(status("◌", t.working).loop("opacity", { from: 0.35, to: 1, period: 1400, easing: "ease-in-out" })))
         .when(c.status === "blocked", el => el.child(status("!", t.blocked)))
         .when(c.status === "done", el => el.child(status("✓", t.done)))
-        .when(c.active, el => el.child(div().id(`close-${c.id}`).flex_none().relative().w(8).h(8).cursor_pointer().on_mouse_down("left", stop)
+        .when(c.active, el => el.child(div().id(`close-${c.id}`).flex_none().relative().w(CLOSE_HIT_SIZE).h(CLOSE_HIT_SIZE).flex().items_center().justify_center().cursor_pointer().on_mouse_down("left", stop)
           .on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); })
           .children([cross(t.muted, 8)])));
     };

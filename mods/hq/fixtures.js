@@ -16,7 +16,7 @@ const demoAgents = [
   ["claude-code", "working", "Lead", "Ops", "demo-ops"], ["codex", "working", "Monitor", "Ops", "demo-ops-build"],
   ["cursor", "working", "Lead", "Design", "demo-design"], ["antigravity", "done", "Review", "Lounge", "demo-development"],
   ["claude-code", "working", "Helper", "acme-api", "demo-acme-api", "demo-codex-acme"],
-].map(([app, status, role, space_name, space, address]) => ({ app, status, tab_name: app, pane_name: role, title: role, space_name, space, address: `demo:${address ?? `${app}:${space}`}` }));
+].map(([app, status, role, space_name, space, address]) => ({ app, status, status_wait_ms: status === "idle" ? 180_000 : status === "blocked" ? 90_000 : 0, tab_name: app, pane_name: role, title: role, space_name, space, address: `demo:${address ?? `${app}:${space}`}` }));
 const demoTerminals = demoAgents.map((a) => ({ address: a.address, parent: a.pane_name === "Helper" ? "demo:codex:demo-acme-api" : null, labels: { "org.role": a.pane_name, "hq.msg.from": "demo:codex:demo-acme-api", "hq.msg.at": -120_000 } }));
 
 export const FIXTURES = {

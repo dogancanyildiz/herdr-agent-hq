@@ -141,6 +141,7 @@ export const BLOCKED_SCOWL = 60 * 1000;
 export const IDLE_SNOOZE = 120 * 1000;
 export const IDLE_URGE = 300 * 1000;
 
+// Idle figures snooze after 2 minutes and urge after 5; blocked figures scowl after 1.
 export function mood(status, waited = 0) {
   if (status === "working") return "stab";
   if (status === "blocked") return waited < BLOCKED_SCOWL ? "angry" : "scowl";

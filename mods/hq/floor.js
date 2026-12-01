@@ -118,7 +118,7 @@ function ctxBar(ctx) {
     .child(div().h_full().w(`${Math.max(0, Math.min(100, ctx))}%`).bg(heat(ctx)));
 }
 
-function workstation(seat, zone, idx, peer) {
+function workstation(seat, zone, idx, peer, waits) {
   const agent = seat.agent;
   const vacant = !agent;
   const stand = !!seat.stand || zone.kind === "shared";
@@ -132,7 +132,7 @@ function workstation(seat, zone, idx, peer) {
   const pet = agent
     ? (() => {
         const sp = speciesOf(agent.app);
-        const m = mood(status, 0);
+        const m = mood(status, waits.get(agent.address) ?? 0);
         const dw = duckWidth(PET_H);
         return div().absolute().left(stand ? 23 - dw * 0.15 : -8).top(stand ? 18 : 16)
           .w(dw).h(PET_H).overflow_hidden()
@@ -275,7 +275,7 @@ function wall(counts, quota, rtk) {
     .child(paneWin(2));
 }
 
-function zoneCard(zone, floorW, deptName, peers) {
+function zoneCard(zone, floorW, deptName, peers, waits) {
   const span = zoneSpan(zone);
   // Three 4-column units per row; the area has 22 px of side padding and 20 px gaps.
   const gap = 20, unit = Math.floor((floorW - 44 - 2 * gap) / 3) - 1;
@@ -284,7 +284,7 @@ function zoneCard(zone, floorW, deptName, peers) {
 
   if (zone.kind === "shared") {
     stations.push(furn("couch"));
-    for (const [i, seat] of zone.seats.entries()) stations.push(workstation(seat, zone, i, peers.get(seat.agent?.address)));
+    for (const [i, seat] of zone.seats.entries()) stations.push(workstation(seat, zone, i, peers.get(seat.agent?.address), waits));
     stations.push(furn("cooler"), furn("coffee"));
   } else if (zone.id === "meeting") {
     stations.push(furn("table"), furn("plant"));
@@ -292,7 +292,7 @@ function zoneCard(zone, floorW, deptName, peers) {
       .child(t("floor.meetingHeading"))
       .child(t("floor.meetingSubheading")));
   } else {
-    for (const [i, seat] of zone.seats.entries()) stations.push(workstation(seat, zone, i, peers.get(seat.agent?.address)));
+    for (const [i, seat] of zone.seats.entries()) stations.push(workstation(seat, zone, i, peers.get(seat.agent?.address), waits));
     for (const r of zone.racks ?? []) stations.push(rack(r));
     if (zone.kind === "dept" && zone.dept === "development") stations.push(furn("plant"));
   }
@@ -363,7 +363,13 @@ export default class Floor {
 
     // The partner's project (space) tells agents apart; tab names are mostly "Claude Code". A pane name the
     // person gave wins. Newest link first.
-    const live = new Map(orgSources().agents.map((a) => [a.address, a.pane_name || a.space_name || a.tab_name || a.address]));
+    const sources = orgSources().agents;
+    const live = new Map(sources.map((a) => [a.address, a.pane_name || a.space_name || a.tab_name || a.address]));
+    const tabsById = new Map(spaces().flatMap((s) => s.tabs).map((tab) => [tab.id, tab]));
+    const demo = shared("hq.demo") === true;
+    const waits = new Map(sources.map((a) => [a.address, demo
+      ? a.status_wait_ms ?? 0
+      : Math.max(0, Date.now() - (tabsById.get(a.tab)?.changed_at ?? Date.now()))]));
     const peers = new Map();
     const add = (at, other, active) => {
       const list = peers.get(at) ?? [];
@@ -386,7 +392,7 @@ export default class Floor {
               const w = size?.width ? size.width / (Number(settings().zoom) || 1) : 0;
               if (w && Math.abs(w - this.floorW) > 2) { this.floorW = w; cx.notify(); }
             })
-            .children([...zones, meeting].map((z) => zoneCard(z, this.floorW, z.kind === "project" ? model.departments.find((d) => d.id === z.dept)?.name : null, peers))))
+            .children([...zones, meeting].map((z) => zoneCard(z, this.floorW, z.kind === "project" ? model.departments.find((d) => d.id === z.dept)?.name : null, peers, waits))))
       ),
       div().text_color(P.dim).text_size(11).mt(10)
         .child(t("floor.description")),

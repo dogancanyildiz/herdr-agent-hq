@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import datetime
 import os
+import plistlib
 import select
 import subprocess
 import sys
@@ -78,6 +80,46 @@ class CommonTests(unittest.TestCase):
         self.assertIsNone(_common.to_epoch_ms("1970-01-01T00:00:00Z"))
         self.assertIsNone(_common.to_epoch_ms(0))
         self.assertIsNone(_common.to_epoch_ms(-1))
+
+
+class OpsScheduleTests(unittest.TestCase):
+    def test_cron_next_supports_lists_ranges_steps_and_star(self):
+        now = datetime.datetime(2026, 12, 1, 10, 7)
+        self.assertEqual(ops_mod._cron_next(["*/15", "*", "*", "*", "*"], now), datetime.datetime(2026, 12, 1, 10, 15))
+        self.assertEqual(ops_mod._cron_next(["5,20", "11-13", "*", "*", "*"], now), datetime.datetime(2026, 12, 1, 11, 5))
+        self.assertEqual(ops_mod._cron_next(["0", "*/6", "*", "*", "*"], now), datetime.datetime(2026, 12, 1, 12, 0))
+        self.assertIsNone(ops_mod._cron_next(["bad", "*", "*", "*", "*"], now))
+        self.assertIsNone(ops_mod._cron_next(["99", "*", "*", "*", "*"], now))
+
+    def test_cron_command_name_omits_arguments(self):
+        self.assertEqual(ops_mod._cron_name("/usr/bin/python3 /private/path/task.py --token secret"), "python3")
+
+    def test_launchagent_calendar_dict_and_list(self):
+        with tempfile.TemporaryDirectory() as home:
+            folder = os.path.join(home, "Library", "LaunchAgents")
+            os.makedirs(folder)
+            samples = [
+                {"Label": "dict-job", "StartCalendarInterval": {"Hour": 11, "Minute": 30}},
+                {"Label": "list-job", "StartCalendarInterval": [{"Hour": 12, "Minute": 0}, {"Hour": 13, "Minute": 0}]},
+            ]
+            for i, sample in enumerate(samples):
+                with open(os.path.join(folder, f"{i}.plist"), "wb") as f:
+                    plistlib.dump(sample, f)
+            now = datetime.datetime(2026, 12, 1, 10, 0, tzinfo=datetime.timezone.utc)
+            with mock.patch.object(ops_mod, "_run_jobs", return_value=(1, "", "")):
+                jobs = ops_mod.scheduled_jobs(now, "Darwin", home)
+            self.assertEqual([(j["name"], j["in_hours"], j["source"]) for j in jobs], [
+                ("dict-job", 1.5, "launchagent"), ("list-job", 2.0, "launchagent"),
+                ("list-job", 3.0, "launchagent"),
+            ])
+
+    def test_systemd_json_and_missing_tools(self):
+        now = datetime.datetime(2026, 12, 1, 10, 0, tzinfo=datetime.timezone.utc)
+        sample = json.dumps([{"NEXT": "Tue 2026-12-01 11:30:00 +0000", "UNIT": "backup.timer"}])
+        with mock.patch.object(ops_mod, "_run_jobs", return_value=(0, sample, "")):
+            self.assertEqual(ops_mod.scheduled_jobs(now, "Linux")[0], {"name": "backup.timer", "in_hours": 1.5, "source": "systemd"})
+        with mock.patch.object(ops_mod, "_run_jobs", return_value=(1, "", "missing")):
+            self.assertEqual(ops_mod.scheduled_jobs(now, "Linux"), [])
 
 
 class TokensTests(unittest.TestCase):

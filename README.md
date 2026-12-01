@@ -15,7 +15,7 @@ Herdr Agent HQ is a Herdr desktop app mod and layout for seeing coding agents as
 | Usage | Claude, Codex, and Antigravity quota windows and forecasts, plus tokens and estimated API list-price costs by project, day, and model. |
 | Savings | Tokens saved by [rtk](https://github.com/rtk-ai/rtk), by command and agent. |
 | Skillshare | Skill distribution, installed skills by agent, and their context cost. |
-| Ops | CPU, memory, disk, recent history, and agents on connected machines. |
+| Ops | CPU, memory, disk and agents on connected machines, plus local scheduled jobs due in 24 hours. |
 
 The top bar also shows the active repository's branch, remote, ahead/behind counts, working-tree changes, and worktree count. Screenshots: [usage](docs/screens/usage.png), [savings](docs/screens/savings.png), [skills](docs/screens/skillshare.png), [ops](docs/screens/ops.png).
 

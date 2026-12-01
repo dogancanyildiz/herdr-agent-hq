@@ -1,4 +1,4 @@
-// HQ: one mod, many copies. The layout (layouts/hq.json) gives each copy props { role }:
+// HQ: one mod, many copies. The layout (layouts/agent-hq.json) gives each copy props { role }:
 //   nav     the screen switcher above the stage
 //   tree    the sidebar: departments > projects
 //   floor   ŞİRKET: the shared pixel office

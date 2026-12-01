@@ -1,6 +1,6 @@
 # Herdr Agent HQ
 
-Herdr Agent HQ is a Herdr desktop app mod in `mods/hq`, with its layout in `layouts/hq.json`.
+Herdr Agent HQ is a Herdr desktop app mod in `mods/hq`, with its layout in `layouts/agent-hq.json`.
 The approved UI reference is `design/index.html`; the data contract is `docs/CONTRACT.md` and
 sample data is in `mods/hq/fixtures.js`.
 

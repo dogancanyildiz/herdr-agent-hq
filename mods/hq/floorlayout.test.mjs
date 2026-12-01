@@ -1,142 +1,114 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { layoutFloor, zoneAt, dropDecision, clusterSize, decorSet, gapBetween, MARGIN } from "./floorlayout.js";
+import { layoutFloor, zoneAt, dropDecision, cardSize, decorSet, MARGIN, WING_MIN, MEETING_H } from "./floorlayout.js";
 import { themeOf, ITEM_SIZE, THEMES, OFFICE, LOUNGE } from "./floorthemes.js";
 
 const dept = (id, n = 2, name = id) => ({ id: `dept:${id}`, kind: "dept", dept: id, name, seats: Array(n).fill({}), racks: [] });
 const project = (id, d, n = 2) => ({ id, kind: "project", dept: d, space: `s-${id}`, seats: Array(n).fill({}), racks: [] });
 const model = { zones: [
-  dept("development", 2, "Development"), dept("ops", 1, "Ops"), dept("sec", 1, "Cyber Security"), dept("design", 0, "Tasarım"),
-  ...[2, 6, 1, 3, 2, 2, 4].map((n, i) => project(`d${i}`, "development", n)),
+  dept("development", 2, "Development"), dept("ops", 1, "Ops"), dept("sec", 1, "Cyber Security"), dept("design", 0, "Tasarım"), dept("sales", 1, "Satış"),
+  ...[2, 6, 1, 3].map((n, i) => project(`d${i}`, "development", n)),
   project("o1", "ops"), project("s1", "sec", 3), project("t1", "design"), project("orphan", "gone"),
   { id: "shared", kind: "shared", dept: "shared", seats: [{}, {}] }, { id: "meeting", kind: "shared", dept: "shared", seats: [] },
 ] };
-const order = ["development", "ops", "sec", "design"];
+const order = ["development", "ops", "sec", "design", "sales"];
 const byId = (l) => Object.fromEntries(l.zones.map((z) => [z.id, z]));
-const cx = (r) => r.x + r.width / 2;
-const everything = (l) => [...l.zones.map((z) => ({ ...z, what: z.id })), ...l.decorations.map((d, i) => ({ ...d, what: `${d.kind}#${i}` }))];
+const col = (l, id) => l.columns.find((c) => c.dept === id);
 const noOverlap = (l) => {
-  const all = everything(l);
+  const all = [...l.zones.map((z) => ({ ...z, what: z.id })), ...l.decorations.map((d, i) => ({ ...d, what: `${d.kind}#${i}` }))];
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
     const a = all[i], b = all[j];
+    if (a.what.startsWith?.("dept:") || b.what.startsWith?.("dept:") || a.what === "shared" || b.what === "shared") {
+      // Decor lives inside its own room card / the lounge strip; it must not leave it.
+      const [card, d] = a.kind === "dept" || a.what === "shared" ? [a, b] : [b, a];
+      if (d.kind && ITEM_SIZE[d.kind] && (d.dept === card.dept)) {
+        assert.ok(d.x >= card.x && d.x + d.width <= card.x + card.width && d.y >= card.y && d.y + d.height <= card.y + card.height, `${d.what} leaves ${card.what}`);
+        continue;
+      }
+    }
     assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${a.what} overlaps ${b.what}`);
   }
   for (const z of all) assert.ok(z.x >= 0 && z.x + z.width <= l.width && z.y >= 0 && z.y + z.height <= l.height, `${z.what} leaves the floor`);
 };
-// Own department's areas (core, decor corner, sibling clusters) are nearer than any other department's core or corner.
-const nearOwn = (l, pid) => {
-  const p = byId(l)[pid];
-  const mine = [...l.zones.filter((z) => z.dept === p.dept && z.id !== pid && z.kind !== "shared"), ...l.sets.filter((s) => s.dept === p.dept)];
-  const others = [...l.zones.filter((z) => z.kind === "dept" && z.dept !== p.dept), ...l.sets.filter((s) => s.dept !== p.dept)];
-  const own = Math.min(...mine.map((m) => gapBetween(p, m))), other = Math.min(...others.map((o) => gapBetween(p, o)));
-  assert.ok(own <= other, `${pid} is nearer another department (${own} > ${other})`);
-};
 
-test("wide floor: the first department sits in the exact middle, the rest ring it in sidebar order", () => {
-  const ring = { zones: [dept("development", 2, "Development"), ...["ops", "sec", "design", "sales", "hr", "data"].map((id) => dept(id, 1)),
-    ...[2, 6, 1, 3].map((n, i) => project(`d${i}`, "development", n)), project("o1", "ops"),
-    { id: "shared", kind: "shared", dept: "shared", seats: [{}] }, { id: "meeting", kind: "shared", dept: "shared", seats: [] }] };
-  const ids = ["development", "ops", "sec", "design", "sales", "hr", "data"];
-  for (const w of [1400, 1800]) {
-    const l = layoutFloor(ring, ids, w), z = byId(l), c = z["dept:development"];
-    const cy = (r) => r.y + r.height / 2;
-    assert.ok(l.wide);
-    // The middle of the work area between the meeting room (top) and the lounge (bottom).
-    const mid = (z.meeting.y + z.meeting.height + z.shared.y) / 2;
-    assert.ok(Math.abs(cx(c) - w / 2) <= 1 && Math.abs(cy(c) - mid) <= 1, `centre off the middle at ${w}`);
-    const d = (id) => ({ dx: cx(z[`dept:${id}`]) - cx(c), dy: cy(z[`dept:${id}`]) - cy(c) });
-    const side = (v) => Math.abs(v.dy) < c.height, column = (v) => Math.abs(v.dx) < c.width;
-    assert.ok(d("ops").dx < 0 && side(d("ops")), "2nd: left");
-    assert.ok(d("sec").dx > 0 && side(d("sec")), "3rd: right");
-    assert.ok(d("design").dy < 0 && column(d("design")), "4th: above");
-    assert.ok(z["dept:design"].y + z["dept:design"].height <= c.y - 300, "a wing above leaves room for the centre's ring");
-    assert.ok(d("sales").dy > 0 && column(d("sales")), "5th: below");
-    assert.ok(d("hr").dx < 0 && d("hr").dy < 0, "6th: top-left corner");
-    assert.ok(d("data").dx > 0 && d("data").dy < 0, "7th: top-right corner");
-    noOverlap(l);
-    const dev = ["d0", "d1", "d2", "d3"].map((id) => z[id]);
-    assert.ok(dev.some((p) => cy(p) < cy(c)) && dev.some((p) => cy(p) > cy(c)), "the centre's projects ring it (above and below)");
-  }
-  const r = byId(layoutFloor(model, ["sec", "development", "ops", "design"], 1400));
-  assert.ok(Math.abs(cx(r["dept:sec"]) - 700) <= 1, "reordering moves another department to the centre");
-  noOverlap(layoutFloor(model, order, 1400));
+test("columns: the first department in the middle, then left / right alternation in sidebar order", () => {
+  const l = layoutFloor(model, order, 1800);
+  const xs = order.map((id) => col(l, id).x);
+  assert.equal(l.columns.length, 5);
+  assert.ok(xs[1] < xs[0] && xs[2] > xs[0], "2nd left of the centre, 3rd right");
+  assert.ok(xs[3] < xs[1] && xs[4] > xs[2], "4th further left, 5th further right");
+  for (const id of order) assert.equal(col(l, id).y, col(l, "development").y, "one row");
+  const r = layoutFloor(model, ["ops", "development", "sec"], 1800);
+  assert.ok(col(r, "ops").x > col(r, "development").x && col(r, "ops").x < col(r, "sec").x, "reordering changes the middle");
+  noOverlap(l);
 });
 
-test("projects spread around their own department and fill the width before growing tall", () => {
-  const l = layoutFloor(model, order, 1400), z = byId(l);
-  for (const id of ["d0", "d1", "d2", "d3", "d4", "d5", "d6", "o1", "s1", "t1", "orphan"]) nearOwn(l, id);
-  assert.equal(z.orphan.dept, "development", "a project of an unknown department joins the centre");
-  const dev = ["d0", "d1", "d2", "d3", "d4", "d5", "d6"].map((id) => z[id]);
-  assert.ok(dev.some((p) => cx(p) < cx(z["dept:development"])) && dev.some((p) => cx(p) > cx(z["dept:development"])), "left and right of the centre");
-  assert.ok(z.shared && z.meeting, "lounge and meeting room are placed");
-  assert.ok(l.decorations.some((d) => d.dept === "shared" && d.kind === "couch"), "the lounge has its sofa");
-});
-
-test("a crowded centre never settles next to an empty wing; filler plants stay inside the floor", () => {
-  const crowd = { zones: [dept("development", 4, "Development"), dept("ops", 1, "Ops"), dept("sec", 1, "Cyber Security"),
-    ...Array.from({ length: 12 }, (_, i) => project(`c${i}`, "development", 3))] };
-  const l = layoutFloor(crowd, ["development", "ops", "sec"], 1400);
-  for (let i = 0; i < 12; i++) nearOwn(l, `c${i}`);
-  const boxes = [...l.zones, ...l.sets];
-  const end = Math.max(...boxes.map((z) => z.y + z.height)), start = Math.min(...boxes.map((z) => z.y));
-  for (const d of l.decorations.filter((v) => v.dept === null)) assert.ok(d.y + d.height <= end && d.y >= start, "filler outside the floor's contents");
-  const fill = l.decorations.filter((v) => v.dept === null);
-  for (let i = 0; i < fill.length; i++) for (let j = i + 1; j < fill.length; j++) assert.ok(gapBetween(fill[i], fill[j]) >= 200, "filler plants bunch up");
-});
-
-test("sweep: at every width and crowding, each project is nearer its own department", () => {
-  for (const w of [560, 760, 900, 1000, 1100, 1200, 1400, 1800]) for (const n of [3, 14]) for (const m of [1, 3]) {
-    const zones = [dept("development", 4), dept("ops", 1), dept("sec", 1), dept("hr", 0),
-      ...Array.from({ length: n }, (_, i) => project(`c${i}`, "development", 1 + (i % 5))),
-      ...Array.from({ length: m }, (_, i) => project(`o${i}`, "ops", 2)), ...Array.from({ length: m }, (_, i) => project(`h${i}`, "hr", 3))];
-    const l = layoutFloor({ zones }, ["development", "ops", "sec", "hr"], w);
-    for (const p of l.zones.filter((z) => z.kind === "project")) nearOwn(l, p.id);
-    noOverlap(l);
+test("widths: the centre is about twice a wing; columns fill the floor width", () => {
+  for (const w of [1000, 1600, 1800, 2400]) {
+    const l = layoutFloor(model, order, w), row = l.columns.filter((c) => c.y === col(l, "development").y);
+    const wings = row.filter((c) => c.dept !== "development");
+    for (const c of wings) assert.ok(Math.abs(col(l, "development").width - 2 * c.width) <= 2, `centre ≈ 2× wing at ${w}`);
+    const right = Math.max(...row.map((c) => c.x + c.width));
+    assert.ok(right <= w - MARGIN && right >= w - MARGIN - 2, `row fills the width at ${w}`);
+    for (const c of wings) assert.ok(c.width >= WING_MIN, "wings never below their minimum");
   }
 });
 
-test("meeting room spans the top under the wall, the lounge spans the bottom, everything else between", () => {
-  for (const w of [560, 900, 1400, 1800]) {
+test("narrow windows wrap columns into rows, centre first; very narrow is one column", () => {
+  const l = layoutFloor(model, order, 900), dev = col(l, "development");
+  assert.equal(l.columns.filter((c) => c.y === dev.y).length, 2, "900 px: centre + one wing in the first row");
+  for (const id of ["sec", "design", "sales"]) assert.ok(col(l, id).y > dev.y + dev.height, `${id} wraps below`);
+  noOverlap(l);
+  const one = layoutFloor(model, order, 420);
+  assert.deepEqual(one.columns.map((c) => c.dept), order, "one column in sidebar order, centre first");
+  for (const c of one.columns) assert.equal(c.width, 420 - 2 * MARGIN);
+  noOverlap(one);
+  for (const w of [320, 600, 760, 1200, 1800]) noOverlap(layoutFloor(model, order, w));
+});
+
+test("a column is its room card, then its project cards; the centre may hold two per row", () => {
+  const l = layoutFloor(model, order, 1800), z = byId(l);
+  for (const [p, d] of [["d0", "development"], ["o1", "ops"], ["s1", "sec"], ["t1", "design"], ["orphan", "development"]]) {
+    const c = col(l, d);
+    assert.ok(z[p].x >= c.x && z[p].x + z[p].width <= c.x + c.width && z[p].y > z[`dept:${d}`].y + z[`dept:${d}`].height, `${p} under ${d}`);
+  }
+  assert.equal(z.d0.y, z.d1.y, "two per row in the centre");
+  assert.ok(z.d0.x < z.d1.x);
+  assert.equal(z.o1.width, col(l, "ops").width, "one per row in a wing");
+});
+
+test("meeting strip on top, lounge strip at the bottom, both thin and full width", () => {
+  for (const w of [420, 1000, 1800]) {
     const l = layoutFloor(model, order, w), z = byId(l);
-    assert.equal(z.meeting.y, MARGIN, `meeting at the top (${w})`);
-    assert.equal(z.meeting.width, w - 2 * MARGIN, "meeting spans the floor");
-    assert.equal(z.shared.y + z.shared.height, l.height - MARGIN, `lounge at the bottom (${w})`);
-    const work = [...l.zones.filter((v) => v.kind !== "shared"), ...l.decorations.filter((d) => d.dept !== "shared")];
-    for (const r of work) assert.ok(r.y >= z.meeting.y + z.meeting.height && r.y + r.height <= z.shared.y, `${r.id ?? r.kind} outside the work area (${w})`);
-    const loungeDecor = l.decorations.filter((d) => d.dept === "shared").map((d) => d.kind).sort();
-    assert.deepEqual(loungeDecor, ["coffee", "coffeetable", "cooler", "couch"]);
-    for (const d of l.decorations.filter((v) => v.dept === "shared")) assert.ok(d.y >= z.shared.y && d.x + d.width <= w - MARGIN, "lounge decor inside the band");
-    assert.ok(!l.decorations.some((d) => d.dept === "development"), "nothing left beside Development: its whiteboard, table and plants moved to the meeting room");
-    noOverlap(l);
+    assert.equal(z.meeting.y, MARGIN);
+    assert.equal(z.meeting.height, MEETING_H);
+    assert.equal(z.meeting.width, w - 2 * MARGIN);
+    assert.equal(z.shared.y + z.shared.height, l.height - MARGIN);
+    assert.equal(z.shared.width, w - 2 * MARGIN);
+    if (w >= 1000) assert.ok(z.shared.height <= 160, "the lounge is a strip");
+    for (const c of l.columns) assert.ok(c.y > z.meeting.y + z.meeting.height && c.y + c.height < z.shared.y);
+    assert.deepEqual(l.decorations.filter((d) => d.dept === "shared").map((d) => d.kind).sort(), ["coffee", "coffeetable", "cooler", "couch"]);
   }
 });
 
-test("narrow floor stacks the wings below the centre; every width stays inside, without overlaps", () => {
-  // Wide exactly when the three top departments fit side by side (here 3 × 254 + 2 × 20 + 4 × 18 = 874).
-  assert.equal(layoutFloor(model, order, 873).wide, false);
-  assert.equal(layoutFloor(model, order, 874).wide, true);
-  for (const w of [560, 760, 870]) {
-    const l = layoutFloor(model, order, w), z = byId(l);
-    assert.equal(l.wide, false);
-    for (const id of ["dept:ops", "dept:sec", "dept:design"]) assert.ok(z[id].y >= z["dept:development"].y + z["dept:development"].height, `${id} at ${w}`);
-    noOverlap(l);
+test("each room card holds its theme's decor; layout is deterministic after recompute", () => {
+  const l = layoutFloor(model, order, 1600);
+  for (const id of order) {
+    const kinds = l.decorations.filter((d) => d.dept === id).map((d) => d.kind);
+    assert.deepEqual(kinds, themeOf({ id, name: model.zones.find((z) => z.dept === id && z.kind === "dept").name }).items, id);
   }
-  noOverlap(layoutFloor(model, order, 1800));
-});
-
-test("layout is deterministic (recomputed, not only cached)", () => {
-  const a = structuredClone(layoutFloor(model, order, 1400));
+  const a = structuredClone(l);
   layoutFloor(model, order, 900);
-  assert.deepEqual(layoutFloor(model, order, 1400), a);
+  assert.deepEqual(layoutFloor(model, order, 1600), a);
 });
 
-test("cluster and decor sizes", () => {
-  assert.equal(clusterSize({ kind: "project", seats: [{}, {}] }).width, 220);
-  assert.equal(clusterSize({ kind: "project", seats: Array(6).fill({}) }).perRow, 3);
-  assert.ok(clusterSize({ kind: "dept", seats: [{}] }).width > clusterSize({ kind: "project", seats: [{}] }).width, "rug padding");
-  const set = decorSet(THEMES[0].items);
-  for (const it of set.items) assert.ok(it.x + it.width <= 300 && it.y + it.height <= set.height);
+test("card and decor sizes", () => {
+  assert.equal(cardSize({ seats: [{}, {}] }, 300).perRow, 2);
+  assert.ok(cardSize({ seats: Array(3).fill({}) }, 280).height > cardSize({ seats: [{}] }, 280).height);
+  assert.ok(cardSize({ seats: [] }, 280).height > 0, "an empty card still has room for its line");
+  const set = decorSet(THEMES.find((t) => t.id === "security").items, 200);
+  for (const it of set.items) assert.ok(it.x + it.width <= 200 && it.y + it.height <= set.height);
 });
 
 test("theme table: EN and TR keywords, whole-word short keys, fallback office", () => {
@@ -166,15 +138,15 @@ test("every decor kind has a size and a drawing", () => {
   assert.doesNotMatch(src, /\.id\(/, "decor takes no clicks");
 });
 
-test("drop hit testing finds the department via its rug, decor corner or projects", () => {
-  const l = layoutFloor(model, order, 1400), z = byId(l);
+test("drop hit test: anywhere in a department's column (room card or project cards), never the strips or gaps", () => {
+  const l = layoutFloor(model, order, 1600), z = byId(l);
   assert.equal(zoneAt(l, z["dept:ops"].x + 4, z["dept:ops"].y + 4), "dept:ops");
   assert.equal(zoneAt(l, z.o1.x + 4, z.o1.y + 4), "dept:ops");
-  assert.equal(zoneAt(l, z.o1.x + 4, z.o1.y + 4, "o1"), null, "the dragged cluster itself is skipped");
-  const set = l.sets.find((s) => s.dept === "sec");
-  assert.equal(zoneAt(l, set.x + 2, set.y + set.height - 2), "dept:sec");
-  assert.equal(zoneAt(l, z.shared.x + 4, z.shared.y + 4), null, "the lounge is not a department");
-  assert.equal(zoneAt(l, 2, 2), null, "empty floor cancels");
+  assert.equal(zoneAt(l, z.d1.x + 4, z.d1.y + 4), "dept:development");
+  assert.equal(zoneAt(l, z.meeting.x + 4, z.meeting.y + 4), null);
+  assert.equal(zoneAt(l, z.shared.x + 4, z.shared.y + 4), null);
+  const ops = col(l, "ops");
+  assert.equal(zoneAt(l, ops.x + ops.width + 5, ops.y + 10), null, "the gap between columns");
 });
 
 test("dropping decides the move; demo, no target or the same department never move", () => {

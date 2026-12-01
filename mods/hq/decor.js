@@ -56,27 +56,31 @@ export function decorItem(d) {
 export const DECOR_KINDS = Object.keys(ITEMS);
 
 /**
- * The meeting room band: a long whiteboard (kanban stickies, scribbles, "leads meet here") on the wall, a long
- * table with chairs on both sides, a plant at each end. `width` × `height` px; no ids.
+ * The meeting strip (thin, full width): a long whiteboard on the wall with the "leads meet here" note,
+ * kanban stickies and scribbles; under it a long table with chairs on both sides; a small plant at each end.
+ * Fills `width` × `height` px (about 74 px tall); no ids.
  */
 export function meetingRoom(width, height, heading, sub) {
-  const boardX = 40, boardW = width - 80, tableX = 90, tableW = Math.max(120, width - 180), tableY = height - 52;
-  const n = Math.max(2, Math.min(12, Math.floor(tableW / 80))), step = tableW / n;
+  const boardH = Math.round(height * 0.45), boardX = 26, boardW = width - 52;
+  const tableX = 70, tableW = Math.max(120, width - 140), tableY = boardH + Math.round((height - boardH) / 2) - 3;
+  const n = Math.max(2, Math.min(14, Math.floor(tableW / 70))), step = tableW / n;
   const chairs = [];
   for (let i = 0; i < n; i++) {
-    const x = Math.round(tableX + step * i + step / 2 - 9);
-    chairs.push(r(x, tableY - 14, 18, 10, METAL), r(x, tableY + 26, 18, 10, METAL));
+    const x = Math.round(tableX + step * i + step / 2 - 8);
+    chairs.push(r(x, tableY - 7, 16, 5, METAL), r(x, tableY + 8, 16, 5, METAL));
   }
-  const stickies = [P.yellow, P.pink, P.green, P.blue, P.yellow, P.mauve].map((c, i) => r(boardW - 30 - (i % 3) * 26, 10 + Math.floor(i / 3) * 24, 20, 18, c));
+  const stickies = [P.yellow, P.pink, P.green, P.blue, P.mauve].map((c, i) => r(boardX + boardW - 24 - i * 20, 6 + (i % 2) * 10, 14, 12, c));
+  const plant = (x) => [r(x, height - 26, 16, 14, P.green), r(x + 3, height - 12, 10, 12, WOOD)];
   return box(width, height,
-    r(boardX, 0, boardW, 64, PAPER), r(boardX, 0, boardW, 4, METAL), r(boardX + boardW / 2 - 2, 64, 4, 6, METAL),
+    r(boardX, 0, boardW, boardH, PAPER), r(boardX, 0, boardW, 3, METAL),
     ...stickies,
-    r(boardX + 180, 16, Math.min(160, boardW / 4), 2, "#10141c"), r(boardX + 180, 26, Math.min(110, boardW / 6), 2, "#10141c"),
-    r(boardX + 180, 36, Math.min(140, boardW / 5), 2, P.blue),
-    div().absolute().left(boardX + 10).top(10).text_color("#10141c").text_size(11).font_semibold().child(heading),
-    div().absolute().left(boardX + 10).top(28).text_color("#3a4250").text_size(10).child(sub),
+    r(boardX + boardW / 2, boardH / 2 - 4, Math.min(160, boardW / 5), 2, "#10141c"), r(boardX + boardW / 2, boardH / 2 + 4, Math.min(100, boardW / 7), 2, P.blue),
+    h_row(boardX + 10, Math.max(2, boardH / 2 - 8), heading, sub),
     ...chairs,
-    r(tableX, tableY, tableW, 22, WOOD), r(tableX, tableY, tableW, 4, WOOD_TOP),
-    r(tableX + 10, tableY + 22, 6, 12, WOOD_DARK), r(tableX + tableW - 16, tableY + 22, 6, 12, WOOD_DARK),
-    div().absolute().left(0).top(height - 44).child(ITEMS.plant()), div().absolute().left(width - 26).top(height - 44).child(ITEMS.plant()));
+    r(tableX, tableY, tableW, 8, WOOD), r(tableX, tableY, tableW, 3, WOOD_TOP),
+    ...plant(0), ...plant(width - 16));
 }
+
+// "Leads meet here · handoff, decisions, review" on one line of the whiteboard.
+const h_row = (x, y, heading, sub) => div().absolute().left(x).top(y).flex().gap(8).text_size(10).text_color("#10141c")
+  .child(div().font_semibold().child(heading)).child(div().text_color("#3a4250").child(sub));

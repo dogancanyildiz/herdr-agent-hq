@@ -98,7 +98,7 @@ export default {
     "floor.meetingSubheading": "handoff, decisions, review",
     "floor.goToTerminal": "Go to terminal",
     "floor.peek": "Peek",
-    "floor.description": "One open office: departments form the centre and wings; drag a project sign onto a department to move it.",
+    "floor.description": "Departments are columns: the first in the middle, the others left and right; drag a project card onto another department's column to move it.",
     "org.waitingCount": "WAITING FOR YOU · {n}",
     "org.need": "{space} · {role} ({who}) needs permission",
     "org.needLead": "Lead needs permission",

@@ -167,7 +167,7 @@ export default {
     "floor.meetingSubheading": "devir, karar, inceleme",
     "floor.goToTerminal": "Terminale git",
     "floor.peek": "Gözat",
-    "floor.description": "Tek açık ofis: bölümler merkez ve kanatlarda; projeyi taşımak için tabelasını bölüm alanına sürükle.",
+    "floor.description": "Bölümler sütun: ilki ortada, diğerleri sağda ve solda; bir projeyi taşımak için kartını başka bir bölümün sütununa sürükle.",
     "org.waitingCount": "SENİ BEKLEYEN {n}",
     "org.need": "{space} · {role} ({who}) izin istiyor",
     "org.needLead": "Şef izin istiyor",

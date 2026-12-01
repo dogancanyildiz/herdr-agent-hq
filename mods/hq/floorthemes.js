@@ -14,7 +14,7 @@ export const ITEM_SIZE = {
 };
 
 export const THEMES = [
-  { id: "development", keywords: ["development", "dev", "gelistirme", "yazilim", "engineering"], items: [] }, // its whiteboard, table and plants live in the meeting room; coffee in the lounge
+  { id: "development", keywords: ["development", "dev", "gelistirme", "yazilim", "engineering"], items: ["coffee", "mugtable", "plant"] }, // cafeteria bits; the whiteboard is the meeting strip
   { id: "ops", keywords: ["ops", "operations", "operasyon", "devops", "infra", "sre"], items: ["nocsign", "monitorwall", "cabletray"] },
   { id: "security", keywords: ["security", "cyber", "guvenlik", "siber", "sec", "infosec"], items: ["vault", "codewall", "cctv", "shield", "stripe"] },
   { id: "design", keywords: ["design", "tasarim", "ux", "ui", "art", "sanat"], items: ["easel", "palette", "moodboard"] },

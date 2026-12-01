@@ -1,36 +1,22 @@
 // Pure, deterministic floor geometry (no herdr import; node --test). Rectangles are logical pixels inside the
-// floor area. One open floor, no boxes: the first department in `order` sits top centre, the others alternate
-// left / right wings; each department's decor corner and project desk clusters are packed around it.
+// floor area. Department COLUMNS: the first department in `order` is the middle and widest column (about 2× a
+// wing); the 2nd goes left, the 3rd right, then left, right… Each column holds its department's room card
+// (desks, then its themed decor) and that department's project cards below. A thin meeting strip runs across
+// the top, a thin lounge strip across the bottom. Columns that do not fit wrap to another row, centre first.
 import { ITEM_SIZE, LOUNGE, themeOf } from "./floorthemes.js";
 
-export const MARGIN = 20, GAP = 18, CORRIDOR = 48;
-export const SIGN_H = 30;
-const ITEM_W = 116, ROW_H = 140, RUG_PAD = 12, DECOR_GAP = 10, DECOR_ROW = 300;
-const FILLERS = 4, MEETING_H = 210; // meeting band: sign row, long whiteboard, long table with chairs
+export const MARGIN = 20, GAP_X = 18, GAP_Y = 26; // GAP_Y leaves room for a card's title tab (14 px above it)
+export const CARD_PAD = 16, CARD_TOP = 26; // 4 px border + 12 px padding; the title tab sits in the top 26 px
+const ITEM_W = 116, ROW_H = 138, DECOR_GAP = 10;
+export const WING_MIN = 220, PROJECT_MIN = 250, MEETING_H = 90; // a wing still fits one desk row and its card
 
-// Things a cluster draws inline besides its seats (see clusterBody in floor.js).
-const extras = (z) => z.id === "meeting" ? 3 : 0;
-
-/** Cluster box for a zone: a sign row, then its desks (and racks) in rows. Departments add rug padding. */
-export function clusterSize(zone) {
-  const items = (zone.seats?.length ?? 0) + (zone.racks?.length ?? 0) + extras(zone);
-  const perRow = items <= 4 ? Math.max(1, items) : items <= 9 ? 3 : 4;
-  const pad = zone.kind === "dept" ? RUG_PAD : 0;
-  const rows = items ? Math.ceil(items / perRow) : 0;
-  return {
-    width: Math.max(zone.kind === "dept" ? 230 : 170, perRow * ITEM_W - 12) + 2 * pad,
-    height: SIGN_H + rows * ROW_H + 2 * pad + (items ? 0 : 20),
-    pad, perRow,
-  };
-}
-
-/** A decor corner: the theme's items flowed into rows ≤ 300 px wide, bottom-aligned per row. */
-export function decorSet(items) {
+/** Decor items flowed into rows no wider than `maxW`, bottom-aligned per row; positions relative to the set. */
+export function decorSet(items, maxW = 300) {
   const rows = [];
   let row = { items: [], width: 0, height: 0 };
   for (const kind of items) {
     const [w, h] = ITEM_SIZE[kind] ?? [30, 30];
-    if (row.items.length && row.width + DECOR_GAP + w > DECOR_ROW) { rows.push(row); row = { items: [], width: 0, height: 0 }; }
+    if (row.items.length && row.width + DECOR_GAP + w > maxW) { rows.push(row); row = { items: [], width: 0, height: 0 }; }
     row.items.push({ kind, x: row.width ? row.width + DECOR_GAP : 0, w, h });
     row.width = row.width ? row.width + DECOR_GAP + w : w;
     row.height = Math.max(row.height, h);
@@ -45,180 +31,103 @@ export function decorSet(items) {
   return { items: out, width: Math.max(0, ...rows.map((r) => r.width)), height: Math.max(0, y - DECOR_GAP) };
 }
 
-const overlaps = (a, b, g = GAP) => a.x < b.x + b.width + g && b.x < a.x + a.width + g && a.y < b.y + b.height + g && b.y < a.y + a.height + g;
-const centre = (r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
-/** Edge-to-edge distance between two boxes (0 when they touch or overlap). */
-export const gapBetween = (a, b) => Math.hypot(
-  Math.max(0, a.x - (b.x + b.width), b.x - (a.x + a.width)), Math.max(0, a.y - (b.y + b.height), b.y - (a.y + a.height)));
+const items = (zone) => (zone.seats?.length ?? 0) + (zone.racks?.length ?? 0);
 
-// Candidate corners come from the floor edges, every placed box and an optional target; the cheapest free one
-// wins. `minY` is -Infinity on the wide floor, which grows upwards too and is shifted down at the end.
-function packer(W, minY) {
-  const placed = [];
-  const fits = (r) => r.x >= MARGIN && r.x + r.width <= W - MARGIN && r.y >= minY && !placed.some((p) => overlaps(p, r));
-  return {
-    placed,
-    add(r) { placed.push(r); return r; },
-    place(width, height, cost, target = null) {
-      const xs = new Set([MARGIN, W - MARGIN - width, Math.round((W - width) / 2)]);
-      const ys = new Set([Number.isFinite(minY) ? minY : 0]);
-      if (target) { xs.add(Math.round(target.x - width / 2)); ys.add(Math.round(target.y - height / 2)); }
-      for (const p of placed) {
-        xs.add(p.x + p.width + GAP); xs.add(p.x - width - GAP); xs.add(p.x); xs.add(p.x + p.width - width);
-        ys.add(p.y + p.height + GAP); ys.add(p.y - height - GAP); ys.add(p.y);
-      }
-      const cands = [];
-      for (const x of xs) for (const y of ys) {
-        const r = { x, y, width, height };
-        if (r.x >= MARGIN && r.x + width <= W - MARGIN && y >= minY) cands.push([cost(r), x, y]);
-      }
-      // Ties break on (y, x) so the result never depends on Set order.
-      cands.sort((a, b) => a[0] - b[0] || a[2] - b[2] || a[1] - b[1]);
-      for (const [, x, y] of cands) { const r = { x, y, width, height }; if (fits(r)) return r; }
-      const bottom = Math.max(Number.isFinite(minY) ? minY : 0, ...placed.map((p) => p.y + p.height + GAP));
-      return { x: MARGIN, y: bottom, width, height };
-    },
-  };
+/** A card of `width`: its desks (and racks) in rows, then (room cards) its decor; height and desks per row. */
+export function cardSize(zone, width, decor = null) {
+  const inner = width - 2 * CARD_PAD, perRow = Math.max(1, Math.floor((inner + 12) / ITEM_W));
+  const rows = Math.ceil(items(zone) / perRow);
+  const desks = rows ? rows * ROW_H - 14 : 24; // an empty card still shows its "empty" line
+  return { height: CARD_TOP + desks + (decor?.items.length ? DECOR_GAP + decor.height : 0) + CARD_PAD, perRow };
 }
-
-// Fill the width before growing tall: vertical distance costs more than horizontal.
-const dist = (r, t) => { const c = centre(r); return Math.abs(c.x - t.x) + 1.6 * Math.abs(c.y - t.y); };
-// Filler plants on the wide floor: plain distance to the centre.
-const ringDist = (r, t) => { const c = centre(r); return Math.hypot(c.x - t.x, c.y - t.y); };
-// Wing slots around the centre in sidebar order: sides, then above/below, then the corners; then a wider ring.
-const SLOTS = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
-const RING_GAP = 380; // room between the centre's rug and a wing above/below it for the centre's own clusters
 
 const cache = { key: null, value: null };
 
 /**
  * @param {{ zones: any[] }} model zones from org() (plus the floor's own meeting room)
  * @param {string[]} order department ids, sidebar order
- * @param {number} width floor width in logical pixels
+ * @param {number} width floor width in logical pixels (window px / settings().zoom)
  */
 export function layoutFloor(model, order, width) {
-  const W = Math.max(560, Math.floor(width || 980));
+  const W = Math.max(320, Math.floor(width || 980)), avail = W - 2 * MARGIN;
   const zones = model.zones ?? [];
   // Rendering re-runs often; geometry only depends on ids, kinds, sizes, order and width.
-  const key = JSON.stringify([W, order, zones.map((z) => [z.id, z.kind, z.dept, z.name, z.seats?.length ?? 0, z.racks?.length ?? 0])]);
+  const key = JSON.stringify([W, order, zones.map((z) => [z.id, z.kind, z.dept, z.name, items(z)])]);
   if (cache.key === key) return cache.value;
 
   const depts = order.map((id) => zones.find((z) => z.kind === "dept" && z.dept === id)).filter(Boolean);
-  // Wide only when the centre and both first wings fit side by side.
-  const top = depts.slice(0, 3).map((z) => clusterSize(z).width);
-  const wide = top.reduce((a, b) => a + b, 0) + 2 * MARGIN + 4 * GAP <= W;
   const known = new Set(depts.map((z) => z.dept));
-  const pk = packer(W, wide ? -Infinity : MARGIN);
-  const zonesOut = [], decorations = [], sets = [];
-  const cores = new Map();
+  const projectsOf = new Map(depts.map((d) => [d.dept, []]));
+  for (const z of zones) {
+    if (z.kind !== "project") continue;
+    const home = known.has(z.dept) ? z.dept : depts[0]?.dept; // unknown department: the centre column
+    if (home) projectsOf.get(home).push(z);
+  }
 
-  const projects = zones.filter((z) => z.kind === "project");
-  const homeOf = (z) => known.has(z.dept) ? z.dept : depts[0]?.dept;
-  const owned = new Map(); // dept → its core, decor corner and clusters so far
-  const bottom = () => Math.max(MARGIN, ...pk.placed.map((p) => p.y + p.height));
-  const topEdge = () => Math.min(...pk.placed.map((p) => p.y));
+  const out = [], decorations = [], columns = [];
+  let y = MARGIN;
+  const meeting = zones.find((z) => z.id === "meeting"), lounge = zones.find((z) => z.id === "shared");
+  if (meeting) { out.push({ id: meeting.id, kind: "shared", dept: "shared", x: MARGIN, y, width: avail, height: MEETING_H, perRow: 1 }); y += MEETING_H + GAP_Y; }
 
-  const core = (z, r, s) => {
-    const out = { id: z.id, kind: "dept", dept: z.dept, x: r.x, y: r.y, width: r.width, height: r.height, pad: s.pad, perRow: s.perRow };
-    zonesOut.push(out); cores.set(z.dept, out); owned.set(z.dept, [out]);
-  };
-  // The themed decor corner goes right under (or beside) its core.
-  const decor = (z) => {
-    const c = cores.get(z.dept), set = decorSet(themeOf({ id: z.dept, name: z.name }).items);
-    if (!set.items.length) return;
-    const t = { x: centre(c).x, y: c.y + c.height + GAP + set.height / 2 };
-    const r = pk.add(pk.place(set.width, set.height, (q) => dist(q, t)));
-    const out = { dept: z.dept, ...r };
-    sets.push(out); owned.get(z.dept).push(out);
-    for (const it of set.items) decorations.push({ kind: it.kind, dept: z.dept, x: r.x + it.x, y: r.y + it.y, width: it.width, height: it.height });
-  };
-  // A project grows out from its own department; a spot nearer another department's core or decor corner
-  // than to anything of its own is a last resort.
-  const project = (d, z) => {
-    const mine = owned.get(d.dept), own = centre(cores.get(d.dept));
-    const others = [...zonesOut.filter((r) => r.kind === "dept"), ...sets].filter((r) => r.dept !== d.dept);
-    const s = clusterSize(z);
-    const r = pk.add(pk.place(s.width, s.height, (c) => {
-      const near = Math.min(...mine.map((m) => gapBetween(c, m)));
-      return dist(c, own) + (others.some((o) => gapBetween(c, o) < near) ? 1e6 : 0);
-    }));
-    const out = { id: z.id, kind: "project", dept: d.dept, x: r.x, y: r.y, width: r.width, height: r.height, pad: s.pad, perRow: s.perRow };
-    zonesOut.push(out); mine.push(out);
-  };
-  const queues = depts.map((d) => projects.filter((p) => homeOf(p) === d.dept));
-
-  if (depts[0]) { const s = clusterSize(depts[0]); core(depts[0], pk.add({ x: Math.round((W - s.width) / 2), y: wide ? 0 : MARGIN, width: s.width, height: s.height }), s); }
-  const mid = depts[0] ? centre(cores.get(depts[0].dept)) : { x: W / 2, y: 0 };
-  if (wide) {
-    // Wings in ring slots around the centre, then every decor corner, then projects round robin (one cluster
-    // per department per round) so the centre cannot take the wings' near spots.
-    const c0 = cores.get(depts[0].dept);
-    depts.slice(1).forEach((z, k) => {
-      const s = clusterSize(z), [sx, sy] = SLOTS[k % SLOTS.length], ring = 1 + Math.floor(k / SLOTS.length);
-      const t = {
-        x: sx ? mid.x + sx * (W / 2 - MARGIN - s.width / 2) : mid.x,
-        y: mid.y + sy * ring * (c0.height / 2 + RING_GAP + s.height / 2),
-      };
-      core(z, pk.add(pk.place(s.width, s.height, (c) => dist(c, t), t)), s);
-    });
-    depts.forEach(decor);
-    for (let round = 0; queues.some((q) => q.length > round); round++) depts.forEach((d, i) => { if (queues[i][round]) project(d, queues[i][round]); });
-  } else {
-    // Narrow: department by department, each wing block below everything so far, behind a corridor.
-    depts.forEach((z, i) => {
-      if (i > 0) {
-        const s = clusterSize(z), top = bottom() + CORRIDOR, t = { x: i % 2 ? W / 4 : (3 * W) / 4, y: top + s.height / 2 };
-        core(z, pk.add(pk.place(s.width, s.height, (c) => dist(c, t))), s);
+  // Rows of columns. The first row holds the centre (2 units) and as many wings (1 unit) as fit at WING_MIN;
+  // later rows hold wings only, at equal widths. One department per row when even that does not fit.
+  let rest = depts.slice(), first = true;
+  while (rest.length) {
+    const units = (k) => (first && k > 1 ? k + 1 : k);
+    let k = rest.length;
+    while (k > 1 && (avail - (k - 1) * GAP_X) / units(k) < WING_MIN) k--;
+    const row = rest.slice(0, k), unit = (avail - (k - 1) * GAP_X) / units(k);
+    // Display order, left to right: …, 4th, 2nd, centre, 3rd, 5th, … (in later rows: same, without a centre).
+    const shown = first
+      ? [...row.filter((_, i) => i % 2 === 1).reverse(), row[0], ...row.filter((_, i) => i > 0 && i % 2 === 0)]
+      : [...row.filter((_, i) => i % 2 === 0).reverse(), ...row.filter((_, i) => i % 2 === 1)];
+    let x = MARGIN, bottom = y;
+    for (const d of shown) {
+      const w = Math.floor(first && d === row[0] && k > 1 ? 2 * unit : unit);
+      const set = decorSet(themeOf({ id: d.dept, name: d.name }).items, w - 2 * CARD_PAD);
+      const room = cardSize(d, w, set);
+      out.push({ id: d.id, kind: "dept", dept: d.dept, x, y, width: w, height: room.height, perRow: room.perRow });
+      const decorY = y + room.height - CARD_PAD - set.height;
+      for (const it of set.items) decorations.push({ kind: it.kind, dept: d.dept, x: x + CARD_PAD + it.x, y: decorY + it.y, width: it.width, height: it.height });
+      // Project cards: two per row in a column wide enough for two, else one; a row shares its tallest card.
+      const per = w >= 2 * PROJECT_MIN + GAP_X ? 2 : 1, pw = Math.floor((w - (per - 1) * GAP_X) / per);
+      let cy = y + room.height + GAP_Y;
+      const list = projectsOf.get(d.dept);
+      for (let i = 0; i < list.length; i += per) {
+        const cards = list.slice(i, i + per).map((z, j) => ({ z, x: x + j * (pw + GAP_X), s: cardSize(z, pw) }));
+        const h = Math.max(...cards.map((c) => c.s.height));
+        for (const c of cards) out.push({ id: c.z.id, kind: "project", dept: d.dept, x: c.x, y: cy, width: pw, height: h, perRow: c.s.perRow });
+        cy += h + GAP_Y;
       }
-      decor(z);
-      for (const p of queues[i]) project(z, p);
-    });
+      columns.push({ id: d.id, dept: d.dept, x, y, width: w, height: cy - GAP_Y - y });
+      bottom = Math.max(bottom, cy - GAP_Y);
+      x += w + GAP_X;
+    }
+    y = bottom + GAP_Y;
+    rest = rest.slice(k);
+    first = false;
   }
 
-  // 5. Plants in leftover gaps (never outside the floor's current contents).
-  for (let i = 0; i < FILLERS; i++) {
-    const [w, h] = ITEM_SIZE.plant, floorEnd = bottom(), floorTop = topEdge();
-    // Spread out: a spot within 200 px of another filler plant is a last resort.
-    const fillers = decorations.filter((d) => d.dept === null);
-    const spread = (c) => (fillers.some((f) => gapBetween(c, f) < 200) ? 1e5 : 0);
-    const r = pk.place(w, h, wide ? (c) => ringDist(c, mid) + spread(c) : (c) => c.y * 2 + c.x * 0.01 + spread(c));
-    if (r.y + h > floorEnd || r.y < floorTop) break;
-    pk.add(r);
-    decorations.push({ kind: "plant", dept: null, x: r.x, y: r.y, width: w, height: h });
-  }
-
-  // Work area: wide, it grows in both directions so the centre department sits exactly in its middle.
-  const any = pk.placed.length > 0;
-  const half = any ? Math.max(mid.y - topEdge(), bottom() - mid.y) : 0;
-  const top0 = !any ? MARGIN : wide ? mid.y - half : topEdge(), bottom0 = !any ? MARGIN : wide ? mid.y + half : bottom();
-
-  // Meeting room across the top (right under the wall), lounge across the bottom; the work area between.
-  const meeting = zones.find((v) => v.id === "meeting"), lounge = zones.find((v) => v.id === "shared"), bandW = W - 2 * MARGIN;
-  const shift = Math.round(MARGIN + (meeting ? MEETING_H + CORRIDOR : 0) - top0);
-  for (const r of [...zonesOut, ...decorations, ...sets]) r.y += shift;
-  if (meeting) zonesOut.push({ id: meeting.id, kind: "shared", dept: "shared", x: MARGIN, y: MARGIN, width: bandW, height: MEETING_H, pad: 0, perRow: 1 });
-  let height = Math.round(bottom0 + shift) + MARGIN;
   if (lounge) {
-    const set = decorSet(LOUNGE.items), seatsW = bandW - set.width - GAP, y = Math.round(bottom0 + shift) + CORRIDOR;
+    // Thin strip: the standing figures on the left, the break furniture at the right end.
+    const set = decorSet(LOUNGE.items, 1000), seatsW = Math.max(ITEM_W, avail - set.width - GAP_X - 2 * CARD_PAD);
     const perRow = Math.max(1, Math.floor((seatsW + 12) / ITEM_W)), rows = Math.max(1, Math.ceil((lounge.seats?.length ?? 0) / perRow));
-    const h = Math.max(SIGN_H + rows * ROW_H, SIGN_H + set.height);
-    zonesOut.push({ id: lounge.id, kind: "shared", dept: "shared", x: MARGIN, y, width: seatsW, height: h, pad: 0, perRow });
-    for (const it of set.items) decorations.push({ kind: it.kind, dept: "shared", x: MARGIN + seatsW + GAP + it.x, y: y + h - set.height + it.y, width: it.width, height: it.height });
-    height = y + h + MARGIN;
+    const h = CARD_TOP + Math.max(rows * 112 - 8, set.height) + CARD_PAD;
+    out.push({ id: lounge.id, kind: "shared", dept: "shared", x: MARGIN, y, width: avail, height: h, perRow });
+    for (const it of set.items) decorations.push({ kind: it.kind, dept: "shared", x: W - MARGIN - CARD_PAD - set.width + it.x, y: y + h - CARD_PAD - set.height + it.y, width: it.width, height: it.height });
+    y += h + GAP_Y;
   }
-  const value = { width: W, height, wide, zones: zonesOut, decorations, sets };
+
+  const value = { width: W, height: y - GAP_Y + MARGIN, zones: out, decorations, columns };
   cache.key = key; cache.value = value;
   return value;
 }
 
 const inside = (r, x, y) => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height;
 
-/** The department zone a point drops onto: its sign/rug, its decor corner or one of its projects (not `skipId`). */
-export function zoneAt(layout, x, y, skipId = null) {
-  const hit = layout.zones.find((r) => r.id !== skipId && (r.kind === "dept" || r.kind === "project") && inside(r, x, y))
-    ?? layout.sets.find((s) => inside(s, x, y));
-  if (!hit) return null;
-  return layout.zones.find((r) => r.kind === "dept" && r.dept === hit.dept)?.id ?? null;
+/** The department a point drops onto: the room card id of the column (room card or project cards) under it. */
+export function zoneAt(layout, x, y) {
+  return layout.columns.find((c) => inside(c, x, y))?.id ?? null;
 }
 
 /** Where a dropped project moves: a department id, or null for "do nothing" (demo, no target, same place). */

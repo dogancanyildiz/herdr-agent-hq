@@ -9,7 +9,7 @@ import {
 import { P, STATUS, heat, num, pct, data, page, bar, cap, weeklyOf } from "./kit.js";
 import { bindOrg, org, orgSources, naturalDept } from "./org.js";
 import { departmentOrder, moveSpace, labelledAgents } from "./orgstore.js";
-import { layoutFloor, zoneAt, dropDecision, SIGN_H } from "./floorlayout.js";
+import { layoutFloor, zoneAt, dropDecision, CARD_TOP } from "./floorlayout.js";
 import { decorItem, meetingRoom } from "./decor.js";
 import { show } from "./nav.js";
 import { speciesOf, mood, duckMood, duckWidth } from "./pets.js";
@@ -237,9 +237,10 @@ function wall(counts, quota, rtk) {
     .child(paneWin(2));
 }
 
-// No boxes: a cluster is its sign and its desks on the open floor. A department adds a pixel-stepped rug
-// under its desks (cross-shaped, so the corners read soft); the drop target's rug lights up while dragging.
-function cluster(zone, rect, deptName, peers, waits, target) {
+// A card: 4 px border in the zone colour over a light fill, a coloured title tab sticking out above its
+// top-left, a meta tag top-right, desks inside. The drop target's card lights up while a project is dragged.
+// Room cards keep space at the bottom for their decor, which the floor draws on top (layout.decorations).
+function card(zone, rect, deptName, peers, waits, target) {
   const stations = [];
   for (const [i, seat] of zone.seats.entries()) stations.push(workstation(seat, zone, i, peers.get(seat.agent?.address), waits));
   for (const r of zone.racks ?? []) stations.push(rack(r));
@@ -252,36 +253,22 @@ function cluster(zone, rect, deptName, peers, waits, target) {
         : typeof zone.meta === "string" && zone.meta.startsWith("machines:") ? t("ops.machineCount", { n: zone.meta.slice(9) })
           : typeof zone.meta === "string" && zone.meta.startsWith("people:") ? t("org.people", { n: Number(zone.meta.slice(7)) }) : zone.meta || "";
 
-  const { width: w, height: h, pad } = rect, dept = zone.kind === "dept";
-  const rugC = zone.color.length === 7 ? zone.color + (target ? "40" : "16") : zone.color;
+  const { width: w, height: h } = rect;
   const upper = (s) => String(s).toLocaleUpperCase(lang() === "tr" ? "tr" : "en");
-  return div().relative().w(w).h(h)
-    .when(dept || target, (el) => el
-      .child(div().absolute().left(0).top(8).w(w).h(h - 16).bg(rugC))
-      .child(div().absolute().left(8).top(0).w(w - 16).h(h).bg(rugC)))
-    // The sign row is clipped to the cluster so a long name never runs over a neighbour.
-    .child(h_flex().absolute().left(pad).top(pad).w(w - 2 * pad).overflow_hidden().gap(8).items_center().whitespace_nowrap()
-      .child(h_flex().flex_none().bg(zone.color).text_color("#0b0e14").px(dept ? 10 : 7).py(dept ? 4 : 2)
-        .text_size(dept ? 12 : 10).font_semibold().gap(6).items_center()
-        .border_b(3).border_color(target ? P.accent : "#00000055")
-        .child(div().child(upper(zoneName)))
-        .when(dept, (el) => el.child(div().text_size(10).opacity(0.75).child(kindLabel))))
-      .child(div().min_w(0).truncate().text_size(10).text_color(P.dim).child(dept ? meta : [deptName, meta].filter(Boolean).join(" · "))))
+  const fill = zone.color.length === 7 ? zone.color + (target ? "44" : "22") : zone.color;
+  return div().relative().w(w).h(h).bg(fill).border(4).border_color(target ? P.accent : mixBorder(zone.color))
+    .child(h_flex().absolute().left(8).top(-14).max_w(w - 24).overflow_hidden().whitespace_nowrap()
+      .bg(zone.color).text_color("#0b0e14").px(9).py(3).text_size(11).font_semibold().gap(6).items_center()
+      .child(div().flex_none().child(upper(zoneName)))
+      .child(div().min_w(0).truncate().text_size(10).opacity(0.75).child(kindLabel)))
+    .when(Boolean(meta) && zone.id !== "meeting", (el) => el.child(div().absolute().right(6).top(4).max_w(Math.max(60, w / 2)).truncate()
+      .bg("#0b0e14").text_color(P.mut).px(7).py(1).text_size(10).border(1).border_color(P.line2).child(meta)))
     .child(zone.id === "meeting"
-      // The meeting room is one band: long whiteboard on the wall, long table with chairs, plants.
-      ? div().absolute().left(0).top(SIGN_H).child(meetingRoom(w, h - SIGN_H, t("floor.meetingHeading"), t("floor.meetingSubheading")))
-      : h_flex().absolute().left(pad).top(pad + SIGN_H).w(w - 2 * pad).flex_wrap().gap_y(16).gap_x(12).items_end()
-        .children(stations.filter(Boolean)));
-}
-
-// Plank floor: seams every 40 px with staggered butt joints; low contrast on the Ayu background.
-function planks(width, height) {
-  const out = [];
-  for (let y = 40, i = 0; y < height; y += 40, i++) {
-    out.push(div().absolute().left(0).top(y).w(width).h(2).bg("#0b0e14"));
-    for (let x = ((i % 3) * 90) + 60; x < width; x += 270) out.push(div().absolute().left(x).top(y - 40).w(2).h(40).bg("#0d1118"));
-  }
-  return out;
+      // Thin strip: long whiteboard on the wall, long table with chairs, a small plant at each end.
+      ? div().absolute().left(4).top(4).child(meetingRoom(w - 16, h - 16, t("floor.meetingHeading"), t("floor.meetingSubheading")))
+      : h_flex().absolute().left(12).top(CARD_TOP - 4).w(w - 32).flex_wrap().gap_y(14).gap_x(12).items_end()
+        .children(stations.filter(Boolean))
+        .when(!stations.length, (el) => el.child(div().text_size(10).text_color(P.dim).child(t("org.empty")))));
 }
 
 function needsBanner(needs) {
@@ -312,11 +299,11 @@ export default class Floor {
 
   zoom() { return Number(settings()?.zoom) > 0 ? Number(settings().zoom) : 1; }
 
-  // Drag a project cluster (pattern from hq-tabs): press, 4 px threshold, follow, drop on a department.
+  // Drag a project card (pattern from hq-tabs): press, 4 px threshold, follow, drop on a department.
   // Floor coordinates come from window positions only: the press gives the floor's window origin (pointer
-  // minus its offset inside the cluster minus the cluster's place), every move maps through it. Window
+  // minus its offset inside the card minus the card's place), every move maps through it. Window
   // listeners' own `local_position` is not used: its box is not the floor area.
-  // shortcut: scrolling the page while holding a cluster shifts the origin; re-press to correct.
+  // shortcut: scrolling the page while holding a card shifts the origin; re-press to correct.
   startDrag(e, r, cx) {
     if (shared("hq.demo") === true || !e.local_position) return;
     cx.stop_propagation();
@@ -336,7 +323,7 @@ export default class Floor {
     const z = this.zoom();
     d.moved = true;
     d.px = e.position.x / z - d.origin.x; d.py = e.position.y / z - d.origin.y;
-    d.target = zoneAt(this.layout, d.px, d.py, d.id);
+    d.target = zoneAt(this.layout, d.px, d.py);
     cx.notify();
   }
 
@@ -416,18 +403,17 @@ export default class Floor {
     return page(
       needsBanner(model.needs),
       div().id("floor-scene").overflow_x_scroll().on_size_change((size, cx) => {
-        // The floor fills the scene minus its 3 px frame; below 560 it scrolls sideways (last resort).
-        const w = size?.width ? Math.max(560, size.width / this.zoom() - 6) : 0;
+        // The floor fills the scene minus its 3 px frame: columns wrap to fit, so it scrolls sideways only
+        // below 320 px (last resort).
+        const w = size?.width ? Math.max(320, size.width / this.zoom() - 6) : 0;
         if (w && Math.abs(w - this.floorW) > 2) { this.floorW = w; cx.notify(); }
       }).child(
         v_flex().min_w(0).border(3).border_color("#07090d")
           .child(wall(model.counts, quota, rtk))
-          .child(div().id("floor-area").relative().w(this.floorW).h(layout.height).bg("#121721")
+          .child(div().id("floor-area").relative().w(this.floorW).h(layout.height).bg("#0f131a")
             .when(Boolean(this.handle), (el) => el.track_focus(this.handle))
             .on_key_down((e, cx) => { if (this.drag && (e.key === "escape" || e.keystroke === "escape")) { cx.stop_propagation(); this.drag = null; cx.notify(); } })
             .when(Boolean(drag?.moved), (el) => el.cursor_grabbing())
-            .children(planks(this.floorW, layout.height))
-            .children(layout.decorations.map(decorItem))
             .children(layout.zones.map((r) => {
               const z = byId.get(r.id);
               const held = drag?.moved && drag.id === r.id;
@@ -435,11 +421,13 @@ export default class Floor {
                 .when(z.kind === "project" && !demo, (el) => el.cursor_grab().on_mouse_down("left", (e, cx) => this.startDrag(e, r, cx)))
                 .child(held
                   ? div().size_full().border(2).border_dashed().border_color(mixBorder(z.color))
-                  : cluster(z, r, deptName(z), peers, waits, drag?.target === r.id));
+                  : card(z, r, deptName(z), peers, waits, drag?.target === r.id));
             }))
-            // The held cluster is drawn last so it rides over the others.
+            // Decor sits inside its room card (and the lounge strip), so it paints after the cards.
+            .children(layout.decorations.map(decorItem))
+            // The held card is drawn last so it rides over the others.
             .when(Boolean(heldRect), (el) => el.child(div().absolute().left(drag.px - drag.ox).top(drag.py - drag.oy).opacity(0.85)
-              .child(cluster(byId.get(heldRect.id), heldRect, deptName(byId.get(heldRect.id)), peers, waits, false)))))
+              .child(card(byId.get(heldRect.id), heldRect, deptName(byId.get(heldRect.id)), peers, waits, false)))))
       ),
       div().text_color(P.dim).text_size(11).mt(10)
         .child(t("floor.description")),

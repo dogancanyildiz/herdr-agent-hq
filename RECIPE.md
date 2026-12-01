@@ -78,50 +78,45 @@ The six screens (all boards use a 16px-padded `#10141c` page with 1px `#1b1f29` 
 | Button | Stack child | Content |
 |---|---|---|
 | WORK | `workview` | 42px tab strip (`hq-tabs`), then the active tab's panes (8px gap, `#10141c`, 1px `#1b1f29` border, `#e6b450` when focused, 16×14 terminal padding) and a hidden 368px Files / Changes panel (min 280, max 900). Each pane has a 36px header (`hq` role `pane`) |
-| FLOOR (default) | `floor` | pixel office: a 128px wall (`#141821`, 8px `#2d3640` skirting) with three night-city windows, a "TODAY" whiteboard (working / blocked / done·idle counts), a clock, Claude·week and Codex·week bars, a "SHIP IT" poster, an rtk whiteboard; below, one open plank floor as wide as the stage (min 560px, scrolls sideways only below that): the first sidebar department top centre, the others alternating left / right wings, each with its themed decor and its project clusters around it |
+| FLOOR (default) | `floor` | pixel office: a 128px wall (`#141821`, 8px `#2d3640` skirting) with three night-city windows, a "TODAY" whiteboard (working / blocked / done·idle counts), a clock, Claude·week and Codex·week bars, a "SHIP IT" poster, an rtk whiteboard; below, department columns of boxed cards as wide as the stage: a thin meeting strip on top, the first sidebar department's column in the middle (2× wide) with the others alternating left / right, each a room card with its themed decor over its project cards, a thin lounge strip at the bottom |
 | USAGE | `usage` | per provider: big forecast headline (22px semibold, green/yellow/red bar), a 30px weekly bar split by project colour with a yellow hatched forecast tail and a 2px elapsed tick, weekday labels; cumulative burn charts; a breakdown card with a 24h / 7d / 30d / all range switch, tokens and API list-price cost, per-project sparkline rows, daily stacked bars, per-model bars, unavailable providers |
 | SAVINGS | `save` | rtk: total saved headline, top-two commands, a 34px output-vs-trimmed bar, daily savings area chart, trim rate per command (dots on a 0–100% line), top commands bars, rtk / ponytail coverage per agent |
 | SKILLSHARE | `skills` | distribution flow map (source box with curves to each target, green synced / yellow not), Dashboard and Sync buttons, agent × (skill, ponytail, rtk, hook) matrix with ■ ◧ ·, context cost bars, library, today's log |
 | OPS | `ops` | machines online and alert headlines; per machine: last-hour CPU area chart and three 70px rings (CPU, memory, disk; green ≤65, yellow ≤85, red above); last 24 hours strips (48 cells of 30 min: ok green, warn yellow, down red, gap grey); duty list (agents in the space named "Ops"); scheduled jobs |
 
-Floor details: one open plank floor (`#121721`, 2px seams every 40px, staggered joints), no boxes.
-`floorlayout.js` (pure, tested) packs everything. Wide floor (the three top departments fit side by
-side): the first sidebar department sits in the exact middle of the floor, and the others take ring slots
-around it in sidebar order: left, right, above, below, then the four corners (top-left, top-right,
-bottom-left, bottom-right), then a wider ring. Side wings hug the floor edges; above/below wings sit 380px
-beyond the centre's rug, leaving room for its clusters. The floor grows up and down to keep the
-centre in the middle. Narrow floor: each wing stacks below everything so far behind a 48px corridor.
-Placement cost is horizontal distance + 1.6 × vertical, so the width fills first. Then each department's decor corner goes under its desks, and projects are placed round
-robin, one per department per round, at the free spot nearest their department. A spot nearer another department's desks or decor
-than to anything of its own is a last resort. Boxes keep 18px apart. Up to four plants fill leftover
-gaps at least 200px apart. Two full-width bands frame this work area, 48px away: the meeting room
-across the top, right under the wall (210px: sign, a long whiteboard on the wall with the "leads meet
-here" note, kanban stickies and scribbles, a long table with up to 12 chairs a side, a plant at each end;
-drawn by `meetingRoom` in `decor.js`), and the lounge across the bottom (its standing figures, then
-couch, coffee table, coffee machine with steam and water cooler at the right end). On the wide floor the
-centre department sits exactly in the middle of the area between the two bands. A cluster is a 30px sign row plus one 140px row per desk row
-(116px per desk across; ≤4 items in one row, ≤9 three per row, more four). A department adds 12px of
-rug: two overlapping `16`-alpha rectangles in its colour, so the corners read stepped. Its sign is 12px
-with the kind label; a project's sign is 10px with its department and meta. Decor themes live in
-`floorthemes.js` (one keyword table, EN and TR; short keys match whole words), and each item is drawn in
-`decor.js` in its fixed box, without ids: Development none beside it (its whiteboard, table and plants
-are the meeting room, its coffee the lounge); Ops a NOC sign, monitoring wall and cable tray
-beside its server racks; security a vault door, a terminal wall cycling green code (`.frames`), a CCTV
-pole with a blinking LED, a shield and a yellow/black restricted stripe; design an easel, palette and
-mood board; sales a bell and target board; support a headset desk and ticket board; HR a bookshelf and
-plant wall; data a chart wall; anything else a generic office (bookshelf, plant, printer). Layout results
-are cached by zone ids, sizes, order and width. Drag a project cluster (4px threshold) onto another
-department's rug, decor corner or one of its projects: the cluster follows the pointer, the target's rug
-lights up (`40` alpha, accent sign edge) and the drop calls `moveSpace`; Esc or empty floor cancels;
-demo mode never writes. The drag listeners sit on the view's root and work from window `position` only
-(the press gives the floor's window origin); a window listener's `local_position` is measured from its
-own element, not the floor area. Agents of the dropped space that carry `org.dept`/`org.project` labels
-would keep it in place, so the drop also stamps `hq.relabel` and the nav copy clears those labels. A seated desk is 104×124px: chair `#5a6673`, monitor 36×26 with a 4px frame and
+Floor details: department columns of boxed cards (`floorlayout.js`, pure and tested), as wide as the stage.
+A thin meeting strip (90px) runs across the top under the wall: a long whiteboard with "leads meet here",
+kanban stickies and scribbles, a long table with chairs on both sides, a small plant at each end
+(`meetingRoom` in `decor.js`). Below it, one column per department in sidebar order: the first in the middle,
+about twice as wide as a wing (2 units against 1); the 2nd left of it, the 3rd right, then further left,
+further right. When the wings would be under 220px, departments wrap into another row of equal-width
+columns, centre first; very narrow, everything is one column (no sideways scroll above 320px). A column holds
+its department's room card (desks, then the department's themed decor inside the card) and, under it, that
+department's project cards: two per row when the column is at least 518px wide, else one, each row as tall
+as its tallest card. Gaps are 18px across and 26px down (room for the title tab). A thin lounge strip runs
+across the bottom: standing figures on the left, couch, coffee table, coffee machine with steam and water
+cooler at the right end. Cards: 4px border in the zone colour at `8c` alpha over a `22`-alpha fill, a
+coloured title tab sticking out 14px above the top-left (name, kind, and for projects their department), a
+meta tag top-right, desks in rows of 116px (138px per row). Decor themes live in `floorthemes.js` (one
+keyword table, EN and TR; short keys match whole words); each item is drawn in `decor.js` in its fixed box,
+without ids: Development a cafeteria (coffee machine with steam, mug table, plant); Ops a NOC sign,
+monitoring wall and cable tray beside its server racks; security a vault door, a terminal wall cycling green
+code (`.frames`), a CCTV pole with a blinking LED, a shield and a yellow/black restricted stripe; design an
+easel, palette and mood board; sales a bell and target board; support a headset desk and ticket board; HR a
+bookshelf and plant wall; data a chart wall; anything else a generic office (bookshelf, plant, printer).
+Layout results are cached by zone ids, sizes, order and width. Drag a project card (4px threshold) onto
+another department's column (its room card or any of its project cards): the card follows the pointer,
+the target's room card lights up (`44` fill, accent border) and the drop calls `moveSpace`; Esc or a drop
+outside every column cancels; demo mode never writes. The drag listeners sit on the view's root and work
+from window `position` only (the press gives the floor's window origin); a window listener's
+`local_position` is measured from its own element, not the floor area. Agents of the dropped space that
+carry `org.dept`/`org.project` labels would keep it in place, so the drop also stamps `hq.relabel` and the
+nav copy clears those labels. A seated desk is 104×124px: chair `#5a6673`, monitor 36×26 with a 4px frame and
 three status-coloured code lines, desk `#b08968` / top `#d4a57c` / legs `#7f5f48`, the agent figure
 36px tall, a name plate (role in caps, then name), a 4px context bar under it (green/yellow/red) and up to
 four 7×9 teal squares for sub-agents. Standing figures (lounge) are 70×104. Leads get a 14×6 yellow pixel
 crown and a yellow plate border. Empty desks have a dashed plate reading "+ open agent". Ops gets one server rack (56×84, six blinking
-LEDs) per machine among its desks; a fixed teal "Meeting" cluster holds a table and a plant.
+LEDs) per machine among its desks.
 
 Figures (`pets.js`, drawn from rectangles): Claude → orange crab `#D97757`, Codex → blue robot
 `#5B6CF0`, OpenCode → penguin, Antigravity (`agy`) → blue/orange arch, Hermes → herald with wings,
@@ -147,7 +142,7 @@ DONE green, INFO blue), bold title in that colour, one muted body line.
 |---|---|---|---|---|
 | working | `#59c2ff` | blue square | bubble "…", monitor lines pulse (1.2s), figure types on a laptop | blue WORKING tag; ◌ on the tab |
 | blocked | `#ffb454` | yellow square; Dock badge shows the blocked count; the brand mark's fourth window blinks amber (0.9s) | yellow "!" bubble blinking (1s), figure waves a claw; a yellow banner "n waiting" above the floor with **Go to terminal** and **Peek** | yellow BLOCKED tag; ! on the tab |
-| done | `#aad94c` | green square | green ✓ bubble, figure celebrates; the agent also stands in the Lounge rug while keeping its desk | green DONE tag; ✓ on the tab |
+| done | `#aad94c` | green square | green ✓ bubble, figure celebrates; the agent also stands in the lounge strip while keeping its desk | green DONE tag; ✓ on the tab |
 | idle | `#2d3640` square (`#5a6673` tag) | grey square | "z" bubble, figure on a coffee break | grey IDLE tag |
 
 A project row's square shows its most urgent agent (blocked, then done, working, idle). The brand mark
@@ -170,7 +165,7 @@ lights one of its four windows blue per working agent (up to four).
 - Footer: SETTINGS → `app.settings`; ADD MACHINE → `mod.open {name: "machine-add"}`.
 - Sidebar: drag a department header onto another to reorder departments (`hq.org.order`); the order drives
   the floor's centre and wings.
-- Floor: drag a project cluster onto a department to move it there; click a desk → WORK and `agent.focus`; right-click → the agent move popup; click an empty desk (or the "+" desk, which first asks for a role) →
+- Floor: drag a project card onto a department's column to move it there; click a desk → WORK and `agent.focus`; right-click → the agent move popup; click an empty desk (or the "+" desk, which first asks for a role) →
   hire popup (280×320) listing installed agents (`knownAgents()`), which starts one in that space and
   labels it `org.role=<seat>`.
 - Pane header: click the name to rename (`pane.rename`); click the role tag to type a role or pick one of
@@ -310,7 +305,7 @@ Palette: Ayu Dark (`kit.js` `P`).
 - **No timers.** QuickJS has no `setTimeout`: use `cx.timer.every`, `cx.spawn`, and `.loop()` for motion.
   `a ?? b || c` is a syntax error. Every clickable element needs a unique `.id()`.
 - **Floor width.** `on_size_change` gives window pixels; divide by `settings().zoom` before using it for
-  rug widths.
+  column widths.
 - **Two palettes.** `org.js` keeps its own zone colours (`#89b4fa`, `#fab387`, `#94e2d5`, ...) so it can
   run under `node --test` without Herdr; they differ from `kit.js`'s Ayu blue/peach.
 - **Voice is macOS only.** ffmpeg uses `avfoundation`; `whisper-cli` comes from Homebrew or PATH and

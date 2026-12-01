@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { buildOrg, bindOrg, org, orgSources, MESSAGE_TTL_MS } from "./org.js";
+import { buildOrg, bindOrg, org, orgSources, MESSAGE_TTL_MS, SERIES } from "./org.js";
 
 const space = (id, name, extra = {}) => ({
   id, name, named: true, folder: extra.folder ?? `/tmp/${name}`, machine: extra.machine ?? null,
@@ -20,6 +20,10 @@ const term = (address, labels = {}, extra = {}) => ({
 });
 
 describe("buildOrg", () => {
+  it("assigns custom department colours in input order", () => {
+    const departments = buildOrg({ spaces: [space("1", "One"), space("2", "Two"), space("3", "Three")], config: { departments: [{ id: "one", match: { space: "One" } }, { id: "two", match: { space: "Two" } }, { id: "three", match: { space: "Three" } }] } }).departments;
+    assert.deepEqual(departments.filter((d) => ["one", "two", "three"].includes(d.id)).map((d) => d.color), ["#ff8f40", "#d2a6ff", "#95e6cb"]);
+  });
   it("links: fresh, between modeled top-level agents, never to self, active while the receiver works", () => {
     const agents = [agent("a", "s1", "one", "idle"), agent("b", "s2", "two", "working"), agent("c", "s1", "one", "idle")];
     const now = 1_000_000_000;

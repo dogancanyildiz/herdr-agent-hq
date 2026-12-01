@@ -20,6 +20,7 @@ folder and runs programs.
 | Program | Where | Why | When |
 |---|---|---|---|
 | `python3 -I helpers/{quota,tokens,rtk,skills,ops}.py` | `data.js` | fill the boards | every 5 min / 5 min / 2 min / 1 min / 30 s, only while the window is visible |
+| `python3 -I helpers/ops.py jobs` | `data.js` | local scheduled jobs | every 5 min, only while the window is visible |
 | `python3 -I -c <ops.py text>` on each connected machine (`exec(..., {on: machine})`) | `data.js` | remote CPU/memory/disk | every 30 s |
 | `claude -p --safe-mode --no-session-persistence --input-format stream-json ... --setting-sources ""` (a `get_usage` control request on stdin) | `quota.py` | Claude quota | 5 min |
 | `codex app-server` (JSON-RPC `account/rateLimits/read`) | `quota.py` | Codex quota | 5 min |
@@ -81,7 +82,7 @@ The six screens (all boards use a 16px-padded `#10141c` page with 1px `#1b1f29` 
 | USAGE | `usage` | per provider: big forecast headline (22px semibold, green/yellow/red bar), a 30px weekly bar split by project colour with a yellow hatched forecast tail and a 2px elapsed tick, weekday labels; cumulative burn charts; a breakdown card with a 24h / 7d / 30d / all range switch, tokens and API list-price cost, per-project sparkline rows, daily stacked bars, per-model bars, unavailable providers |
 | SAVINGS | `save` | rtk: total saved headline, top-two commands, a 34px output-vs-trimmed bar, daily savings area chart, trim rate per command (dots on a 0–100% line), top commands bars, rtk / ponytail coverage per agent |
 | SKILLSHARE | `skills` | distribution flow map (source box with curves to each target, green synced / yellow not), Dashboard and Sync buttons, agent × (skill, ponytail, rtk, hook) matrix with ■ ◧ ·, context cost bars, library, today's log |
-| OPS | `ops` | machines online and alert headlines; per machine: last-hour CPU area chart and three 70px rings (CPU, memory, disk; green ≤65, yellow ≤85, red above); last 24 hours strips (48 cells of 30 min: ok green, warn yellow, down red, gap grey) plus a deployments strip; duty list (agents in the space named "Ops"); scheduled jobs |
+| OPS | `ops` | machines online and alert headlines; per machine: last-hour CPU area chart and three 70px rings (CPU, memory, disk; green ≤65, yellow ≤85, red above); last 24 hours strips (48 cells of 30 min: ok green, warn yellow, down red, gap grey); duty list (agents in the space named "Ops"); scheduled jobs |
 
 Floor details: each zone is a rug with a 4px border in its colour at `8c` alpha over a `22`-alpha fill,
 a coloured name tab sticking out 14px above its top-left and a meta tag top-right. A project with ≤2
@@ -182,7 +183,7 @@ within the last 15 minutes draws a teal "↔ name" badge on both desks, pulsing 
 
 ```
 layouts/agent-hq.json   layouts/agent-hq.png (preview, 640×401)   themes/agent-hq.json
-mods/hq/        mod.json {"place":"none","title":"HQ"}; main.js routes props.role
+mods/hq/        mod.json {"place":"none","title":"HQ"}; main.js routes props.role; helpers/ops.py reads machine metrics and local schedules
 mods/hq-tabs/   mod.json {"place":"none","title":"Sekmeler"}; main.js, palette.js
 mods/hq-toast/  mod.json {"place":"none","overlay":{"frame":"none"}}; main.js, palette.js
 bin/hq-send     installed to ~/.local/bin/hq-send
@@ -286,9 +287,10 @@ Palette: Ayu Dark (`kit.js` `P`).
   transcribes in the UI language (`-l en`/`-l tr`). The hallucination filter lists common English and
   Turkish silence phrases. macOS asks for microphone access the first time.
 - **Spotify** needs the Spotify app and Automation permission; it polls every 2s while visible.
-- **Placeholders.** The OPS deployments strip is always empty (`deploys` is 48 zeros) and "Scheduled
-  jobs" always says none (`jobs: []`). The Ops collector runs every 30s; there is no slower tier.
-  Figure moods `scowl`, `snooze`, `urge` exist but are never shown (wait time is always 0).
+- **Ops scheduled jobs.** Jobs come from this machine's crontab and LaunchAgents on macOS, or user
+  systemd timers (then crontab) on Linux. Unsupported or malformed schedules are skipped; names omit
+  command arguments. Machine snapshots refresh every 30s and jobs every 5 min.
+- **Figure moods.** `scowl`, `snooze`, and `urge` exist but are never shown (wait time is always 0).
 - **Assumptions.** `python3` on PATH (and on each connected machine for Ops); department rooms live in
   `~/Development/<name>`; duty means the space named exactly "Ops"; the Usage board shows at most five
   named projects plus "other"; weekly buckets are 56 per window; the agent move popup has no scroll
@@ -304,7 +306,7 @@ Palette: Ayu Dark (`kit.js` `P`).
 
 - `herdr-app check mods/hq`, `herdr-app check mods/hq-tabs` and `herdr-app check mods/hq-toast` each
   print `check passed`.
-- `node --test 'mods/hq/*.test.mjs'` passes (130 tests) and `(cd mods/hq/helpers && python3 -I -m unittest)` passes
+- `node --test 'mods/**/*.test.mjs'` passes (130 tests) and `(cd mods/hq/helpers && python3 -I -m unittest)` passes
   (61 tests).
 - `herdr-app do layout.switch '{"name":"agent-hq"}'` shows the sidebar, nav, FLOOR screen and status bar;
   each of the six nav buttons shows its screen and highlights in amber.

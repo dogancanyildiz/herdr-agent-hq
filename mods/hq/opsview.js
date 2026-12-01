@@ -24,3 +24,6 @@ export function alertMessage(alert, translate) {
   if (legacyDisk) return translate("ops.alert.diskThreshold", { value: legacyDisk[1], threshold: legacyDisk[2] });
   return alert?.text ?? translate(`ops.alert.${alert?.code}`, { value: alert?.value, threshold: alert?.threshold });
 }
+
+export function scheduledJobsEmpty(jobs) { return Array.isArray(jobs) && jobs.length === 0; }
+export function scheduledJobsLoading(jobs) { return jobs == null; }

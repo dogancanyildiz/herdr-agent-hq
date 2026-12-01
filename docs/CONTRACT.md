@@ -10,7 +10,7 @@ Every value starts with `{ at: <epoch milliseconds>, ... }`. A collection failur
 | `hq.tokens` | Tokens, API-equivalent cost, project/day/model breakdown, weekly buckets | Local session logs | 5 min |
 | `hq.rtk` | RTK savings, commands, daily series, agent coverage | `rtk gain -f json` and derived data | 2 min |
 | `hq.skills` | Skillshare status | `skillshare ... --json` | 1 min while visible |
-| `hq.ops` | Machines, 24-hour history (30-minute marks: `ok`, `warn`, `down`, `gap`), alerts | `exec(..., { on: machine })` | 30 sec fast, 5 min slow |
+| `hq.ops` | Machines, 24-hour history (30-minute marks: `ok`, `warn`, `down`, `gap`), alerts, local scheduled jobs in the next 24 hours | `exec(..., { on: machine })`; local `ops.py jobs` | 30 sec machines, 5 min jobs |
 
 ## Quota data
 
@@ -35,6 +35,7 @@ Incremental read offsets are stored under `~/.cache/hq/`; logs are not reread fr
 Helpers emit neutral codes; views translate them. The local machine name is `thisComputer`.
 
 - `hq.ops` machine `facts` are `[key, value]` pairs with keys `load`, `uptime`, `agents`, `terminals`, `status`.
+- `hq.ops.jobs[]` items are `{ name, in_hours, source }` for local cron, LaunchAgent, or systemd jobs; names exclude command arguments.
   Machine `role` is `local`, `sshConnected` or `sshClosed`. Alerts carry `code` with optional `value` and `threshold`
   instead of a localized `text`. Views still read older Turkish keys/values from a cached snapshot for one release.
 - `hq.skills.context[]` items are `{ provider: "claude" | "other", loading: "always" | "on_demand", tokens }`.

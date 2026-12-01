@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import datetime
 import os
+import plistlib
 import select
 import subprocess
 import sys
@@ -11,6 +13,7 @@ import tempfile
 import textwrap
 import time
 import unittest
+from zoneinfo import ZoneInfo
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -78,6 +81,87 @@ class CommonTests(unittest.TestCase):
         self.assertIsNone(_common.to_epoch_ms("1970-01-01T00:00:00Z"))
         self.assertIsNone(_common.to_epoch_ms(0))
         self.assertIsNone(_common.to_epoch_ms(-1))
+
+
+class OpsScheduleTests(unittest.TestCase):
+    def test_cron_next_supports_lists_ranges_steps_and_star(self):
+        now = datetime.datetime(2026, 12, 1, 10, 7)
+        self.assertEqual(ops_mod._cron_next(["*/15", "*", "*", "*", "*"], now), datetime.datetime(2026, 12, 1, 10, 15))
+        self.assertEqual(ops_mod._cron_next(["5,20", "11-13", "*", "*", "*"], now), datetime.datetime(2026, 12, 1, 11, 5))
+        self.assertEqual(ops_mod._cron_next(["0", "*/6", "*", "*", "*"], now), datetime.datetime(2026, 12, 1, 12, 0))
+        self.assertIsNone(ops_mod._cron_next(["bad", "*", "*", "*", "*"], now))
+        self.assertIsNone(ops_mod._cron_next(["99", "*", "*", "*", "*"], now))
+
+    def test_cron_command_name_omits_arguments(self):
+        self.assertEqual(ops_mod._cron_name("/usr/bin/python3 /private/path/task.py --token secret"), "python3")
+        for command, expected in [("SECRET=xyz /bin/job", "job"), ('API_TOKEN=sk-abc /usr/bin/backup --x', "backup"), ('env TOKEN="abc def" nice -n 5 /usr/bin/task', "task")]:
+            self.assertEqual(ops_mod._cron_name(command), expected)
+
+    def test_cron_percent_stops_command_before_stdin_text(self):
+        now = datetime.datetime(2026, 12, 1, 10, 0, tzinfo=datetime.timezone.utc)
+        with mock.patch.object(ops_mod, "_run_jobs", side_effect=[(1, "", ""), (0, "30 11 * * * /usr/bin/backup%SECRET=stdin\n", "")]):
+            self.assertEqual(ops_mod.scheduled_jobs(now, "Darwin", "/missing"), [{"name": "backup", "in_hours": 1.5, "source": "cron"}])
+
+    def test_cron_names_aliases_steps_wildcard_days_and_percent(self):
+        now = datetime.datetime(2026, 12, 1, 10, 7)
+        self.assertEqual(ops_mod._cron_next(["@hourly"], now), datetime.datetime(2026, 12, 1, 11, 0))
+        self.assertEqual(ops_mod._cron_next(["5/15", "*", "*", "*", "*"], now), datetime.datetime(2026, 12, 1, 10, 20))
+        self.assertIsNone(ops_mod._cron_next(["*", "*", "*/2", "*", "1"], datetime.datetime(2026, 12, 3, 10, 0)))
+        self.assertEqual(ops_mod._cron_next(["0", "0", "4", "*", "1"], datetime.datetime(2026, 12, 3, 23, 59)), datetime.datetime(2026, 12, 4, 0, 0))
+        monday = datetime.datetime(2027, 1, 3, 23, 57)
+        self.assertEqual(ops_mod._cron_next(["0", "0", "*", "JAN", "MON"], monday), datetime.datetime(2027, 1, 4, 0, 0))
+
+    def test_cron_search_uses_local_wall_minutes_across_dst(self):
+        zone = ZoneInfo("America/New_York")
+        now = datetime.datetime(2026, 3, 8, 1, 50, tzinfo=zone)
+        self.assertEqual(ops_mod._cron_next(["30", "2", "*", "*", "*"], now), datetime.datetime(2026, 3, 9, 2, 30, tzinfo=zone))
+
+    def test_launchagent_calendar_dict_and_list(self):
+        with tempfile.TemporaryDirectory() as home:
+            folder = os.path.join(home, "Library", "LaunchAgents")
+            os.makedirs(folder)
+            samples = [
+                {"Label": "dict-job", "StartCalendarInterval": {"Hour": 11, "Minute": 30}},
+                {"Label": "list-job", "StartCalendarInterval": [{"Hour": 12, "Minute": 0}, {"Hour": 13, "Minute": 0}]},
+            ]
+            for i, sample in enumerate(samples):
+                with open(os.path.join(folder, f"{i}.plist"), "wb") as f:
+                    plistlib.dump(sample, f)
+            now = datetime.datetime(2026, 12, 1, 10, 0, tzinfo=datetime.timezone.utc)
+            with mock.patch.object(ops_mod, "_run_jobs", return_value=(1, "", "")):
+                jobs = ops_mod.scheduled_jobs(now, "Darwin", home)
+            self.assertEqual([(j["name"], j["in_hours"], j["source"]) for j in jobs], [
+                ("dict-job", 1.5, "launchagent"), ("list-job", 2.0, "launchagent"),
+                ("list-job", 3.0, "launchagent"),
+            ])
+
+    def test_start_interval_is_repeating_and_disabled_or_unloaded_are_skipped(self):
+        with tempfile.TemporaryDirectory() as home:
+            folder = os.path.join(home, "Library", "LaunchAgents")
+            os.makedirs(folder)
+            for name, item in [("repeat", {"Label": "repeat", "StartInterval": 3600}), ("disabled", {"Label": "disabled", "Disabled": True, "StartInterval": 1800}), ("unloaded", {"Label": "unloaded", "StartInterval": 1800})]:
+                with open(os.path.join(folder, name + ".plist"), "wb") as f: plistlib.dump(item, f)
+            def run(argv):
+                if argv[0] == "launchctl": return (0, "PID Status Label\n- 0 repeat\n", "")
+                return (1, "", "")
+            with mock.patch.object(ops_mod, "_run_jobs", side_effect=run):
+                jobs = ops_mod.scheduled_jobs(datetime.datetime(2026, 12, 1, tzinfo=datetime.timezone.utc), "Darwin", home)
+            self.assertEqual(jobs, [{"name": "repeat", "interval_hours": 1.0, "source": "launchagent"}])
+
+    def test_systemd_json_and_missing_tools(self):
+        now = datetime.datetime(2026, 12, 1, 10, 0, tzinfo=datetime.timezone.utc)
+        sample = json.dumps([{"next": int(datetime.datetime(2026, 12, 1, 11, 30, tzinfo=datetime.timezone.utc).timestamp() * 1_000_000), "unit": "backup.timer", "activates": "backup.service"}])
+        with mock.patch.object(ops_mod, "_run_jobs", return_value=(0, sample, "")) as run:
+            self.assertEqual(ops_mod.scheduled_jobs(now, "Linux")[0], {"name": "backup.timer", "in_hours": 1.5, "source": "systemd"})
+        run.assert_called_once_with(["systemctl", "--user", "list-timers", "--all", "--json=short"])
+        with mock.patch.object(ops_mod, "_run_jobs", return_value=(1, "", "missing")):
+            self.assertEqual(ops_mod.scheduled_jobs(now, "Linux"), [])
+
+    def test_systemd_table_fallback_uses_timer_column_after_variable_left(self):
+        now = datetime.datetime(2017, 2, 26, 17, 55, 42, tzinfo=datetime.timezone(datetime.timedelta(hours=-5)))
+        sample = "NEXT                         LEFT          LAST                         PASSED     UNIT                         ACTIVATES\n-                            -             Thu 2017-02-23 13:40:29 EST  3 days ago ureadahead-stop.timer        ureadahead-stop.service\nSun 2017-02-26 18:55:42 EST  1min 14s left Thu 2017-02-23 13:54:44 EST  3 days ago systemd-tmpfiles-clean.timer systemd-tmpfiles-clean.service\nSun 2017-02-26 20:37:16 EST  1h 42min left Sun 2017-02-26 11:56:36 EST  6h ago     apt-daily.timer              apt-daily.service\n"
+        with mock.patch.object(ops_mod, "_run_jobs", side_effect=[(1, "", "unsupported json"), (0, sample, "")]):
+            self.assertEqual(ops_mod.scheduled_jobs(now, "Linux"), [{"name": "systemd-tmpfiles-clean.timer", "in_hours": 1.0, "source": "systemd"}, {"name": "apt-daily.timer", "in_hours": 2.69, "source": "systemd"}])
 
 
 class TokensTests(unittest.TestCase):

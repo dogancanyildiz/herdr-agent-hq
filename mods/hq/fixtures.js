@@ -16,7 +16,7 @@ const demoAgents = [
   ["claude-code", "working", "Lead", "Ops", "demo-ops"], ["codex", "working", "Monitor", "Ops", "demo-ops-build"],
   ["cursor", "working", "Lead", "Design", "demo-design"], ["antigravity", "done", "Review", "Lounge", "demo-development"],
   ["claude-code", "working", "Helper", "acme-api", "demo-acme-api", "demo-codex-acme"],
-].map(([app, status, role, space_name, space, address]) => ({ app, status, tab_name: app, pane_name: role, title: role, space_name, space, address: `demo:${address ?? `${app}:${space}`}` }));
+].map(([app, status, role, space_name, space, address]) => ({ app, status, status_wait_ms: status === "idle" ? 180_000 : status === "blocked" ? 90_000 : 0, tab_name: app, pane_name: role, title: role, space_name, space, address: `demo:${address ?? `${app}:${space}`}` }));
 const demoTerminals = demoAgents.map((a) => ({ address: a.address, parent: a.pane_name === "Helper" ? "demo:codex:demo-acme-api" : null, labels: { "org.role": a.pane_name, "hq.msg.from": "demo:codex:demo-acme-api", "hq.msg.at": -120_000 } }));
 
 export const FIXTURES = {
@@ -133,8 +133,7 @@ export const FIXTURES = {
         facts: [["yük", "0,4"], ["çalışma süresi", "41 gün"], ["ajan", "0"], ["herdr-core", "0.1.22"]],
         history: Array.from({ length: 48 }, (_, i) => ((i >= 30 && i <= 32) || i >= 44 ? "warn" : "ok")) },
     ],
-    deploys: Array.from({ length: 48 }, (_, i) => (i === 12 || i === 35 ? 1 : 0)),
     alerts: [{ machine: "build-01", level: "warn", text: "disk %81, eşik %80" }],
-    jobs: [{ name: "Backup check", in_hours: 3 }, { name: "Certificate expiry", in_hours: 9 }, { name: "Disk cleanup", in_hours: 14 }, { name: "Security update", in_hours: 21 }],
+    jobs: [{ name: "daily-backup", in_hours: 3.25, source: "launchagent" }, { name: "workspace-cleanup", in_hours: 9, source: "cron" }, { name: "system-maintenance.timer", in_hours: 14.5, source: "systemd" }],
   },
 };

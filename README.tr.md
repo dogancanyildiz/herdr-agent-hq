@@ -15,7 +15,7 @@ Herdr Agent HQ, kodlama ajanlarını piksel sanatlı bir ofiste gösteren; kota,
 | Kullanım | Claude, Codex ve Antigravity kota pencereleri ve tahminleri; ayrıca proje, gün ve modele göre token ve tahmini API liste fiyatı maliyetleri. |
 | Tasarruf | [rtk](https://github.com/rtk-ai/rtk) ile komut ve ajan bazında kurtarılan tokenlar. |
 | Skillshare | Beceri dağıtımı, ajanlarda kurulu beceriler ve bağlam maliyetleri. |
-| Ops | Bağlı makinelerde CPU, bellek, disk, yakın geçmiş ve ajanlar. |
+| Ops | Bağlı makinelerde CPU, bellek, disk ve ajanlar; ayrıca 24 saat içinde çalışacak yerel zamanlanmış işler. |
 
 Üst çubuk etkin deponun dalını, uzak dalını, gönderilecek/alınacak commit sayısını, çalışma ağacı değişikliklerini ve worktree sayısını gösterir. Ekran görüntüleri: [kullanım](docs/screens/usage.png), [tasarruf](docs/screens/savings.png), [beceriler](docs/screens/skillshare.png), [ops](docs/screens/ops.png).
 
@@ -86,7 +86,7 @@ Gönderen ajanı ve mesaj zamanını gönderimden önce alıcı terminaline etik
 
 ```sh
 herdr-app check mods/hq
-node --test 'mods/hq/*.test.mjs'
+node --test 'mods/**/*.test.mjs'
 (cd mods/hq/helpers && python3 -I -m unittest)
 ```
 

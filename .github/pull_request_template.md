@@ -1,7 +1,7 @@
 ## What changed?
 
 ## Checks
-- [ ] `node --test 'mods/hq/*.test.mjs'`
+- [ ] `node --test 'mods/**/*.test.mjs'`
 - [ ] `(cd mods/hq/helpers && python3 -I -m unittest)`
 - [ ] `herdr-app check mods/hq`
 - [ ] UI text uses `t()` and translations are updated

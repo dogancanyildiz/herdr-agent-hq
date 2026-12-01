@@ -9,7 +9,7 @@ Install the Herdr desktop app and Python 3, clone the repository, and run `./ins
 Before opening a pull request, run:
 
 ```sh
-node --test 'mods/hq/*.test.mjs'
+node --test 'mods/**/*.test.mjs'
 (cd mods/hq/helpers && python3 -I -m unittest)
 herdr-app check mods/hq
 ```

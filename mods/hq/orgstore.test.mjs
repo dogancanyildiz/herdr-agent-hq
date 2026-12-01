@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addDepartment, removeDepartment, moveSpace, slug, emptyStore, reorderDepartments, departmentOrder } from "./orgstore.js";
+import { addDepartment, removeDepartment, moveSpace, slug, emptyStore, reorderDepartments, departmentOrder, labelledAgents } from "./orgstore.js";
 import { buildOrg, mergeConfig } from "./org.js";
 
 test("adding a department gives it a slug id and ignores blanks, duplicates and built-in names", () => {
@@ -92,4 +92,17 @@ test("an added department with nothing in it is still listed", () => {
   const room = buildOrg({ spaces: [space("sp", "Tasarım")], agents: [], terminals: [], config: { departments: [{ id: "tasarim", name: "Tasarım" }], assign: { sp: "tasarim" } } })
     .zones.find((z) => z.id === "dept:tasarim");
   assert.deepEqual(room.seats, [], "an empty department room offers no desk until someone works there");
+});
+
+test("org.dept labels pin a project: a drop only takes effect once they are cleared", () => {
+  const spaces = [space("sk", "kenet")];
+  const agents = [{ address: "a1", space: "sk", space_name: "kenet", app: "claude-code", status: "idle" }, { address: "a2", space: "sk", space_name: "kenet", app: "codex", status: "idle" }];
+  const labelled = [{ address: "a1", labels: { "org.dept": "development" } }, { address: "a2", labels: {} }];
+  const store = moveSpace(emptyStore(), "sk", "ops", "development");
+  const deptOf = (terminals) => buildOrg({ spaces, agents, terminals, config: store }).zones.find((z) => z.seats.some((s) => s.agent?.address === "a1"))?.dept;
+  assert.equal(deptOf(labelled), "development", "the label wins over the assignment (the reported no-op)");
+  assert.deepEqual(labelledAgents("sk", agents, labelled), ["a1"]);
+  assert.deepEqual(labelledAgents("other", agents, labelled), []);
+  assert.deepEqual(labelledAgents("sk", agents, [{ address: "a1", labels: { "org.project": "x" } }]), ["a1"]);
+  assert.equal(deptOf([{ address: "a1", labels: {} }, { address: "a2", labels: {} }]), "ops", "labels cleared: the project moves");
 });

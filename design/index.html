@@ -125,6 +125,13 @@
   .zone .stations{position:absolute;left:0;top:30px;right:0}
   .zone.dept .stations{left:12px;top:42px;right:12px}
   .dec{position:absolute}
+  .zone.meet .stations{left:0;right:0;top:30px}
+  .room{position:relative;height:180px;width:100%;flex:none}
+  .room .board{position:absolute;left:40px;right:40px;top:0;height:64px;background:#d9d7ce;border-top:4px solid #5a6673;color:#10141c;padding:8px 10px;font-size:11px}
+  .room .board b{display:block}.room .board span{color:#3a4250;font-size:10px}
+  .room .board u{position:absolute;right:20px;top:10px;width:74px;height:42px;background:linear-gradient(90deg,var(--yellow) 0 20px,transparent 20px 26px,var(--pink) 26px 46px,transparent 46px 52px,var(--green) 52px)}
+  .room i{position:absolute;width:18px;height:10px;background:#5a6673}
+  .room .table{position:absolute;left:90px;top:118px;height:22px;background:linear-gradient(#d4a57c 0 4px,#b08968 4px)}
   .dec.plant{background:linear-gradient(var(--green) 0 59%,#b08968 59%);clip-path:polygon(0 0,100% 0,100% 59%,80% 59%,80% 100%,20% 100%,20% 59%,0 59%)}
   .dec.coffee{background:linear-gradient(transparent 0 25%,#1b1f29 25% 41%,#5a6673 41% 80%,#7f5f48 80%)}
   .dec.couch,.dec.couch2{background:linear-gradient(#9a86cc 0 37%,#7f6bb0 37%)}
@@ -294,7 +301,7 @@
         </div>
         <div class="floorarea" id="office"></div>
       </div></div>
-      <p class="note">Tek açık ofis: kenar çubuğundaki ilk bölüm katın tam ortasında, diğerleri sırayla solda, sağda, üstte, altta ve köşelerde çevresine dizilir; dar pencerede kanatlar merkezin altına iner. Kutu yok: tek parke zemin; bölümü tabelası, masalarının altındaki basamaklı halı ve kendine özgü köşesi (Development kafeterya, Ops NOC, Siber Güvenlik kasa ve kamera) tanıtır. Projeler bölümün çevresine küme küme yayılır. Bir projeyi (tabelasından) sürükleyip başka bölümün alanına bırakmak onu o bölüme taşır; Esc ya da boş zemine bırakmak iptal eder. Bölüm sırası kenar çubuğunda başlık sürüklenerek değişir. Taçlı ve sarı plakalı masa orkestrasyon şefi. Her projede kimsenin tutmadığı Frontend, Backend ve Docs için boş masa, sonda bir + masası durur; + masası Test, DevOps, İnceleme gibi diğer rolleri önerir. Boş masaya tıklayınca o rolle ajan açılır. Masanın altındaki küçük figürler alt ajanlar. Monitör rengi durumu gösterir.</p>
+      <p class="note">Tek açık ofis: kenar çubuğundaki ilk bölüm katın tam ortasında, diğerleri sırayla solda, sağda, üstte, altta ve köşelerde çevresine dizilir; dar pencerede kanatlar merkezin altına iner. Kutu yok: tek parke zemin; bölümü tabelası, masalarının altındaki basamaklı halı ve kendine özgü köşesi (Ops NOC, Siber Güvenlik kasa ve kamera) tanıtır. Katın en üstünde, duvarın hemen altında boydan boya toplantı odası (uzun beyaz tahta, uzun masa ve sandalyeler, iki uçta çiçek); en altta boydan boya mola alanı (koltuk, sehpa, kahve makinesi, su sebili). Development, ikisinin arasındaki alanın tam ortasındadır. Projeler bölümün çevresine küme küme yayılır. Bir projeyi (tabelasından) sürükleyip başka bölümün alanına bırakmak onu o bölüme taşır; Esc ya da boş zemine bırakmak iptal eder. Bölüm sırası kenar çubuğunda başlık sürüklenerek değişir. Taçlı ve sarı plakalı masa orkestrasyon şefi. Her projede kimsenin tutmadığı Frontend, Backend ve Docs için boş masa, sonda bir + masası durur; + masası Test, DevOps, İnceleme gibi diğer rolleri önerir. Boş masaya tıklayınca o rolle ajan açılır. Masanın altındaki küçük figürler alt ajanlar. Monitör rengi durumu gösterir.</p>
     </div>
 
     <!-- KULLANIM -->
@@ -414,8 +421,11 @@ const f=c=>`<div class="furn ${c}"></div>`;
 const rack=(n,l,c)=>`<div class="rack"><u style="--l:${c}"><i></i><i></i><i></i><i></i><i></i><i></i></u><span>${n}</span><span class="cap">${l}</span></div>`;
 // Positions come straight from mods/hq/floorlayout.js (layoutFloor at 1100 px): Development in the exact middle, Ops (left
 // wing), Siber Güvenlik (right wing); projects ring their department, decor corners per theme.
-const L={"height":1266,"zones":[{"id":"dept:development","kind":"dept","dept":"development","x":423,"y":536,"width":254,"height":194},{"id":"dept:ops","kind":"dept","dept":"ops","x":20,"y":536,"width":360,"height":194},{"id":"dept:siber","kind":"dept","dept":"siber","x":826,"y":536,"width":254,"height":194},{"id":"acme-api","kind":"project","dept":"development","x":382,"y":208,"width":336,"height":310},{"id":"docs-site","kind":"project","dept":"ops","x":28,"y":208,"width":336,"height":310},{"id":"pentest","kind":"project","dept":"siber","x":628,"y":20,"width":452,"height":170},{"id":"web-shop","kind":"project","dept":"development","x":382,"y":884,"width":336,"height":310},{"id":"party-game","kind":"project","dept":"development","x":736,"y":208,"width":336,"height":310},{"id":"shared","kind":"shared","dept":"shared","x":174,"y":20,"width":220,"height":170},{"id":"meeting","kind":"shared","dept":"shared","x":28,"y":852,"width":336,"height":170}],"decor":[["whiteboard",447,748,92,64],["coffee",549,750,34,62],["mugtable",593,778,60,34],["couch",447,828,96,38],["plant",553,822,26,44],["nocsign",20,790,56,22],["monitorwall",86,748,120,64],["cabletray",20,822,120,12],["vault",826,756,64,72],["codewall",900,764,96,64],["cctv",1006,748,30,80],["shield",1046,788,34,40],["stripe",826,838,140,12],["couch",412,152,96,38],["cooler",518,136,22,54],["coffeetable",550,164,60,26],["plant",695,536,26,44],["plant",403,748,26,44],["plant",671,790,26,44],["plant",338,1040,26,44]]};
+const L={"height":1366,"zones":[{"id":"dept:development","kind":"dept","dept":"development","x":423,"y":606,"width":254,"height":194},{"id":"dept:ops","kind":"dept","dept":"ops","x":20,"y":606,"width":360,"height":194},{"id":"dept:siber","kind":"dept","dept":"siber","x":826,"y":606,"width":254,"height":194},{"id":"acme-api","kind":"project","dept":"development","x":382,"y":278,"width":336,"height":310},{"id":"docs-site","kind":"project","dept":"ops","x":28,"y":278,"width":336,"height":310},{"id":"pentest","kind":"project","dept":"siber","x":628,"y":938,"width":452,"height":170},{"id":"web-shop","kind":"project","dept":"development","x":274,"y":818,"width":336,"height":310},{"id":"party-game","kind":"project","dept":"development","x":736,"y":278,"width":336,"height":310},{"id":"meeting","kind":"shared","dept":"shared","x":20,"y":20,"width":1060,"height":210},{"id":"shared","kind":"shared","dept":"shared","x":20,"y":1176,"width":800,"height":170}],"decor":[["nocsign",20,860,56,22],["monitorwall",86,818,120,64],["cabletray",20,892,120,12],["vault",826,826,64,72],["codewall",900,834,96,64],["cctv",1006,818,30,80],["shield",1046,858,34,40],["stripe",826,908,140,12],["plant",628,818,26,44],["plant",782,606,26,44],["plant",230,818,26,44],["couch",838,1308,96,38],["coffeetable",944,1320,60,26],["coffee",1014,1284,34,62],["cooler",1058,1292,22,54]]};
 const at=(id)=>L.zones.find(z=>z.id===id);
+// Meeting room band across the top: long whiteboard on the wall, long table with chairs, a plant at each end.
+const meeting=(w)=>{const tw=w-180,n=Math.max(2,Math.min(12,Math.floor(tw/80))),st=tw/n;let ch='';for(let i=0;i<n;i++){const x=Math.round(90+st*i+st/2-9);ch+=`<i style="left:${x}px;top:104px"></i><i style="left:${x}px;top:144px"></i>`;}
+  return `<div class="room"><div class="board"><b>Şefler burada buluşur</b><span>devir, karar, inceleme</span><u></u></div>${ch}<div class="table" style="width:${tw}px"></div><div class="dec plant" style="left:0;top:136px;width:26px;height:44px"></div><div class="dec plant" style="left:${w-26}px;top:136px;width:26px;height:44px"></div></div>`;};
 const place=(id,cls,color,name,kind,body)=>{const r=at(id);return `<div class="zone ${cls}" style="--z:${color};left:${r.x}px;top:${r.y}px;width:${r.width}px;height:${r.height}px"><div class="sign">${name}${kind?`<small>${kind}</small>`:''}</div><div class="stations">${body}</div></div>`;};
 $('office').style.height=L.height+'px';
 $('office').innerHTML=[
@@ -432,7 +442,7 @@ $('office').innerHTML=[
   place('docs-site','proj','var(--green)','docs-site','', ws('Şef','Claude · Sonnet','idle',26,{lead:1})+open()),
   place('pentest','proj','var(--red)','pentest','', open()),
   place('shared','','var(--teal)','Ortak alan','mola · inceleme', ws('Mola','Antigravity','done',44,{k:'agy',stand:1})+ws('İnceleme','Claude · Opus','idle',9,{stand:1})),
-  place('meeting','','var(--teal)','Toplantı','', f('table')+f('plant')),
+  place('meeting','meet','var(--teal)','Toplantı','şefler burada buluşur', meeting(at('meeting').width)),
 ].join('');
 
 // ---------- sidebar ----------

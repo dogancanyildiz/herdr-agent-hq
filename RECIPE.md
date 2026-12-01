@@ -93,16 +93,19 @@ beyond the centre's rug, leaving room for its clusters. The floor grows up and d
 centre in the middle. Narrow floor: each wing stacks below everything so far behind a 48px corridor.
 Placement cost is horizontal distance + 1.6 × vertical, so the width fills first. Then each department's decor corner goes under its desks, and projects are placed round
 robin, one per department per round, at the free spot nearest their department. A spot nearer another department's desks or decor
-than to anything of its own is a last resort. Boxes keep 18px apart. The lounge (with its sofa, water
-cooler and coffee table) and the meeting room take the ring gap nearest the centre that does not grow
-the floor (narrow: the highest free gap), then up to four plants fill leftover gaps at least 200px
-apart. A cluster is a 30px sign row plus one 140px row per desk row
+than to anything of its own is a last resort. Boxes keep 18px apart. Up to four plants fill leftover
+gaps at least 200px apart. Two full-width bands frame this work area, 48px away: the meeting room
+across the top, right under the wall (210px: sign, a long whiteboard on the wall with the "leads meet
+here" note, kanban stickies and scribbles, a long table with up to 12 chairs a side, a plant at each end;
+drawn by `meetingRoom` in `decor.js`), and the lounge across the bottom (its standing figures, then
+couch, coffee table, coffee machine with steam and water cooler at the right end). On the wide floor the
+centre department sits exactly in the middle of the area between the two bands. A cluster is a 30px sign row plus one 140px row per desk row
 (116px per desk across; ≤4 items in one row, ≤9 three per row, more four). A department adds 12px of
 rug: two overlapping `16`-alpha rectangles in its colour, so the corners read stepped. Its sign is 12px
 with the kind label; a project's sign is 10px with its department and meta. Decor themes live in
 `floorthemes.js` (one keyword table, EN and TR; short keys match whole words), and each item is drawn in
-`decor.js` in its fixed box, without ids: Development a cafeteria (whiteboard with stickies, coffee
-machine with rising steam, mug table, couch, plant); Ops a NOC sign, monitoring wall and cable tray
+`decor.js` in its fixed box, without ids: Development none beside it (its whiteboard, table and plants
+are the meeting room, its coffee the lounge); Ops a NOC sign, monitoring wall and cable tray
 beside its server racks; security a vault door, a terminal wall cycling green code (`.frames`), a CCTV
 pole with a blinking LED, a shield and a yellow/black restricted stripe; design an easel, palette and
 mood board; sales a bell and target board; support a headset desk and ticket board; HR a bookshelf and
@@ -110,7 +113,10 @@ plant wall; data a chart wall; anything else a generic office (bookshelf, plant,
 are cached by zone ids, sizes, order and width. Drag a project cluster (4px threshold) onto another
 department's rug, decor corner or one of its projects: the cluster follows the pointer, the target's rug
 lights up (`40` alpha, accent sign edge) and the drop calls `moveSpace`; Esc or empty floor cancels;
-demo mode never writes. A seated desk is 104×124px: chair `#5a6673`, monitor 36×26 with a 4px frame and
+demo mode never writes. The drag listeners sit on the view's root and work from window `position` only
+(the press gives the floor's window origin); a window listener's `local_position` is measured from its
+own element, not the floor area. Agents of the dropped space that carry `org.dept`/`org.project` labels
+would keep it in place, so the drop also stamps `hq.relabel` and the nav copy clears those labels. A seated desk is 104×124px: chair `#5a6673`, monitor 36×26 with a 4px frame and
 three status-coloured code lines, desk `#b08968` / top `#d4a57c` / legs `#7f5f48`, the agent figure
 36px tall, a name plate (role in caps, then name), a 4px context bar under it (green/yellow/red) and up to
 four 7×9 teal squares for sub-agents. Standing figures (lounge) are 70×104. Leads get a 14×6 yellow pixel
@@ -268,7 +274,7 @@ with fixtures.
 | `hq.org` | sidebar, move popup | `{departments, assign}` |
 | `hq.brand`, `hq.range`, `hq.lang`, `hq.langPromptDismissed`, `hq.demo` | UI | person's choices |
 | `hq.voice` | voice | `{terminal, started, wav, pid, status}` |
-| `hq.voiceReq`, `hq.demoReq`, `hq.move` | any copy | stamped requests `{..., at}` run by the nav copy |
+| `hq.voiceReq`, `hq.demoReq`, `hq.move`, `hq.relabel` | any copy | stamped requests `{..., at}` run by the nav copy (`hq.relabel`: `{terminals}` whose org.dept/org.project labels to clear after a floor drop) |
 | `sidebar.width` | brand | width before collapsing |
 
 `localStorage`: `hq.ops.hist` (48 history marks and 60 CPU minutes per machine), `hq.lastOkAt`; in

@@ -6,7 +6,7 @@ import { ITEM_SIZE, LOUNGE, themeOf } from "./floorthemes.js";
 export const MARGIN = 20, GAP = 18, CORRIDOR = 48;
 export const SIGN_H = 30;
 const ITEM_W = 116, ROW_H = 140, RUG_PAD = 12, DECOR_GAP = 10, DECOR_ROW = 300;
-const FILLERS = 4;
+const FILLERS = 4, MEETING_H = 210; // meeting band: sign row, long whiteboard, long table with chairs
 
 // Things a cluster draws inline besides its seats (see clusterBody in floor.js).
 const extras = (z) => z.id === "meeting" ? 3 : 0;
@@ -83,7 +83,7 @@ function packer(W, minY) {
 
 // Fill the width before growing tall: vertical distance costs more than horizontal.
 const dist = (r, t) => { const c = centre(r); return Math.abs(c.x - t.x) + 1.6 * Math.abs(c.y - t.y); };
-// Gap filling (lounge, meeting, plants) on the wide floor: plain distance to the centre.
+// Filler plants on the wide floor: plain distance to the centre.
 const ringDist = (r, t) => { const c = centre(r); return Math.hypot(c.x - t.x, c.y - t.y); };
 // Wing slots around the centre in sidebar order: sides, then above/below, then the corners; then a wider ring.
 const SLOTS = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
@@ -175,17 +175,6 @@ export function layoutFloor(model, order, width) {
     });
   }
 
-  // 4. Lounge and meeting room take the highest free gaps; the lounge brings its sofa corner.
-  for (const z of zones.filter((v) => v.kind === "shared")) {
-    const s = clusterSize(z), set = z.id === "shared" ? decorSet(LOUNGE.items) : null;
-    const w = s.width + (set ? GAP + set.width : 0), h = Math.max(s.height, set?.height ?? 0);
-    // Wide: the nearest ring gap that does not grow the floor; narrow: the highest free gap.
-    const inBox = (c) => c.y >= topEdge() && c.y + c.height <= bottom();
-    const r = pk.add(pk.place(w, h, wide ? (c) => ringDist(c, mid) + (inBox(c) ? 0 : 1e5) : (c) => 3 * c.y + Math.abs(centre(c).x - W / 2) * 0.2));
-    zonesOut.push({ id: z.id, kind: "shared", dept: "shared", x: r.x, y: r.y, width: s.width, height: s.height, pad: 0, perRow: s.perRow });
-    if (set) for (const it of set.items) decorations.push({ kind: it.kind, dept: "shared", x: r.x + s.width + GAP + it.x, y: r.y + h - set.height + it.y, width: it.width, height: it.height });
-  }
-
   // 5. Plants in leftover gaps (never outside the floor's current contents).
   for (let i = 0; i < FILLERS; i++) {
     const [w, h] = ITEM_SIZE.plant, floorEnd = bottom(), floorTop = topEdge();
@@ -198,12 +187,24 @@ export function layoutFloor(model, order, width) {
     decorations.push({ kind: "plant", dept: null, x: r.x, y: r.y, width: w, height: h });
   }
 
-  // Wide: grow the floor in both directions so the centre department sits exactly in the middle.
-  let height = bottom() + MARGIN;
-  if (wide && pk.placed.length) {
-    const half = Math.max(mid.y - topEdge(), bottom() - mid.y), shift = Math.round(MARGIN + half - mid.y);
-    for (const r of [...zonesOut, ...decorations, ...sets]) r.y += shift;
-    height = Math.round(2 * (MARGIN + half));
+  // Work area: wide, it grows in both directions so the centre department sits exactly in its middle.
+  const any = pk.placed.length > 0;
+  const half = any ? Math.max(mid.y - topEdge(), bottom() - mid.y) : 0;
+  const top0 = !any ? MARGIN : wide ? mid.y - half : topEdge(), bottom0 = !any ? MARGIN : wide ? mid.y + half : bottom();
+
+  // Meeting room across the top (right under the wall), lounge across the bottom; the work area between.
+  const meeting = zones.find((v) => v.id === "meeting"), lounge = zones.find((v) => v.id === "shared"), bandW = W - 2 * MARGIN;
+  const shift = Math.round(MARGIN + (meeting ? MEETING_H + CORRIDOR : 0) - top0);
+  for (const r of [...zonesOut, ...decorations, ...sets]) r.y += shift;
+  if (meeting) zonesOut.push({ id: meeting.id, kind: "shared", dept: "shared", x: MARGIN, y: MARGIN, width: bandW, height: MEETING_H, pad: 0, perRow: 1 });
+  let height = Math.round(bottom0 + shift) + MARGIN;
+  if (lounge) {
+    const set = decorSet(LOUNGE.items), seatsW = bandW - set.width - GAP, y = Math.round(bottom0 + shift) + CORRIDOR;
+    const perRow = Math.max(1, Math.floor((seatsW + 12) / ITEM_W)), rows = Math.max(1, Math.ceil((lounge.seats?.length ?? 0) / perRow));
+    const h = Math.max(SIGN_H + rows * ROW_H, SIGN_H + set.height);
+    zonesOut.push({ id: lounge.id, kind: "shared", dept: "shared", x: MARGIN, y, width: seatsW, height: h, pad: 0, perRow });
+    for (const it of set.items) decorations.push({ kind: it.kind, dept: "shared", x: MARGIN + seatsW + GAP + it.x, y: y + h - set.height + it.y, width: it.width, height: it.height });
+    height = y + h + MARGIN;
   }
   const value = { width: W, height, wide, zones: zonesOut, decorations, sets };
   cache.key = key; cache.value = value;

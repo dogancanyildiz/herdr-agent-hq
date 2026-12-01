@@ -78,3 +78,13 @@ export function moveSpace(store, spaceId, deptId, natural) {
   if (!deptId || deptId === natural) delete assign[spaceId]; else assign[spaceId] = deptId;
   return { ...s, assign };
 }
+
+/**
+ * Agents in `spaceId` whose `org.dept` / `org.project` labels override where their space is filed. A space
+ * moved on the floor only moves them once these labels are cleared.
+ */
+export function labelledAgents(spaceId, agents, terminals) {
+  const labels = new Map((terminals ?? []).map((t) => [t.address, t.labels ?? {}]));
+  return (agents ?? []).filter((a) => a.space === spaceId)
+    .map((a) => a.address).filter((addr) => labels.get(addr)?.["org.dept"] || labels.get(addr)?.["org.project"]);
+}

@@ -8,9 +8,9 @@ import {
 } from "herdr";
 import { P, STATUS, heat, num, pct, data, page, bar, cap, weeklyOf } from "./kit.js";
 import { bindOrg, org, orgSources, naturalDept } from "./org.js";
-import { departmentOrder, moveSpace } from "./orgstore.js";
+import { departmentOrder, moveSpace, labelledAgents } from "./orgstore.js";
 import { layoutFloor, zoneAt, dropDecision, SIGN_H } from "./floorlayout.js";
-import { decorItem } from "./decor.js";
+import { decorItem, meetingRoom } from "./decor.js";
 import { show } from "./nav.js";
 import { speciesOf, mood, duckMood, duckWidth } from "./pets.js";
 import { floorWaitMs } from "./floor-wait.js";
@@ -169,21 +169,6 @@ function workstation(seat, zone, idx, peer, waits) {
   return root;
 }
 
-function furn(kind) {
-  if (kind === "plant") {
-    return div().relative().flex_none().w(26).h(44).mb(28)
-      .child(div().w(26).h(26).bg(P.green))
-      .child(div().absolute().left(5).top(26).w(16).h(18).bg("#b08968"));
-  }
-  if (kind === "table") {
-    return div().relative().flex_none().w(120).h(38).mb(28)
-      .child(div().w(120).h(14).bg("#b08968").child(div().w_full().h(4).bg("#d4a57c")))
-      .child(div().absolute().left(12).top(14).w(6).h(24).bg("#7f5f48"))
-      .child(div().absolute().right(12).top(14).w(6).h(24).bg("#7f5f48"));
-  }
-  return div();
-}
-
 function rack(r) {
   const led = r.level === "warn" || r.level === "hot" ? P.yellow : P.green;
   const rows = Array.from({ length: 6 }, (_, i) => {
@@ -256,15 +241,8 @@ function wall(counts, quota, rtk) {
 // under its desks (cross-shaped, so the corners read soft); the drop target's rug lights up while dragging.
 function cluster(zone, rect, deptName, peers, waits, target) {
   const stations = [];
-  if (zone.id === "meeting") {
-    stations.push(furn("table"), furn("plant"));
-    stations.push(v_flex().text_color(P.dim).self_center()
-      .child(t("floor.meetingHeading"))
-      .child(t("floor.meetingSubheading")));
-  } else {
-    for (const [i, seat] of zone.seats.entries()) stations.push(workstation(seat, zone, i, peers.get(seat.agent?.address), waits));
-    for (const r of zone.racks ?? []) stations.push(rack(r));
-  }
+  for (const [i, seat] of zone.seats.entries()) stations.push(workstation(seat, zone, i, peers.get(seat.agent?.address), waits));
+  for (const r of zone.racks ?? []) stations.push(rack(r));
 
   const kindLabel = zone.kind === "dept" ? t("org.department") : zone.kind === "project" ? (deptName ? `${t("org.project")} · ${deptName}` : t("org.project")) : zone.id === "shared" ? t("org.breakReview") : t("org.shared");
   const zoneName = zone.id === "dept:development" ? t("org.development") : zone.id === "dept:ops" ? t("org.ops") : zone.id === "shared" ? t("org.shared") : zone.id === "meeting" ? t("floor.meeting") : zone.name;
@@ -289,8 +267,11 @@ function cluster(zone, rect, deptName, peers, waits, target) {
         .child(div().child(upper(zoneName)))
         .when(dept, (el) => el.child(div().text_size(10).opacity(0.75).child(kindLabel))))
       .child(div().min_w(0).truncate().text_size(10).text_color(P.dim).child(dept ? meta : [deptName, meta].filter(Boolean).join(" · "))))
-    .child(h_flex().absolute().left(pad).top(pad + SIGN_H).w(w - 2 * pad).flex_wrap().gap_y(16).gap_x(12).items_end()
-      .children(stations.filter(Boolean)));
+    .child(zone.id === "meeting"
+      // The meeting room is one band: long whiteboard on the wall, long table with chairs, plants.
+      ? div().absolute().left(0).top(SIGN_H).child(meetingRoom(w, h - SIGN_H, t("floor.meetingHeading"), t("floor.meetingSubheading")))
+      : h_flex().absolute().left(pad).top(pad + SIGN_H).w(w - 2 * pad).flex_wrap().gap_y(16).gap_x(12).items_end()
+        .children(stations.filter(Boolean)));
 }
 
 // Plank floor: seams every 40 px with staggered butt joints; low contrast on the Ayu background.
@@ -332,11 +313,18 @@ export default class Floor {
   zoom() { return Number(settings()?.zoom) > 0 ? Number(settings().zoom) : 1; }
 
   // Drag a project cluster (pattern from hq-tabs): press, 4 px threshold, follow, drop on a department.
+  // Floor coordinates come from window positions only: the press gives the floor's window origin (pointer
+  // minus its offset inside the cluster minus the cluster's place), every move maps through it. Window
+  // listeners' own `local_position` is not used: its box is not the floor area.
+  // shortcut: scrolling the page while holding a cluster shifts the origin; re-press to correct.
   startDrag(e, r, cx) {
     if (shared("hq.demo") === true || !e.local_position) return;
     cx.stop_propagation();
-    const z = this.zoom();
-    this.drag = { id: r.id, ox: e.local_position.x / z, oy: e.local_position.y / z, sx: e.position.x, sy: e.position.y, moved: false, target: null };
+    const z = this.zoom(), ox = e.local_position.x / z, oy = e.local_position.y / z;
+    this.drag = {
+      id: r.id, ox, oy, sx: e.position.x, sy: e.position.y, moved: false, target: null,
+      origin: { x: e.position.x / z - ox - r.x, y: e.position.y / z - oy - r.y },
+    };
     this.handle?.focus();
   }
 
@@ -347,7 +335,7 @@ export default class Floor {
     if (!d.moved && Math.hypot(e.position.x - d.sx, e.position.y - d.sy) < 4) return;
     const z = this.zoom();
     d.moved = true;
-    d.px = e.local_position.x / z; d.py = e.local_position.y / z;
+    d.px = e.position.x / z - d.origin.x; d.py = e.position.y / z - d.origin.y;
     d.target = zoneAt(this.layout, d.px, d.py, d.id);
     cx.notify();
   }
@@ -359,7 +347,13 @@ export default class Floor {
     const project = this.layoutZones?.find((z) => z.id === d.id);
     const dept = d.moved ? dropDecision({ project, target: d.target, layout: this.layout, demo: shared("hq.demo") === true }) : null;
     const space = dept && spaces().find((s) => s.id === project.space);
-    if (space) setShared("hq.org", moveSpace(shared("hq.org"), space.id, dept, naturalDept(space)));
+    if (space) {
+      setShared("hq.org", moveSpace(shared("hq.org"), space.id, dept, naturalDept(space)));
+      // Agents labelled org.dept / org.project would keep the project where it was: clear those labels.
+      // The nav copy runs it (hq.relabel), like hq.move, so it survives this view.
+      const stale = labelledAgents(space.id, orgSources().agents, orgSources().terminals);
+      if (stale.length) setShared("hq.relabel", { terminals: stale, at: Date.now() });
+    }
     cx.notify();
   }
 
@@ -431,8 +425,6 @@ export default class Floor {
           .child(div().id("floor-area").relative().w(this.floorW).h(layout.height).bg("#121721")
             .when(Boolean(this.handle), (el) => el.track_focus(this.handle))
             .on_key_down((e, cx) => { if (this.drag && (e.key === "escape" || e.keystroke === "escape")) { cx.stop_propagation(); this.drag = null; cx.notify(); } })
-            .on_window_mouse_move((e, cx) => this.moveDrag(e, cx))
-            .on_window_mouse_up("left", (_e, cx) => this.endDrag(cx))
             .when(Boolean(drag?.moved), (el) => el.cursor_grabbing())
             .children(planks(this.floorW, layout.height))
             .children(layout.decorations.map(decorItem))
@@ -451,7 +443,10 @@ export default class Floor {
       ),
       div().text_color(P.dim).text_size(11).mt(10)
         .child(t("floor.description")),
-    );
+    )
+      // Drag listeners on the view's root, as hq-tabs does: they observe the whole window.
+      .on_window_mouse_move((e, cx) => this.moveDrag(e, cx))
+      .on_window_mouse_up("left", (_e, cx) => this.endDrag(cx));
   }
 }
 

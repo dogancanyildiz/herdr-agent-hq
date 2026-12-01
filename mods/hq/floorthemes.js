@@ -14,7 +14,7 @@ export const ITEM_SIZE = {
 };
 
 export const THEMES = [
-  { id: "development", keywords: ["development", "dev", "gelistirme", "yazilim", "engineering"], items: ["whiteboard", "coffee", "mugtable", "couch", "plant"] },
+  { id: "development", keywords: ["development", "dev", "gelistirme", "yazilim", "engineering"], items: [] }, // its whiteboard, table and plants live in the meeting room; coffee in the lounge
   { id: "ops", keywords: ["ops", "operations", "operasyon", "devops", "infra", "sre"], items: ["nocsign", "monitorwall", "cabletray"] },
   { id: "security", keywords: ["security", "cyber", "guvenlik", "siber", "sec", "infosec"], items: ["vault", "codewall", "cctv", "shield", "stripe"] },
   { id: "design", keywords: ["design", "tasarim", "ux", "ui", "art", "sanat"], items: ["easel", "palette", "moodboard"] },
@@ -24,7 +24,7 @@ export const THEMES = [
   { id: "data", keywords: ["data", "veri", "analytics", "analitik", "bi"], items: ["chartwall", "plant"] },
 ];
 export const OFFICE = { id: "office", keywords: [], items: ["bookshelf", "plant", "printer"] };
-export const LOUNGE = { id: "lounge", keywords: [], items: ["couch", "cooler", "coffeetable"] };
+export const LOUNGE = { id: "lounge", keywords: [], items: ["couch", "coffeetable", "coffee", "cooler"] };
 
 const fold = (s) => String(s ?? "").toLowerCase()
   .replace(/[ıİ]/g, "i").replace(/i̇/g, "i").replace(/ğ/g, "g").replace(/ü/g, "u")

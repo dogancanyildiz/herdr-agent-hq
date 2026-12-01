@@ -42,7 +42,9 @@ test("wide floor: the first department sits in the exact middle, the rest ring i
     const l = layoutFloor(ring, ids, w), z = byId(l), c = z["dept:development"];
     const cy = (r) => r.y + r.height / 2;
     assert.ok(l.wide);
-    assert.ok(Math.abs(cx(c) - w / 2) <= 1 && Math.abs(cy(c) - l.height / 2) <= 1, `centre off the middle at ${w}`);
+    // The middle of the work area between the meeting room (top) and the lounge (bottom).
+    const mid = (z.meeting.y + z.meeting.height + z.shared.y) / 2;
+    assert.ok(Math.abs(cx(c) - w / 2) <= 1 && Math.abs(cy(c) - mid) <= 1, `centre off the middle at ${w}`);
     const d = (id) => ({ dx: cx(z[`dept:${id}`]) - cx(c), dy: cy(z[`dept:${id}`]) - cy(c) });
     const side = (v) => Math.abs(v.dy) < c.height, column = (v) => Math.abs(v.dx) < c.width;
     assert.ok(d("ops").dx < 0 && side(d("ops")), "2nd: left");
@@ -53,9 +55,6 @@ test("wide floor: the first department sits in the exact middle, the rest ring i
     assert.ok(d("hr").dx < 0 && d("hr").dy < 0, "6th: top-left corner");
     assert.ok(d("data").dx > 0 && d("data").dy < 0, "7th: top-right corner");
     noOverlap(l);
-    const work = [...l.zones.filter((v) => v.kind !== "shared"), ...l.sets];
-    const lo = Math.min(...work.map((v) => v.y)), hi = Math.max(...work.map((v) => v.y + v.height));
-    for (const id of ["shared", "meeting"]) if (z[id]) assert.ok(z[id].y >= lo && z[id].y + z[id].height <= hi, `${id} grows the floor instead of filling a gap`);
     const dev = ["d0", "d1", "d2", "d3"].map((id) => z[id]);
     assert.ok(dev.some((p) => cy(p) < cy(c)) && dev.some((p) => cy(p) > cy(c)), "the centre's projects ring it (above and below)");
   }
@@ -71,7 +70,7 @@ test("projects spread around their own department and fill the width before grow
   const dev = ["d0", "d1", "d2", "d3", "d4", "d5", "d6"].map((id) => z[id]);
   assert.ok(dev.some((p) => cx(p) < cx(z["dept:development"])) && dev.some((p) => cx(p) > cx(z["dept:development"])), "left and right of the centre");
   assert.ok(z.shared && z.meeting, "lounge and meeting room are placed");
-  assert.ok(l.decorations.some((d) => d.dept === "shared" && d.kind === "couch"), "the lounge has its sofa corner");
+  assert.ok(l.decorations.some((d) => d.dept === "shared" && d.kind === "couch"), "the lounge has its sofa");
 });
 
 test("a crowded centre never settles next to an empty wing; filler plants stay inside the floor", () => {
@@ -93,6 +92,22 @@ test("sweep: at every width and crowding, each project is nearer its own departm
       ...Array.from({ length: m }, (_, i) => project(`o${i}`, "ops", 2)), ...Array.from({ length: m }, (_, i) => project(`h${i}`, "hr", 3))];
     const l = layoutFloor({ zones }, ["development", "ops", "sec", "hr"], w);
     for (const p of l.zones.filter((z) => z.kind === "project")) nearOwn(l, p.id);
+    noOverlap(l);
+  }
+});
+
+test("meeting room spans the top under the wall, the lounge spans the bottom, everything else between", () => {
+  for (const w of [560, 900, 1400, 1800]) {
+    const l = layoutFloor(model, order, w), z = byId(l);
+    assert.equal(z.meeting.y, MARGIN, `meeting at the top (${w})`);
+    assert.equal(z.meeting.width, w - 2 * MARGIN, "meeting spans the floor");
+    assert.equal(z.shared.y + z.shared.height, l.height - MARGIN, `lounge at the bottom (${w})`);
+    const work = [...l.zones.filter((v) => v.kind !== "shared"), ...l.decorations.filter((d) => d.dept !== "shared")];
+    for (const r of work) assert.ok(r.y >= z.meeting.y + z.meeting.height && r.y + r.height <= z.shared.y, `${r.id ?? r.kind} outside the work area (${w})`);
+    const loungeDecor = l.decorations.filter((d) => d.dept === "shared").map((d) => d.kind).sort();
+    assert.deepEqual(loungeDecor, ["coffee", "coffeetable", "cooler", "couch"]);
+    for (const d of l.decorations.filter((v) => v.dept === "shared")) assert.ok(d.y >= z.shared.y && d.x + d.width <= w - MARGIN, "lounge decor inside the band");
+    assert.ok(!l.decorations.some((d) => d.dept === "development"), "nothing left beside Development: its whiteboard, table and plants moved to the meeting room");
     noOverlap(l);
   }
 });

@@ -22,13 +22,22 @@ export function reorderDecision(drag, demo) {
 
 /**
  * A finished project-row drag in the sidebar: `{ kind: "reorder", dept, from, to, place }` inside its own
- * department, `{ kind: "move", space, dept }` onto another one, or null (demo, a click, no target, itself).
- * `drag` is { space, dept, moved, to: { dept, space?, after? } | null }.
+ * department, `{ kind: "move", space, dept, to?, place? }` onto another one, or null (demo, a click, no
+ * target, itself). `to`/`place` are set when the pointer is on a project row, so the project lands before
+ * or after that row; a header has neither and is appended. `drag` is
+ * { space, dept, moved, to: { dept, space?, after? } | null }.
  */
 export function projectDropDecision(drag, demo) {
   const to = drag?.to;
   if (demo || !drag?.moved || !drag.space || !to?.dept) return null;
-  if (to.dept !== drag.dept) return { kind: "move", space: drag.space, dept: to.dept };
+  if (to.dept !== drag.dept) {
+    const move = { kind: "move", space: drag.space, dept: to.dept };
+    if (to.space && to.space !== drag.space) {
+      move.to = to.space;
+      move.place = to.after ? "after" : "before";
+    }
+    return move;
+  }
   if (!to.space || to.space === drag.space) return null;
   return { kind: "reorder", dept: drag.dept, from: drag.space, to: to.space, place: to.after ? "after" : "before" };
 }

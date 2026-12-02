@@ -1030,6 +1030,107 @@ class SkillsLogTests(unittest.TestCase):
         self.assertFalse(any("check" in r["text"] for r in rows))  # yesterday
 
 
+class PluginTargetTests(unittest.TestCase):
+    def _state(self, home, plugin_id, text):
+        folder = os.path.join(home, ".local", "state", "skillshare", "plugins", plugin_id)
+        os.makedirs(folder)
+        with open(os.path.join(folder, "state.json"), "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def test_state_json_targets_and_version(self):
+        good = json.dumps({
+            "version": 1,
+            "bindings": {
+                "ponytail": {
+                    "claude": {"applied": {"binding": {"id": "x", "version": ""}}},
+                    "codex": {"applied": {"binding": {"id": "y", "version": "5.3.3"}}},
+                    "copilot": {"applied": {"binding": {"id": "z", "version": "5.3.3"}}},
+                    "antigravity-cli": {"applied": {"binding": {"id": "a"}}},
+                    "flag": {"applied": True},
+                    "bare": {"applied": {}},
+                    "cursor": {"pending": True},
+                    "weird": 1,
+                },
+                "other": "not-a-dict",
+            },
+        })
+        with tempfile.TemporaryDirectory() as home:
+            self._state(home, "good", good)
+            self._state(home, "bad", "{not json")
+            self._state(home, "odd", json.dumps({"bindings": []}))
+            self._state(home, "list", json.dumps([1, 2]))
+            with mock.patch.object(_common, "home", return_value=home), \
+                 mock.patch.object(_common, "run", return_value=(0, "✓ ponytail injected · x\n", "")) as run:
+                targets, version = _common.plugin_targets("ponytail")
+                other, _ = _common.plugin_targets("other")
+                self.assertEqual(rtk_mod.ponytail_agents_from_plugin(), targets)
+        self.assertEqual(targets, {"claude", "codex", "copilot", "antigravity-cli", "flag", "bare"})
+        self.assertEqual(other, set())
+        self.assertEqual(version, "5.3.3")
+        run.assert_not_called()
+
+    def test_missing_state_falls_back_to_plugin_list(self):
+        text = "✓ ponytail claude hooks\nponytail codex · skills\nsee ponytail docs\n"
+        with tempfile.TemporaryDirectory() as home, \
+             mock.patch.object(_common, "home", return_value=home), \
+             mock.patch.object(_common, "run", return_value=(0, text, "")) as run:
+            targets, version = _common.plugin_targets("ponytail")
+        self.assertEqual(targets, {"claude", "codex"})
+        self.assertIsNone(version)
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[0], ["skillshare", "plugin", "list", "-g"])
+
+    def test_update_notice_from_list_stderr(self):
+        def fake_run(argv, timeout=25, input_text=None):
+            if "status" in argv:
+                return 0, json.dumps({"skill_count": 0, "targets": []}), ""
+            if "--json" in argv and "list" in argv:
+                return 0, "[]", "Update available: 0.35.0 -> 0.36.1\n"
+            if "--version" in argv:
+                return 0, "skillshare 0.35.0\n", ""
+            return 0, "", ""
+
+        captured = []
+        with tempfile.TemporaryDirectory() as home:
+            self._state(home, "good", json.dumps({
+                "version": 1,
+                "bindings": {"ponytail": {"claude": {"applied": {"binding": {"version": "5.3.3"}}}}},
+            }))
+            with mock.patch.object(skills_mod, "which", return_value="skillshare"), \
+                 mock.patch.object(skills_mod, "home", return_value=home), \
+                 mock.patch.object(_common, "home", return_value=home), \
+                 mock.patch.object(skills_mod, "run", side_effect=fake_run), \
+                 mock.patch.object(_common, "run", return_value=(0, "", "")), \
+                 mock.patch.object(skills_mod, "emit", side_effect=captured.append):
+                skills_mod.main()
+        self.assertEqual(captured[0]["version"], {"cli": "0.35.0", "latest": "0.36.1"})
+        self.assertEqual(captured[0]["library"][0]["name"], "ponytail 5.3.3")
+
+    def test_update_notice_from_plain_list_when_json_is_quiet(self):
+        def fake_run(argv, timeout=25, input_text=None):
+            if "status" in argv:
+                return 0, json.dumps({"skill_count": 0, "targets": []}), ""
+            if "--json" in argv and "list" in argv:
+                return 0, "[]", ""
+            if argv[:2] == ["skillshare", "list"]:
+                return 0, "Skills\n", "! Update available: 0.35.0 -> 0.36.1\n"
+            if "--version" in argv:
+                return 0, "skillshare 0.35.0\n", ""
+            return 0, "", ""
+
+        captured = []
+        with tempfile.TemporaryDirectory() as home:
+            self._state(home, "good", json.dumps({"version": 1, "bindings": {}}))
+            with mock.patch.object(skills_mod, "which", return_value="skillshare"), \
+                 mock.patch.object(skills_mod, "home", return_value=home), \
+                 mock.patch.object(_common, "home", return_value=home), \
+                 mock.patch.object(skills_mod, "run", side_effect=fake_run), \
+                 mock.patch.object(_common, "run", return_value=(0, "", "")), \
+                 mock.patch.object(skills_mod, "emit", side_effect=captured.append):
+                skills_mod.main()
+        self.assertEqual(captured[0]["version"]["latest"], "0.36.1")
+
+
 class OpsImportTests(unittest.TestCase):
     def test_ops_emits_json(self):
         path = os.path.join(HERE, "ops.py")

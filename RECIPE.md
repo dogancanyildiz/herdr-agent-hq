@@ -26,7 +26,7 @@ folder and runs programs.
 | `codex app-server` (JSON-RPC `account/rateLimits/read`) | `quota.py` | Codex quota | 5 min |
 | `agy -p /usage --output-format json` (falls back to `/quota`; also tries `~/.local/bin/agy`) | `quota.py` | Antigravity quota | 5 min |
 | `rtk gain -f json -d`, `rtk gain` | `rtk.py` | savings | 2 min |
-| `skillshare status/list --json`, `plugin list -g`, `trash list`, `--version`, `log --json --tail 40 -g --no-tui`, `analyze --json -g` | `skills.py`, `rtk.py` | Skillshare board, ponytail coverage | 1 min / 2 min |
+| `skillshare status/list --json`, `trash list`, `--version`, `log --json --tail 40 -g --no-tui`, `analyze --json -g`; `plugin list -g` only when no plugin state file | `skills.py`, `rtk.py` | Skillshare board, ponytail coverage | 1 min / 2 min |
 | `skillshare sync -g` | Skillshare board, **Sync** button | writes skills to targets | on click only |
 | `skillshare ui start --app -g` | Skillshare board, **Dashboard** button | opens Skillshare's own local web UI in a window | on click only |
 | `ps -A -o %cpu=`, `sysctl`, `top -l 2 -s 1 -n 0`, `vm_stat`, `df -P` (macOS); `/proc/*` reads (Linux) | `ops.py` | machine metrics | 30 s |
@@ -46,6 +46,7 @@ folder and runs programs.
 | `~/.claude/projects/**/*.jsonl` | `tokens.py` | Claude token usage (`message.usage`, `message.model`) |
 | `~/.codex/sessions/**/rollout-*.jsonl` | `tokens.py`, `quota.py` (fallback `rate_limits`) | Codex tokens and quota |
 | `~/.gemini/antigravity-cli/` (`brain/**/.system_generated/logs/`, conversation history) | `tokens.py` | Antigravity tokens and working folder |
+| `~/.local/state/skillshare/plugins/*/state.json` | `skills.py`, `rtk.py` | ponytail applied targets and version (undocumented internal file; `plugin list -g` is the fallback) |
 | `~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.cursor/hooks.json`, `~/.copilot/hooks/rtk-rewrite.json`, `~/.gemini/config/plugins/rtk`, `~/.config/opencode/{plugins/,opencode.json,config.json}` | `rtk.py`, `skills.py` | only whether the text `rtk` / `ponytail` appears (coverage) |
 | `~/.cache/hq/` (read **and written**: offsets, `tokens_events.jsonl`, `claude_seen.json`, `session_meta.json`, `voice/*.wav`) | `tokens.py`, `voice.js` | incremental log offsets; temporary recordings |
 | `~/.cache/whisper/ggml-large-v3-turbo.bin` | `voice.js` | the speech model |

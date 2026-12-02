@@ -8,7 +8,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from _common import emit, fail, first_json, home, now_ms, run, which
+from _common import emit, fail, first_json, home, now_ms, plugin_targets, run, which
 
 
 def _is_junk_word(w: str) -> bool:
@@ -137,19 +137,9 @@ def file_has(path: str, needle: str | None = None) -> bool:
 
 
 def ponytail_agents_from_plugin() -> set[str]:
-    """Agents where skillshare reports ponytail installed (text list)."""
-    code, out, _ = run(["skillshare", "plugin", "list", "-g"], timeout=60)
-    agents = set()
-    if code != 0 and not out:
-        return agents
-    # lines like: ✓ ponytail  claude · ...
-    for line in out.splitlines():
-        if "ponytail" not in line.lower():
-            continue
-        m = re.search(r"ponytail\s+(\S+)", line, re.I)
-        if m:
-            agents.add(m.group(1).lower())
-    return agents
+    """Agents where ponytail has an applied Skillshare binding."""
+    targets, _version = plugin_targets("ponytail")
+    return targets
 
 
 def build_coverage() -> list[dict]:

@@ -1,8 +1,10 @@
 """Shared helpers for HQ data collectors. Stdlib only."""
 from __future__ import annotations
 
+import glob
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -136,6 +138,48 @@ def elapsed_forecast(used: float, resets_at: int | None, duration_ms: int | None
 
 def home() -> str:
     return os.path.expanduser("~")
+
+
+def plugin_targets(name: str) -> tuple[set[str], str | None]:
+    # Undocumented Skillshare internal file; `plugin list -g` is only the fallback.
+    targets: set[str] = set()
+    version: str | None = None
+    answered = False
+    pattern = os.path.join(home(), ".local", "state", "skillshare", "plugins", "*", "state.json")
+    for path in glob.glob(pattern):
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        bindings = data.get("bindings")
+        if not isinstance(bindings, dict):
+            continue
+        answered = True
+        plugin = bindings.get(name)
+        if not isinstance(plugin, dict):
+            continue
+        for key, entry in plugin.items():
+            if not isinstance(entry, dict) or "applied" not in entry:
+                continue
+            targets.add(str(key).lower())
+            applied = entry.get("applied")
+            binding = applied.get("binding") if isinstance(applied, dict) else None
+            ver = binding.get("version") if isinstance(binding, dict) else None
+            if version is None and isinstance(ver, str) and ver:
+                version = ver
+    if not answered:
+        _code, out, _err = run(["skillshare", "plugin", "list", "-g"], timeout=25)
+        for ln in (out or "").splitlines():
+            hit = re.match(r"[✓✗].*" + re.escape(name), ln, re.I) or (name.lower() in ln.lower() and "·" in ln)
+            if not hit:
+                continue
+            m = re.search(re.escape(name) + r"\s+(\S+)", ln, re.I)
+            if m:
+                targets.add(m.group(1).lower())
+    return targets, version
 
 
 def ensure_dir(path: str) -> None:

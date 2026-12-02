@@ -32,6 +32,8 @@ herdr-app do layout.switch --name agent-hq
 
 The installer copies the mod, layout, theme, and `hq-send` helper to the Herdr config directory. Herdr reloads changed files automatically. Use `ctrl-shift-l` to cycle layouts. The demo toggle in the app displays sample data.
 
+After `./install.sh` from a tagged git clone, a newer tag shows a status-bar chip (`v0.2.0 → v0.3.0`); click it to update. A clone with no tag (describe is only a commit hash) never shows the chip.
+
 Choose a language on first run, or use **Brand menu → Language…** later. Translations live in `mods/hq/i18n/`; see [Translating](docs/TRANSLATING.md).
 
 ### Key bindings (optional)

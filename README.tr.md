@@ -32,6 +32,8 @@ herdr-app do layout.switch --name agent-hq
 
 Kurucu modu, yerleşimi, temayı ve `hq-send` yardımcısını Herdr yapılandırma klasörüne kopyalar. Herdr değişen dosyaları otomatik yeniler. Yerleşimler arasında `ctrl-shift-l` ile geçebilirsiniz. Uygulamadaki demo seçeneği örnek veriyi gösterir.
 
+Etiketli bir git klonundan `./install.sh` çalıştırıldıktan sonra daha yeni bir etiket durum çubuğunda çip olarak görünür (`v0.2.0 → v0.3.0`); güncellemek için ona tıklayın. Etiketi olmayan bir klonda (describe yalnız bir commit hash'i döner) çip hiç çıkmaz.
+
 İlk açılışta dil seçin veya daha sonra **Marka menüsü → Language…** yolunu kullanın. Çeviriler `mods/hq/i18n/` altındadır; [Çeviri rehberine](docs/TRANSLATING.md) bakın.
 
 ### Kısayollar (isteğe bağlı)

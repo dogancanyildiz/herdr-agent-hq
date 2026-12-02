@@ -2,7 +2,7 @@
 
 The single collector (`data.js`, role `data`) publishes the following shared values. Views read them with `data(key)`. Exact sample shapes live in `mods/hq/fixtures.js`. The collector publishes a value only when its contents change.
 
-Every value starts with `{ at: <epoch milliseconds>, ... }`. A collection failure is represented by `null` or `{ at, error: "<short reason>" }`; views show an empty state rather than inventing zero values.
+Every value starts with `{ at: <epoch milliseconds>, ... }`, except `hq.update` when `install.json` is absent: that value is `{}` and has no `at`. A collection failure is represented by `null` or `{ at, error: "<short reason>" }`; views show an empty state rather than inventing zero values.
 
 | Key | Contents | Source | Interval |
 |---|---|---|---|
@@ -11,6 +11,7 @@ Every value starts with `{ at: <epoch milliseconds>, ... }`. A collection failur
 | `hq.rtk` | RTK savings, commands, daily series, agent coverage | `rtk gain -f json` and derived data | 2 min |
 | `hq.skills` | Skillshare status | `skillshare ... --json` | 1 min while visible |
 | `hq.ops` | Machines, 24-hour history (30-minute marks: `ok`, `warn`, `down`, `gap`), alerts, local scheduled jobs in the next 24 hours | `exec(..., { on: machine })`; local `ops.py jobs` | 30 sec machines, 5 min jobs |
+| `hq.update` | Installed release vs the newest `vX.Y.Z` tag on the install's clone: `{ current, latest, newer, source }`. `{}` (no `at`) when `install.json` is absent. A failed check is `{ current, newer: false, error }` from the helper; the collector stores `{ at, error }` and does not publish `newer: true` for that failure. An older `newer: true` can remain for up to 15 min while a later error is held. `hq.updateAt` is the epoch ms of the last successful check; another check waits until that is 6 h old (a check up to 10 min early still runs). A failed check stores `now − 6 h + 30 min`, so the next try waits about 20 min (the 10 min early window) instead of running on every window show. | `helpers/update.py` (`git ls-remote --tags --refs origin`) | 6 h, skipped while `hq.updateAt` is younger |
 
 ## Quota data
 
@@ -74,3 +75,4 @@ The collector does not write these values.
 | `hq.brand` | The two top-left brand lines (`{ top?, name? }`) | Brand header (`chrome.js`) |
 | `hq.range` | Usage range: `24h`, `7d`, `30d`, or `all` | Usage view |
 | `hq.demo` | Draw sample data without collector writes | `herdr-app do hq.demo` |
+| `hq.updateRun` | Epoch ms while an install is in progress; ignored after 5 min. Cleared with no notification when `update.status` is `0`. | Status bar update chip |

@@ -12,6 +12,7 @@ import { org, orgSources } from "./org.js";
 import { speciesOf, mood, duckMood, duckWidth } from "./pets.js";
 import { openAgentMenu, ROLE_CHOICES, hcFailMessage, roleLabel, roleValue } from "./agentmenu.js";
 import { closeVoice, voiceButton, voiceStatusButton } from "./voice.js";
+import { updateChip, watchUpdate } from "./update.js";
 import { t, lang, languages, setLang } from "./i18n/index.js";
 
 const ICON = (name) => `mods/hq/icons/${name}.svg`;
@@ -180,8 +181,11 @@ export class Status {
   init(_props, cx) {
     this.spotify = new SpotifyStrip();
     this.spotify.init(cx);
-    // Keep the recording time on the voice button moving (only while recording).
-    cx.timer.every(1000, (cx) => { if (shared("hq.voice")?.status === "recording") cx.notify(); });
+    // Recording clock, and the detached installer's exit code (update.status) once a second.
+    cx.timer.every(1000, (cx) => {
+      if (shared("hq.voice")?.status === "recording") cx.notify();
+      watchUpdate(cx);
+    });
   }
 
   render() {
@@ -196,12 +200,14 @@ export class Status {
     const button = (id, label, action) =>
       div().id(id).px(8).h(20).flex().flex_none().items_center().border(1).border_color(P.line2).text_color(P.mut).cursor_pointer()
         .hover((s) => s.text_color(P.fg).border_color(P.accent)).on_click(action).child(label);
+    const update = updateChip();
     return h_flex().size_full().items_center().gap(14).px(10).bg(P.chrome).border(1).border_color(P.line)
       .text_size(11).text_color(P.mut).overflow_hidden()
       .child(div().font_semibold().text_color(P.accent).flex_none().child(`${brand().top} ${brand().name}`))
       .child(div().flex_none().child(space?.machine ?? t("status.thisComputer")))
       .child(pill("working")).child(pill("blocked")).child(pill("done")).child(pill("idle"))
       .child(div().flex_1())
+      .when(update, (el) => el.child(update))
       .child(voiceStatusButton())
       .child(this.spotify.render())
       .child(button("st-cmd", `${keyHint("app.palette", "")} ${t("status.commands")}`.trim(), () => run("app.palette")));

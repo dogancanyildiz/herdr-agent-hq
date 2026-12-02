@@ -31,6 +31,8 @@ folder and runs programs.
 | `skillshare ui start --app -g` | Skillshare board, **Dashboard** button | opens Skillshare's own local web UI in a window | on click only |
 | `ps -A -o %cpu=`, `sysctl`, `top -l 2 -s 1 -n 0`, `vm_stat`, `df -P` (macOS); `/proc/*` reads (Linux) | `ops.py` | machine metrics | 30 s |
 | `git -C <cwd> rev-parse / status --porcelain=v2 --branch / worktree list --porcelain` (on the tab's machine) | `nav.js` / `git.js` | git chips in the nav bar | when the shown folder changes, else every 10 s |
+| `git -C <install source> ls-remote --tags --refs origin` | `helpers/update.py` via `data.js` | whether a newer `vX.Y.Z` release exists | at most every 6 h while visible; skipped while `hq.updateAt` is younger, including on show and reload. A failed check stores `hq.updateAt` at now − 6 h + 30 min and retries about 20 min later |
+| `git -C <install source> pull --ff-only`, then `merge-base --is-ancestor refs/tags/<tag> HEAD`, then detached `sh <source>/install.sh` (the script just pulled; log `~/.cache/hq/update.log`, exit code `update.status`) | status bar update chip | install that newer release, only if HEAD contains the tag | on click only |
 | `osascript -e <script>` talking to the Spotify app | `spotify.js` | now playing, prev/play-pause/next | every 2 s while visible (every ~30 s after a permission denial), plus clicks |
 | `sh -c` → `ffmpeg -f avfoundation -i :default -ac 1 -ar 16000 -t 120 <wav>`; `ps -p`, `kill -INT/-0/-KILL`, `test -f`, `mkdir -p`, `rm -f` | `voice.js` | voice prompt recording | only when the person presses a voice button |
 | `whisper-cli` (Homebrew path, else PATH) `-m ~/.cache/whisper/ggml-large-v3-turbo.bin -l <UI language> -nt -np -f <wav> --prompt <names>` | `voice.js` | transcription | after a recording stops |
@@ -48,15 +50,19 @@ folder and runs programs.
 | `~/.gemini/antigravity-cli/` (`brain/**/.system_generated/logs/`, conversation history) | `tokens.py` | Antigravity tokens and working folder |
 | `~/.local/state/skillshare/plugins/*/state.json` | `skills.py`, `rtk.py` | ponytail applied targets and version (undocumented internal file; `plugin list -g` is the fallback) |
 | `~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.cursor/hooks.json`, `~/.copilot/hooks/rtk-rewrite.json`, `~/.gemini/config/plugins/rtk`, `~/.config/opencode/{plugins/,opencode.json,config.json}` | `rtk.py`, `skills.py` | only whether the text `rtk` / `ponytail` appears (coverage) |
-| `~/.cache/hq/` (read **and written**: offsets, `tokens_events.jsonl`, `claude_seen.json`, `session_meta.json`, `voice/*.wav`) | `tokens.py`, `voice.js` | incremental log offsets; temporary recordings |
+| `~/.cache/hq/` (read **and written**: offsets, `tokens_events.jsonl`, `claude_seen.json`, `session_meta.json`, `voice/*.wav`, `update.log`, `update.status`) | `tokens.py`, `voice.js`, status bar | incremental log offsets; temporary recordings; installer log and exit code |
+| `<Herdr home>/mods/hq/install.json` | `update.py` (written by `install.sh`) | installed version and the clone path the chip updates | read on each update check (at most every 6 h) |
 | `~/.cache/whisper/ggml-large-v3-turbo.bin` | `voice.js` | the speech model |
 | `<Herdr home>/hq-org.json` (`~/.config/herdr-app/hq-org.json`) | `org.js` via `readTextFile` | optional department rules |
 
-**Network.** The Python helpers import no network module (no `urllib`, `socket`, `http`) and make no
+**Network.** The only network call the mod itself starts is `git ls-remote --tags origin` on the
+install's own clone, at most every 6 h (a check younger than that is skipped, including when the window
+is shown or the mod reloads; a failed check retries about 20 min later). The chip appears only after `./install.sh` from a tagged git clone.
+Clicking it runs `git pull --ff-only` and then the `install.sh` just pulled from origin; the tag is not
+signed or otherwise verified. The Python helpers import no network module (no `urllib`, `socket`, `http`) and make no
 requests themselves. The CLIs they start (`claude`, `codex`, `agy`, `skillshare`) do their own
-networking to fetch quota or sync skills; that is their behaviour, not the mod's. Git runs only
-local subcommands (no fetch). No credential, keychain or OAuth token is read; Cursor and Copilot quotas
-are deliberately off (`reason: "off"`).
+networking to fetch quota or sync skills; that is their behaviour, not the mod's. No credential, keychain
+or OAuth token is read; Cursor and Copilot quotas are deliberately off (`reason: "off"`).
 
 ## What you see
 

@@ -114,7 +114,7 @@ export default class Tree {
   row(z, active) {
     const st = zoneStatus(z), n = visibleAgentSeats(z.seats).length, on = z.space && z.space === active;
     const hovered = this.hover === z.id, open = this.open.has(z.id), demo = shared("hq.demo") === true;
-    const d = this.dragProj, mark = d?.moved && d.to?.space && d.to.space === z.space && d.to.dept === d.dept && d.space !== z.space;
+    const d = this.dragProj, mark = d?.moved && d.to?.space && d.to.space === z.space && d.to.dept === z.dept && d.space !== z.space;
     const draggable = z.kind === "project" && Boolean(z.space) && !demo;
     return h_flex().id(`tree-${z.id}`).items_center().gap(6).pl(6).pr(8).h(28)
       .text_color(on ? P.fg : P.mut).when(Boolean(on), (el) => el.bg(P.raised))
@@ -126,8 +126,8 @@ export default class Tree {
         if (!h && this.dragProj?.to?.row === z.id) this.dragProj.to = null; // left the row: no target
         cx.notify();
       })
-      // A project row under a dragged project: the same department reorders (before/after by the half), a room
-      // row or another department's row moves it there.
+      // A project row under a dragged project: before/after by the half. Its own department reorders; another
+      // department's row moves it there at that spot. A room row only moves it into that department.
       .on_mouse_move((e, cx) => {
         const dp = this.dragProj;
         if (!dp?.moved || !e.bounds) return;
@@ -238,14 +238,19 @@ export default class Tree {
         // A real drag (past the threshold) must not also fire the row's click (select + Work screen).
         this.suppressClick = Boolean(p?.moved || d?.moved);
         const demo = shared("hq.demo") === true, move = reorderDecision(d, demo), drop = projectDropDecision(p, demo);
+        const shownOf = (dept) => groups.find((g) => g.id === dept)?.zones.filter((z) => z.kind === "project" && z.space).map((z) => z.space) ?? [];
         if (move) setShared("hq.org", reorderDepartments({ ...(shared("hq.org") ?? {}), order }, move.from, move.to, move.after));
         if (drop?.kind === "reorder") {
-          const shown = groups.find((g) => g.id === drop.dept)?.zones.filter((z) => z.kind === "project" && z.space).map((z) => z.space) ?? [];
-          setShared("hq.org", reorderProjects(shared("hq.org"), drop.dept, drop.from, drop.to, drop.place, shown));
+          setShared("hq.org", reorderProjects(shared("hq.org"), drop.dept, drop.from, drop.to, drop.place, shownOf(drop.dept)));
         }
         if (drop?.kind === "move") {
           const space = spaces().find((s) => s.id === drop.space);
-          if (space) setShared("hq.org", moveSpace(shared("hq.org"), space.id, drop.dept, naturalDept(space)));
+          if (space) {
+            // moveSpace appends; a drop on a row then takes the same before/after slot the edge showed.
+            let next = moveSpace(shared("hq.org"), space.id, drop.dept, naturalDept(space));
+            if (drop.to) next = reorderProjects(next, drop.dept, drop.space, drop.to, drop.place, shownOf(drop.dept));
+            setShared("hq.org", next);
+          }
         }
         cx.notify();
       })

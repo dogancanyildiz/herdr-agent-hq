@@ -440,7 +440,7 @@ export default class Floor {
             .when(Boolean(drag?.moved && drag.drop?.kind === "reorder"), (el) => {
               const { rect: m, place, sideways } = drag.drop, after = place === "after";
               return el.child(sideways
-                ? div().id("floor-insert").absolute().left(after ? m.x + m.width + GAP_X / 2 - 2 : m.x - GAP_X / 2 - 2).top(m.y - 14).w(4).h(m.height + 14).bg(P.accent)
+                ? div().id("floor-insert").absolute().left(after ? m.x + m.width + GAP_X / 2 - 2 : m.x - GAP_X / 2 - 2).top(m.y).w(4).h(m.height).bg(P.accent)
                 : div().id("floor-insert").absolute().left(m.x).top(after ? m.y + m.height + GAP_Y / 2 - 2 : m.y - GAP_Y / 2 - 2).w(m.width).h(4).bg(P.accent));
             })
             // Decor sits inside its room card (and the lounge strip), so it paints after the cards.

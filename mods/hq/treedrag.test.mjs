@@ -218,10 +218,56 @@ test("project row drag writes nothing: a click (and it still selects), off every
 test("projectDropDecision", () => {
   const d = { space: "a", dept: "dev", moved: true, to: { dept: "dev", space: "b", after: true } };
   assert.deepEqual(projectDropDecision(d, false), { kind: "reorder", dept: "dev", from: "a", to: "b", place: "after" });
-  assert.deepEqual(projectDropDecision({ ...d, to: { dept: "ops" } }, false), { kind: "move", space: "a", dept: "ops" });
+  assert.deepEqual(projectDropDecision({ ...d, to: { dept: "dev", space: "b" } }, false), { kind: "reorder", dept: "dev", from: "a", to: "b", place: "before" });
+  assert.deepEqual(projectDropDecision({ ...d, to: { dept: "ops", space: "b", after: false } }, false), { kind: "move", space: "a", dept: "ops", to: "b", place: "before" });
+  assert.deepEqual(projectDropDecision({ ...d, to: { dept: "ops", space: "b", after: true } }, false), { kind: "move", space: "a", dept: "ops", to: "b", place: "after" });
+  assert.deepEqual(projectDropDecision({ ...d, to: { dept: "ops" } }, false), { kind: "move", space: "a", dept: "ops" }, "a header has no row: append");
   assert.equal(projectDropDecision(d, true), null);
+  assert.equal(projectDropDecision({ ...d, to: { dept: "ops", space: "b", after: true } }, true), null, "demo");
   assert.equal(projectDropDecision({ ...d, moved: false }, false), null);
   assert.equal(projectDropDecision({ ...d, to: null }, false), null);
   assert.equal(projectDropDecision({ ...d, to: { dept: "dev" } }, false), null);
   assert.equal(projectDropDecision({ ...d, to: { dept: "dev", space: "a" } }, false), null);
+});
+
+test("project row drag: onto another department's row lands before or after it; a header still appends", () => {
+  const ops = () => {
+    projects();
+    H.spaces.push(space("so1", "alpha"), space("so2", "beta"));
+    H.agents.push(agent("a7", "so1", "alpha"), agent("a8", "so2", "beta"));
+    H.terminals = H.agents.map((a) => ({ address: a.address, labels: {} }));
+    H.shared["hq.org"] = {
+      departments: [{ id: "design", name: "Design" }],
+      assign: { sdes: "design", so1: "ops", so2: "ops" },
+      order: ["ops", "development", "design"],
+      projectOrder: { development: ["sk", "sw", "sa"], ops: ["so1", "so2"], design: ["keep"] },
+    };
+  };
+  const rows = (tree) => [...walk(tree)].map((n) => String(n.props.id ?? "")).filter((id) => /^tree-project:/.test(id));
+  ops();
+  const t = new Tree(); t.init({}, cx());
+  let tree = t.render(cx());
+  byId(tree, "tree-project:kenet").handlers.on_mouse_down[0]({ button: "left", position: { x: 50, y: 100 } }, cx());
+  owner(tree, "on_window_mouse_move").handlers.on_window_mouse_move[0]({ position: { x: 50, y: 120 }, pressed_button: "left" }, cx());
+  byId(t.render(cx()), "tree-project:alpha").handlers.on_mouse_move[0]({ position: { x: 0, y: 0 }, local_position: { x: 0, y: 4 }, bounds: { width: 200, height: 28 } }, cx());
+  const edge = byId(t.render(cx()), "tree-project:alpha");
+  assert.ok("border_t" in edge.props && !("border_b" in edge.props), "the edge shows above the other department's row");
+  ops();
+  const before = dragRow("project:kenet", "project:alpha");
+  assert.equal(H.shared["hq.org"].assign.sk, "ops");
+  assert.deepEqual(H.shared["hq.org"].projectOrder.ops, ["sk", "so1", "so2"]);
+  assert.deepEqual(H.shared["hq.org"].projectOrder.development, ["sw", "sa"], "left the old list");
+  assert.deepEqual(H.shared["hq.org"].projectOrder.design, ["keep"], "other lists stay");
+  assert.deepEqual(H.shared["hq.org"].order, ["ops", "development", "design"]);
+  assert.deepEqual(H.shared["hq.org"].departments, [{ id: "design", name: "Design" }]);
+  assert.deepEqual(rows(before.tree).slice(0, 3), ["tree-project:kenet", "tree-project:alpha", "tree-project:beta"]);
+  ops();
+  const after = dragRow("project:kenet", "project:alpha", { after: true });
+  assert.deepEqual(H.shared["hq.org"].projectOrder.ops, ["so1", "sk", "so2"]);
+  assert.deepEqual(rows(after.tree).slice(0, 3), ["tree-project:alpha", "tree-project:kenet", "tree-project:beta"]);
+  ops();
+  dragRow("project:kenet", "dept-ops");
+  assert.equal(H.shared["hq.org"].assign.sk, "ops");
+  assert.deepEqual(H.shared["hq.org"].projectOrder.ops, ["so1", "so2", "sk"], "a header appends");
+  assert.deepEqual(H.shared["hq.org"].projectOrder.design, ["keep"]);
 });

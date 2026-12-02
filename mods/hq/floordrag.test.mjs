@@ -193,3 +193,22 @@ test("dropping on another card of its own department reorders, by the half of th
   f.moveDrag({ position: { x: 300 + 2, y: 250 + 2 }, pressed_button: "left" }, cx());
   assert.equal(byId(f.render(cx()), "floor-insert"), undefined, "no marker off the column");
 });
+
+test("sideways insertion marker lines up with the card; the after bar sits to its right", () => {
+  world();
+  const f = new Floor(); f.init({}, cx()); f.render(cx());
+  const from = f.layout.zones.find((r) => r.id === "project:kenet"), to = f.layout.zones.find((r) => r.id === "project:pafa-web");
+  const col = f.layout.columns.find((c) => c.dept === "development");
+  assert.ok(to.width < col.width, "these cards share a row, so the marker is sideways");
+  f.startDrag({ position: { x: 300 + from.x, y: 250 + from.y }, local_position: { x: 0, y: 0 } }, from, cx());
+  f.moveDrag({ position: { x: 300 + to.x + to.width * 0.75, y: 250 + to.y + to.height / 2 }, pressed_button: "left" }, cx());
+  const after = byId(f.render(cx()), "floor-insert");
+  assert.equal(after.props.top, to.y);
+  assert.equal(after.props.h, to.height);
+  assert.ok(after.props.left > to.x + to.width, "after bar is to the right of the card");
+  f.moveDrag({ position: { x: 300 + to.x + to.width * 0.25, y: 250 + to.y + to.height / 2 }, pressed_button: "left" }, cx());
+  const before = byId(f.render(cx()), "floor-insert");
+  assert.equal(before.props.top, to.y);
+  assert.equal(before.props.h, to.height);
+  assert.ok(before.props.left < to.x);
+});

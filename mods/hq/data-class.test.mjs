@@ -73,6 +73,48 @@ test("Data.collectOps preserves jobs when refreshing machine data", async () => 
   assert.deepEqual(value.jobs, prevJobs);
 });
 
+test("update job is skipped while the last check is younger than 6 h", () => {
+  const body = method("enqueue", "pump");
+  const enqueue = fn(["shared", "Date", "updateDue"], "job, cx", body);
+  const skipped = enqueue(() => 1_000, { now: () => 2_000 }, () => false);
+  const ctx = { queue: [], pump() { this.pumped = true; } };
+  skipped.call(ctx, { key: "update", every: 6 * 3600e3 }, {});
+  assert.equal(ctx.queue.length, 0, "young check is not queued");
+  skipped.call(ctx, { key: "quota", every: 1000 }, {});
+  assert.equal(ctx.queue.length, 1, "other jobs are not held back");
+  ctx.queue = [];
+  const due = enqueue(() => undefined, { now: () => 2_000 }, () => true);
+  due.call(ctx, { key: "update", every: 6 * 3600e3 }, {});
+  assert.equal(ctx.queue.length, 1);
+});
+
+test("a successful update check records hq.updateAt", async () => {
+  const body = method("collectScript", "collectTokens");
+  const sets = [];
+  const collect = fn(["exec", "JSON", "Date", "setShared"], "cx, job", body, true)(
+    async () => ({ stdout: "{\"newer\":false,\"current\":\"v0.2.0\"}\n", stderr: "" }),
+    JSON, { now: () => 50 }, (k, v) => sets.push([k, v]));
+  await collect.call({ helper: () => "/h/update.py", publish() {} }, null, { key: "update", script: "update.py", timeout: 30 });
+  assert.deepEqual(sets, [["hq.updateAt", 50]]);
+  sets.length = 0;
+  await collect.call({ helper: () => "/h/update.py", publish() {} }, null, { key: "quota", script: "quota.py", timeout: 30 });
+  assert.deepEqual(sets, []);
+});
+
+test("a failed update check backs off 30 min and does not store a fresh stamp", async () => {
+  const body = method("collectScript", "collectTokens");
+  const sets = [];
+  const every = 6 * 3600e3;
+  const collect = fn(["exec", "JSON", "Date", "setShared"], "cx, job", body, true)(
+    async () => ({ stdout: "{\"error\":\"offline\"}\n", stderr: "" }),
+    JSON, { now: () => 50 }, (k, v) => sets.push([k, v]));
+  await collect.call({ helper: () => "/h/update.py", publish() {} }, null, { key: "update", script: "update.py", every, timeout: 30 });
+  assert.deepEqual(sets, [["hq.updateAt", 50 - every + 30 * 60e3]]);
+  sets.length = 0;
+  await collect.call({ helper: () => "/h/update.py", publish() {} }, null, { key: "quota", script: "quota.py", every, timeout: 30 });
+  assert.deepEqual(sets, []);
+});
+
 test("Data.collectOps leaves jobs uncollected until the first successful collection", async () => {
   const body = method("collectOps", "collectOpsJobs");
   let value;

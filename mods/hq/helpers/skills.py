@@ -9,7 +9,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from _common import emit, fail, first_json, home, now_ms, run, which
+from _common import emit, fail, first_json, home, now_ms, plugin_targets, run, which
 
 def run_json(argv: list[str], timeout: float = 25):
     code, out, err = run(argv, timeout=timeout)
@@ -97,19 +97,15 @@ def main() -> None:
     if not status:
         fail(err.strip() or "skillshare status failed")
 
-    _, listed, _, _ = run_json(["skillshare", "list", "--json"], timeout=20)
+    _, listed, _, list_err = run_json(["skillshare", "list", "--json"], timeout=20)
     skills_list = listed if isinstance(listed, list) else []
+    # --json swallows the notice; the text list prints it on stderr.
+    if "Update available" not in (list_err or ""):
+        _, _, text_err = run(["skillshare", "list"], timeout=15)
+        list_err = (list_err or "") + "\n" + (text_err or "")
 
-    # plugins: text is more reliable than schema-shifting JSON
-    code_p, plug_out, plug_err = run(["skillshare", "plugin", "list", "-g"], timeout=25)
-    pony_targets = set()
-    seen_plugins = set()
-    for ln in plug_out.splitlines():
-        if re.match(r"[✓✗].*ponytail", ln) or ("ponytail" in ln.lower() and "·" in ln):
-            seen_plugins.add("ponytail")
-            m = re.search(r"ponytail\s+(\S+)", ln, re.I)
-            if m:
-                pony_targets.add(m.group(1).lower())
+    pony_targets, pony_ver = plugin_targets("ponytail")
+    seen_plugins = {"ponytail"} if pony_targets else set()
 
     code_t, trash_out, _ = run(["skillshare", "trash", "list"], timeout=15)
     trash = parse_trash(trash_out) if trash_out else {"count": 0, "days": 7}
@@ -120,7 +116,7 @@ def main() -> None:
     m = re.search(r"(\d+\.\d+\.\d+)", ver_out + ver_err)
     if m:
         cli_ver = m.group(1)
-    blob = "\n".join([raw or "", err or "", plug_out or "", plug_err or "", ver_out or "", ver_err or ""])
+    blob = "\n".join([raw or "", err or "", list_err or "", ver_out or "", ver_err or ""])
     m2 = re.search(r"Update available:\s*([\d.]+)\s*->\s*([\d.]+)", blob)
     if m2:
         cli_ver = cli_ver or m2.group(1)
@@ -215,7 +211,7 @@ def main() -> None:
         })
     if seen_plugins:
         library.append({
-            "name": "ponytail",
+            "name": f"ponytail {pony_ver}" if pony_ver else "ponytail",
             "kind": "plugin",
             "source": "github",
             "reach_count": len(pony_targets) if pony_targets else None, "reach_type": "targets",

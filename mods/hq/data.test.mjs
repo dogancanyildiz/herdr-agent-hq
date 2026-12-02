@@ -23,6 +23,7 @@ const {
   markFor,
   migrateOpsHistory,
   weeklyWindows,
+  updateDue,
 } = await import(pathToFileURL(tmp).href);
 try { fs.unlinkSync(tmp); } catch {}
 
@@ -212,6 +213,17 @@ test("migrateOpsHistory preserves the old local machine series", () => {
   assert.deepEqual(state.thisComputer, legacy);
   assert.equal("bu Mac" in state, false);
   assert.deepEqual(state.remote.history, ["down"]);
+});
+
+test("updateDue skips a check younger than 6 h and runs once the gap has passed", () => {
+  const gap = 6 * 3600e3;
+  const now = 10_000_000;
+  assert.equal(updateDue(null, now, gap), true);
+  assert.equal(updateDue(now - 60 * 60e3, now, gap), false);
+  assert.equal(updateDue(now - (gap - 11 * 60e3), now, gap), false);
+  assert.equal(updateDue(now - (gap - 10 * 60e3), now, gap), true);
+  assert.equal(updateDue(now - gap + 3000, now, gap), true);
+  assert.equal(updateDue(now - gap, now, gap), true);
 });
 
 test("weeklyWindows uses role and duration_ms (30-day sample)", () => {

@@ -15,6 +15,7 @@ const JOBS = [
   { key: "rtk", script: "rtk.py", every: 2 * 60e3, timeout: 90000 },
   { key: "skills", script: "skills.py", every: 60e3, timeout: 180000 },
   { key: "ops", script: "ops.py", every: 30e3, timeout: 60000 },
+  { key: "update", script: "update.py", every: 6 * 3600e3, timeout: 30000 },
 ];
 
 // <pure>
@@ -171,6 +172,14 @@ export function migrateOpsHistory(state) {
   delete state["bu Mac"];
   return state;
 }
+
+/** True when the last update check is missing or at least one gap old.
+ * shortcut: 10 min early still counts as due, so a check slower than a few seconds does not wait another 6 h.
+ */
+export function updateDue(lastAt, now, gap = 6 * 3600e3) {
+  if (typeof lastAt !== "number" || !Number.isFinite(lastAt)) return true;
+  return now - lastAt >= gap - 10 * 60e3;
+}
 // </pure>
 
 function fmtUptime(s) {
@@ -264,6 +273,8 @@ export default class Data {
 
   enqueue(job, cx) {
     if (!job) return;
+    // Window show and reload enqueue every job; ls-remote stays on the 6 h gap.
+    if (job.key === "update" && !updateDue(shared("hq.updateAt"), Date.now(), job.every)) return;
     if (this.queue.some((j) => j.key === job.key)) return;
     this.queue.push(job);
     this.pump(cx);
@@ -303,9 +314,12 @@ export default class Data {
     catch { this.publish(`hq.${job.key}`, { at: Date.now(), error: r.stderr?.trim() || "bad json" }); return; }
     if (data?.error) {
       this.publish(`hq.${job.key}`, { at: Date.now(), error: data.error });
+      // shortcut: stamp sits 30 min before the gap; the 10 min early window makes the retry about 20 min, not every show.
+      if (job.key === "update") setShared("hq.updateAt", Date.now() - job.every + 30 * 60e3);
       return;
     }
     this.publish(`hq.${job.key}`, data);
+    if (job.key === "update") setShared("hq.updateAt", Date.now());
   }
 
   async collectTokens(cx, job) {

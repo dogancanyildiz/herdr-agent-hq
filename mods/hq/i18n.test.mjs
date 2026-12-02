@@ -55,7 +55,7 @@ test("locale grammar formatters retain Turkish suffix behavior", () => {
 });
 
 test("all literal t() calls in migrated HQ files exist in English", () => {
-  const files = ["chrome.js", "nav.js", "tree.js", "agentmenu.js", "voice.js", "spotify.js", "main.js", "boards.js", "usage.js", "panels.js", "skills.js", "floor.js", "ops.js", "opsview.js", "save.js", "spaceops.js", "data.js", "git.js", "treehelpers.js"];
+  const files = ["chrome.js", "nav.js", "tree.js", "agentmenu.js", "voice.js", "spotify.js", "main.js", "boards.js", "usage.js", "panels.js", "skills.js", "floor.js", "ops.js", "opsview.js", "save.js", "spaceops.js", "data.js", "git.js", "treehelpers.js", "update.js"];
   const keys = files.flatMap((file) => [...fs.readFileSync(path.join(root, "mods/hq", file), "utf8").matchAll(/\bt\("([^"]+)"/g)].map((m) => m[1]));
   for (const key of keys) assert.ok(key in en.strings, `missing English translation: ${key}`);
 });

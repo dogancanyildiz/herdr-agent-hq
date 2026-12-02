@@ -3,8 +3,18 @@
 set -eu
 HOME_DIR="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
 SRC="$(cd "$(dirname "$0")" && pwd)"
+# Empty when this tree is not a git clone (describe fails); the mod then shows no update chip.
+VER="$(git -C "$SRC" describe --tags --always 2>/dev/null || true)"
 mkdir -p "$HOME_DIR/mods/hq"
 rsync -a --delete --delete-excluded --exclude '__pycache__' --exclude 'test-stubs' "$SRC/mods/hq/" "$HOME_DIR/mods/hq/"
+# After the rsync: --delete would remove a file that is not in the source tree.
+python3 -I - "$HOME_DIR/mods/hq/install.json" "$VER" "$SRC" <<'PY'
+import json, sys
+path, version, source = sys.argv[1], sys.argv[2], sys.argv[3]
+with open(path, "w", encoding="utf-8") as fh:
+    json.dump({"version": version, "source": source}, fh, ensure_ascii=False)
+    fh.write("\n")
+PY
 for mod in hq-tabs hq-toast; do
   mkdir -p "$HOME_DIR/mods/$mod"
   rsync -a --delete "$SRC/mods/$mod/" "$HOME_DIR/mods/$mod/"

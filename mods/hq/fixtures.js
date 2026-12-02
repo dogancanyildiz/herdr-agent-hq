@@ -136,4 +136,6 @@ export const FIXTURES = {
     alerts: [{ machine: "build-01", level: "warn", text: "disk %81, eşik %80" }],
     jobs: [{ name: "daily-backup", in_hours: 3.25, source: "launchagent" }, { name: "workspace-cleanup", in_hours: 9, source: "cron" }, { name: "system-maintenance.timer", in_hours: 14.5, source: "systemd" }],
   },
+
+  "hq.update": { at: now, current: "v0.2.0", latest: "v0.3.0", newer: true, source: "/tmp/herdr-agent-hq" },
 };

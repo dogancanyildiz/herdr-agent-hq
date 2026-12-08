@@ -22,7 +22,7 @@ sample data is in `mods/hq/fixtures.js`.
 - UI text is English via i18n `t()`; Turkish and other languages live in `mods/hq/i18n/<code>.js`. Code and comments are English.
 - Change only files named in the task. Coordinate ownership of shared files before editing them.
 - Do not write under `~/.config/herdr-app`, run `install.sh`, or use `herdr-app do` to change the running window.
-- Agents contributing to this repository do not commit; leave changes in the working tree for review.
+- Agents commit on their own branch and may push it and open a pull request; the orchestrator verifies and merges.
 - After changes, `herdr-app check mods/hq` must pass. It draws each role once with sample data; do not finish without seeing “check passed”.
 - Python scripts use only the standard library, run with `python3 -I`, write one JSON object to stdout, and return `{"error": "..."}` on failure.
 

@@ -78,7 +78,8 @@ export default class Tree {
 
   askProject(dept, cx) {
     this.adding = false;
-    this.projectDept = dept;
+    this.projectDept = this.rowDept = dept; // rowDept outlives the blur that clears projectDept
+    if (!this.machine()) this.projectMachine = null; // a machine that left is not chosen any more
     this.projectInput.set_value("");
     cx.notify();
     cx.timer.after(40, () => this.projectInput.focus());
@@ -113,6 +114,12 @@ export default class Tree {
 
   newProject(text, dept, cx) {
     const machine = this.machine();
+    // The chosen machine left while the row was open: a path typed for it must not open here.
+    if (this.projectMachine && !machine) {
+      notify({ title: t("tree.newProject"), body: t("tree.machineGone", { name: this.projectMachine }), level: "error" });
+      this.projectMachine = null;
+      return;
+    }
     // Here: start in ~/Development so the person picks the project folder from there.
     const { name, folder } = machine ? remoteProject(text) : { name: text, folder: devRoot() };
     cx.spawn(async (cx) => {
@@ -289,7 +296,7 @@ export default class Tree {
             .text_color(machine ? P.accent : P.mut).cursor_pointer().hover((s) => s.text_color(P.accent))
             .on_mouse_down("left", (_e, cx) => {
               cx.stop_propagation();
-              const dept = this.projectDept;
+              const dept = this.rowDept; // not projectDept: the blur may already have cleared it
               this.projectMachine = nextMachine(remotes, machine);
               cx.notify();
               cx.timer.after(40, (cx) => { this.projectDept = dept; this.projectInput.focus(); cx.notify(); });

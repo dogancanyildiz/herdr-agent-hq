@@ -299,7 +299,7 @@ async function remoteProjectRow(text, { appears = true } = {}) {
   const tree = t.render(c);
   await t.newProject(text, "design", c);
   await new Promise((r) => setImmediate(r));
-  return { tree, made: H.calls.find((x) => x[0] === "run" && x[1] === "space.new")?.[2] };
+  return { t, tree, made: H.calls.find((x) => x[0] === "run" && x[1] === "space.new")?.[2] };
 }
 
 test("new project on another machine: opens there, ~ is that machine's home, files under the department", async () => {
@@ -323,4 +323,29 @@ test("new project here: still this computer in ~/Development; no machine row wit
   assert.ok(!byId(tree, "tree-project-machine") && byId(tree, "tree-project-folder"));
   t.newProject("web", "design", c);
   assert.deepEqual(H.calls.find((x) => x[0] === "run" && x[1] === "space.new")[2], { name: "web", focus: true, machine: "", folder: "/tmp/Development" });
+});
+
+test("machine step: the row survives the input's blur in either order; a machine that left opens nothing here", () => {
+  world({ machines: [{ name: null, layout: "ready" }, { name: "pi", layout: "ready" }] });
+  const later = [], c = { ...cx(), timer: { every() {}, after: (_ms, fn) => later.push(fn) } };
+  const t = new Tree(); t.init({}, c);
+  const press = () => byId(t.render(c), "tree-project-machine").handlers.on_mouse_down[0]({ button: "left" }, c);
+  const blur = () => { if (t.projectDept) t.projectDept = null; }; // what the input's blur handler does
+  const settle = () => { later.splice(0).forEach((fn) => fn(c)); };
+  t.askProject("design", c); settle();
+  press(); blur(); settle();
+  assert.equal(t.projectDept, "design", "press, then blur: reopened");
+  assert.equal(t.projectMachine, "pi");
+  // The other order: the press lands on the row as drawn before the blur closed it.
+  const drawn = t.render(c); blur();
+  byId(drawn, "tree-project-machine").handlers.on_mouse_down[0]({ button: "left" }, c); settle();
+  assert.equal(t.projectDept, "design", "blur, then press: reopened too");
+  assert.equal(t.projectMachine, null, "stepped round to this computer");
+
+  t.projectMachine = "pi"; H.machines = [{ name: null, layout: "ready" }]; H.calls = [];
+  t.newProject("~/code/api", "design", c);
+  assert.ok(!H.calls.some((x) => x[0] === "run"), "nothing opens on this computer");
+  assert.ok(H.calls.some((x) => x[0] === "notify" && x[1].level === "error"));
+  t.projectMachine = "pi"; t.askProject("design", c);
+  assert.equal(t.projectMachine, null, "opening the row drops a machine that left");
 });

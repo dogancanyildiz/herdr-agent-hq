@@ -271,3 +271,56 @@ test("project row drag: onto another department's row lands before or after it; 
   assert.deepEqual(H.shared["hq.org"].projectOrder.ops, ["so1", "so2", "sk"], "a header appends");
   assert.deepEqual(H.shared["hq.org"].projectOrder.design, ["keep"]);
 });
+
+const { remoteMachines, nextMachine, remoteProject } = await import("./treehelpers.js");
+
+test("another machine: which ones are offered, the step order, and what the typed text means", () => {
+  const ms = [{ name: null, layout: "ready" }, { name: "pi", layout: "ready" }, { name: "off", layout: "unavailable" }, { name: "nas", layout: "ready" }];
+  assert.deepEqual(remoteMachines(ms), ["pi", "nas"], "not this computer, not one whose layout is unavailable");
+  assert.equal(nextMachine(["pi", "nas"], null), "pi");
+  assert.equal(nextMachine(["pi", "nas"], "pi"), "nas");
+  assert.equal(nextMachine(["pi", "nas"], "nas"), null, "round to this computer");
+  assert.equal(nextMachine(["pi"], "gone"), null, "a machine that left steps to this computer");
+  assert.deepEqual(remoteProject(" web "), { name: "web", folder: null }, "a name starts in that machine's home");
+  assert.deepEqual(remoteProject("/srv/web/"), { name: "web", folder: "/srv/web" });
+  assert.deepEqual(remoteProject("~/code/api"), { name: "api", folder: "~/code/api" });
+  assert.deepEqual(remoteProject("~web"), { name: "~web", folder: null }, "only ~ and ~/… are a path");
+});
+
+/** A new-project row on machine "pi", submitted with `text`; the space shows up when `appears`. */
+async function remoteProjectRow(text, { appears = true } = {}) {
+  world({ machines: [{ name: null, layout: "ready" }, { name: "pi", layout: "ready" }] });
+  H.exec = (cmd) => (cmd === "sh" ? { code: 0, stdout: "/home/u" } : { code: 0, stdout: "" });
+  const c = cx();
+  c.sleep = async () => { const made = H.calls.find((x) => x[0] === "run" && x[1] === "space.new")?.[2]; if (appears && made && !H.spaces.some((s) => s.id === "pi/new")) H.spaces.push(space("pi/new", made.name, made.folder ?? "", { machine: made.machine })); };
+  const t = new Tree(); t.init({}, c);
+  t.askProject("design", c);
+  byId(t.render(c), "tree-project-machine").handlers.on_mouse_down[0]({ button: "left" }, c);
+  const tree = t.render(c);
+  await t.newProject(text, "design", c);
+  await new Promise((r) => setImmediate(r));
+  return { tree, made: H.calls.find((x) => x[0] === "run" && x[1] === "space.new")?.[2] };
+}
+
+test("new project on another machine: opens there, ~ is that machine's home, files under the department", async () => {
+  let r = await remoteProjectRow("~/code/api");
+  assert.deepEqual(r.made, { name: "api", focus: true, machine: "pi", folder: "/home/u/code/api" });
+  assert.ok(H.calls.some((c) => c[0] === "exec" && c[1] === "sh" && c[3]?.on === "pi"), "home is asked of that machine");
+  assert.equal(H.shared["hq.org"].assign["pi/new"], "design");
+  assert.ok(!byId(r.tree, "tree-project-folder"), "the local folder picker is not offered for another machine");
+  r = await remoteProjectRow("web");
+  assert.deepEqual(r.made, { name: "web", focus: true, machine: "pi" }, "a name: no folder, so that machine's home");
+  assert.ok(!H.calls.some((c) => c[0] === "notify"));
+  r = await remoteProjectRow("/srv/x", { appears: false });
+  assert.ok(H.calls.some((c) => c[0] === "notify" && c[1].level === "error"), "a space that never shows up is reported");
+});
+
+test("new project here: still this computer in ~/Development; no machine row without another machine", async () => {
+  world({ machines: [] }); // world() keeps what an earlier test put on H
+  const c = cx(), t = new Tree(); t.init({}, c);
+  t.askProject("design", c);
+  const tree = t.render(c);
+  assert.ok(!byId(tree, "tree-project-machine") && byId(tree, "tree-project-folder"));
+  t.newProject("web", "design", c);
+  assert.deepEqual(H.calls.find((x) => x[0] === "run" && x[1] === "space.new")[2], { name: "web", focus: true, machine: "", folder: "/tmp/Development" });
+});

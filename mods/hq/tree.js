@@ -5,14 +5,14 @@
 
 import { div } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
-import { spaces, agents, terminals, focused, run, setAgentOrder, appHome, readTextFile, shared, setShared, openOverlay, closeOverlay, props, pickFolder, exec, notify } from "herdr";
+import { spaces, agents, terminals, machines, focused, run, setAgentOrder, appHome, readTextFile, shared, setShared, openOverlay, closeOverlay, props, pickFolder, exec, notify } from "herdr";
 import { P, STATUS } from "./kit.js";
 import { bindOrg, org, orgSources, naturalDept } from "./org.js";
 import { addDepartment, removeDepartment, moveSpace, departmentOrder, reorderDepartments, reorderProjects } from "./orgstore.js";
 import { show } from "./nav.js";
 import { openAgentMenu } from "./agentmenu.js";
 import { openSpace, devRoot, folderName } from "./spaceops.js";
-import { addedDepartment, departmentZones, visibleAgentSeats, reorderDecision, projectDropDecision, spaceForFolder } from "./treehelpers.js";
+import { addedDepartment, departmentZones, visibleAgentSeats, reorderDecision, projectDropDecision, spaceForFolder, remoteMachines, nextMachine, remoteProject } from "./treehelpers.js";
 import { t } from "./i18n/index.js";
 
 bindOrg({ spaces, agents, terminals, appHome, readTextFile, shared });
@@ -65,6 +65,7 @@ export default class Tree {
     this.input.on("blur", (_e, cx) => { if (this.adding) { this.adding = false; cx.notify(); } });
     // New project: asks a name, opens a Herdr space, then files it under the chosen department.
     this.projectDept = null;
+    this.projectMachine = null; // where it opens: null is this computer, else a machine's name (kept between projects)
     this.projectInput = InputState.new({ placeholder: t("tree.projectName") });
     this.projectInput.on("submit", (_e, cx) => {
       const name = this.projectInput.value().trim(), dept = this.projectDept;
@@ -105,9 +106,19 @@ export default class Tree {
     });
   }
 
-  newProject(name, dept, cx) {
-    // Start in ~/Development so the person picks the project folder from there.
-    cx.spawn((cx) => openSpace(cx, { name, folder: devRoot(), dept }));
+  /** The chosen machine while it is still connected, else this computer (null). */
+  machine() {
+    return remoteMachines(machines()).includes(this.projectMachine) ? this.projectMachine : null;
+  }
+
+  newProject(text, dept, cx) {
+    const machine = this.machine();
+    // Here: start in ~/Development so the person picks the project folder from there.
+    const { name, folder } = machine ? remoteProject(text) : { name: text, folder: devRoot() };
+    cx.spawn(async (cx) => {
+      if (await openSpace(cx, { name, folder, dept, machine })) return;
+      notify({ title: t("tree.newProject"), body: t("tree.openFailed", { folder: machine ? `${machine}:${folder ?? "~"}` : folder }), level: "error" });
+    });
     show("workview");
   }
 
@@ -172,6 +183,7 @@ export default class Tree {
     const model = org();
     const { spaces: sourceSpaces, agents: sourceAgents } = orgSources();
     const demo = shared("hq.demo") === true;
+    const remotes = remoteMachines(machines()), machine = this.machine();
     const active = demo ? sourceSpaces.find((s) => s.active)?.id ?? null : focused()?.space ?? sourceSpaces.find((s) => s.active)?.id ?? null;
     if (!demo) setAgentOrder(agentOrder(model));
     const names = new Map(sourceAgents.map((a) => [a.address, a.pane_name]));
@@ -271,10 +283,25 @@ export default class Tree {
           .child(div().id("tree-project-input").h(24).px(4).mb(4).border(1).border_color(P.accent).bg(P.bg)
             .child(Input.new(this.projectInput).h_full().text_size(12).text_color(P.fg)))
           // mouse_down, not click: the input's blur would close this row before a click lands.
-          .child(div().id("tree-project-folder").h(22).mb(4).flex().items_center().text_size(11).text_color(P.mut)
-            .cursor_pointer().hover((s) => s.text_color(P.accent))
-            .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); const dept = this.projectDept; this.projectDept = null; this.pickExisting(dept, cx); cx.notify(); })
-            .child(t("tree.chooseFolder"))))
+          // Other machines, when any is connected: a press steps to the next one. The blur it causes
+          // closes the row, so the row is opened again with what was typed.
+          .when(remotes.length > 0, (e2) => e2.child(div().id("tree-project-machine").h(22).flex().items_center().text_size(11)
+            .text_color(machine ? P.accent : P.mut).cursor_pointer().hover((s) => s.text_color(P.accent))
+            .on_mouse_down("left", (_e, cx) => {
+              cx.stop_propagation();
+              const dept = this.projectDept;
+              this.projectMachine = nextMachine(remotes, machine);
+              cx.notify();
+              cx.timer.after(40, (cx) => { this.projectDept = dept; this.projectInput.focus(); cx.notify(); });
+            })
+            .child(div().truncate().child(t("tree.projectMachine", { name: machine ?? t("status.thisComputer") })))))
+          // The folder picker is local: on another machine the folder is typed into the name field.
+          .child(machine
+            ? div().h(22).mb(4).flex().items_center().text_size(11).text_color(P.dim).child(div().truncate().child(t("tree.remoteHint")))
+            : div().id("tree-project-folder").h(22).mb(4).flex().items_center().text_size(11).text_color(P.mut)
+                .cursor_pointer().hover((s) => s.text_color(P.accent))
+                .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); const dept = this.projectDept; this.projectDept = null; this.pickExisting(dept, cx); cx.notify(); })
+                .child(t("tree.chooseFolder"))))
         .when(!demo, (el) => el.child(this.adding
           ? div().id("tree-dept-input").h(24).px(4).border(1).border_color(P.accent).bg(P.bg)
               .child(Input.new(this.input).h_full().text_size(12).text_color(P.fg))

@@ -51,3 +51,23 @@ export function spaceForFolder(spaces, picked, resolved = null) {
   const want = new Set([trim(picked), ...(resolved ? [trim(resolved)] : [])]);
   return (spaces ?? []).find((s) => !s.machine && s.folder && want.has(trim(s.folder))) ?? null;
 }
+
+/** The machines a project can open on besides this computer: named, and their layout answers. */
+export const remoteMachines = (machines) => (machines ?? []).filter((m) => m.name && m.layout === "ready").map((m) => m.name);
+
+/** The choice after `current`: this computer (null), then each remote machine, then round again. */
+export function nextMachine(names, current) {
+  const all = [null, ...names];
+  return all[(all.indexOf(current ?? null) + 1) % all.length];
+}
+
+/**
+ * What a typed project means on another machine, where no folder picker reaches: a path ("/…", "~/…")
+ * opens that folder and is named after it; anything else is a name and starts in that machine's home.
+ */
+export function remoteProject(text) {
+  const v = String(text ?? "").trim();
+  if (!/^(\/|~(\/|$))/.test(v)) return { name: v, folder: null };
+  const folder = v.replace(/\/+$/, "") || "/";
+  return { name: folder.split("/").pop() || folder, folder };
+}

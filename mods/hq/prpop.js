@@ -20,11 +20,15 @@ export function openPr(p) {
   openOverlay({ mod: "hq", kind: "popup", width: 470, height: p.pr ? 480 : 200, props: { ...p, role: "pr" } });
 }
 
-// The browser opens on this computer, whatever machine the repo is on.
-function openUrl(url) {
+// The browser opens on this computer, whatever machine the repo is on. Only https: a check's url is set by
+// whoever posts the check, and `open` would also launch file:// or app-scheme urls.
+export function openUrl(url) {
+  if (!/^https:\/\/[^\s]+$/.test(String(url ?? ""))) return false;
   const os = window()?.platform;
-  const [cmd, args] = os === "macos" ? ["open", [url]] : os === "windows" ? ["cmd", ["/c", "start", "", url]] : ["xdg-open", [url]];
+  // rundll32, not `cmd /c start`: cmd would read & in the url as a command separator.
+  const [cmd, args] = os === "macos" ? ["open", [url]] : os === "windows" ? ["rundll32", ["url.dll,FileProtocolHandler", url]] : ["xdg-open", [url]];
   exec(cmd, args).catch(() => {});
+  return true;
 }
 
 export class PrPop {
@@ -95,13 +99,12 @@ export class PrPop {
     });
   }
 
-  // Merges only the head GitHub has right now: read fresh, then --match-head-commit (GitHub refuses if it moved).
+  // Merges only the head the person saw in this popup: GitHub refuses with --match-head-commit if commits
+  // landed since, so nothing they have not looked at gets merged.
   merge(cx, method) {
-    const n = String(this.pr.number);
+    const n = String(this.pr.number), oid = this.pr.headOid;
     this.ask = null;
     this.act(cx, async () => {
-      const view = await this.gh(["pr", "view", n, "--json", "headRefOid"]);
-      const oid = JSON.parse(view.stdout)?.headRefOid;
       if (!oid) throw new Error(t("pr.ghFailed"));
       await this.gh(["pr", "merge", n, `--${method}`, "--match-head-commit", oid], 120000);
       return "merged";

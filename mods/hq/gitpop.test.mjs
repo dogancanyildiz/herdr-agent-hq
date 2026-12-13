@@ -274,7 +274,7 @@ test("PR popup: an old failure under a newer pass leaves Send and Re-run disable
   assert.equal(byId(tree, "pr-rerun").handlers.on_click, undefined);
 });
 
-test("PR popup: merge shows why it is not ready, then merges the fresh head with --match-head-commit", async () => {
+test("PR popup: merge shows why it is not ready, then merges the head it showed with --match-head-commit", async () => {
   const pr = prWorld({ "repo view": { code: 0, stdout: JSON.stringify({ mergeCommitAllowed: false, squashMergeAllowed: true, rebaseMergeAllowed: false }), stderr: "" } });
   await click(pr, "pr-merge");
   const text = [...walk(pr.render(cx()))].flatMap((n) => n.kids.filter((k) => typeof k === "string")).join("\n");
@@ -282,8 +282,7 @@ test("PR popup: merge shows why it is not ready, then merges the fresh head with
   assert.equal(byId(pr.render(cx()), "pr-merge-merge"), undefined, "only allowed methods");
   await click(pr, "pr-merge-squash");
   const calls = ghCalls(), at = calls.findIndex((a) => a[1] === "merge");
-  assert.deepEqual(calls[at - 1], ["pr", "view", "10", "--json", "headRefOid"], "head read right before merging");
-  assert.deepEqual(calls[at], ["pr", "merge", "10", "--squash", "--match-head-commit", "fresh123"]);
+  assert.deepEqual(calls[at], ["pr", "merge", "10", "--squash", "--match-head-commit", "a2fdfe5aa"], "the head the popup showed, not a fresh one");
 });
 
 test("PR popup: create asks, then names the branch with --head", async () => {
@@ -329,4 +328,12 @@ test("repo chip opens the history panel, or Changes when the layout has none", (
   assert.equal(historyPanel(tree([{ id: "files" }, { id: "changes" }, { id: "graph" }])), "graph");
   assert.equal(historyPanel(tree([{ id: "files" }, { id: "changes" }])), "changes");
   assert.equal(historyPanel(null), "changes");
+});
+
+test("PR popup: only https urls are opened", async () => {
+  const { openUrl } = await import("./prpop.js");
+  H.calls = [];
+  assert.equal(openUrl("https://github.com/a/b/pull/1"), true);
+  for (const bad of ["file:///etc/passwd", "vscode://x", "http://example.com", "https://a b", "", null]) assert.equal(openUrl(bad), false, String(bad));
+  assert.equal(H.calls.filter((c) => c[0] === "exec").length, 1);
 });

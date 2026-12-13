@@ -181,6 +181,13 @@
                               "content": {
                                 "mod": "hq-graph"
                               }
+                            },
+                            {
+                              "id": "issues",
+                              "type": "block",
+                              "content": {
+                                "mod": "hq-issues"
+                              }
                             }
                           ],
                           "active": "files"

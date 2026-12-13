@@ -15,7 +15,7 @@ with open(path, "w", encoding="utf-8") as fh:
     json.dump({"version": version, "source": source}, fh, ensure_ascii=False)
     fh.write("\n")
 PY
-for mod in hq-tabs hq-toast hq-graph; do
+for mod in hq-tabs hq-toast hq-graph hq-issues; do
   mkdir -p "$HOME_DIR/mods/$mod"
   rsync -a --delete "$SRC/mods/$mod/" "$HOME_DIR/mods/$mod/"
 done

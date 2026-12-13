@@ -3,7 +3,7 @@ import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, run, openOverlay, window, shared, layout, settings } from "herdr";
 import { P } from "./palette.js";
 import { closeTabClick } from "./interaction.js";
-const STRINGS = { en: { files: "Files", changes: "Changes", history: "History" }, tr: { files: "Dosyalar", changes: "Değişiklikler", history: "Geçmiş" } };
+const STRINGS = { en: { files: "Files", changes: "Changes", history: "History", issues: "Issues" }, tr: { files: "Dosyalar", changes: "Değişiklikler", history: "Geçmiş", issues: "Issue'lar" } };
 const text = (key) => (STRINGS[shared("hq.lang")] ?? STRINGS.en)[key];
 
 function find(node, id) {
@@ -197,8 +197,8 @@ export default class Tabs extends View {
       ? Math.max(10, (root.traffic_lights[0] + 64) / settings().zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
       : 10;
     const panel = find(root, "panel"), body = find(root, "panel-body");
-    // History (`graph`) is a third panel only where the layout has it; it is remembered per space like the others.
-    const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), ...(find(body, "graph") ? ["graph"] : [])];
+    // History (`graph`) and Issues (`issues`) are panels only where the layout has them; each is remembered per space like the others.
+    const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), ...["graph", "issues"].filter(id => find(body, id))];
     this.syncPanel(space, panel, body, enabled);
     const panelButton = (id, text) => {
       const on = panel && !panel.hidden && body?.active === id;
@@ -228,6 +228,7 @@ export default class Tabs extends View {
       .when(enabled.includes("files"), el => el.child(panelButton("files", text("files"))))
       .when(enabled.includes("changes"), el => el.child(panelButton("changes", text("changes"))))
       .when(enabled.includes("graph"), el => el.child(panelButton("graph", text("history"))))
+      .when(enabled.includes("issues"), el => el.child(panelButton("issues", text("issues"))))
       .when(w?.buttons, el => el.child(button("minimize", "−", () => run("window.minimize")))
         .child(button("maximize", "□", () => run("window.maximize")))
         .child(button("close-window", "×", () => run("window.close"))));

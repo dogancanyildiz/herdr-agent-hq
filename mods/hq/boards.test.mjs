@@ -97,6 +97,8 @@ describe("usageProviders / providerWeek", () => {
       ],
     };
     assert.deepEqual(usageProviders(quota).map((p) => p.id), ["claude", "codex", "agy", "other"]);
+    const withCopilot = { providers: [{ id: "other", ok: true, limits: [{ role: "weekly" }] }, { id: "copilot", ok: true, limits: [{ role: "weekly" }] }, { id: "agy", ok: true, limits: [{ role: "weekly" }] }] };
+    assert.deepEqual(usageProviders(withCopilot).map((p) => p.id), ["agy", "copilot", "other"]);
   });
   it("selects tokens.weekly by provider id", () => {
     const tokens = { weekly: { claude: { start: 1 }, codex: { start: 2 } } };

@@ -439,14 +439,61 @@ def fetch_agy(now: int) -> dict:
     return {"id": "agy", "name": "Antigravity", "ok": True, "limits": limits}
 
 
+def _month_ms(reset_ms: int) -> int:
+    """Length of the monthly period that ends at reset_ms (previous calendar month, UTC)."""
+    from datetime import datetime, timezone
+
+    end = datetime.fromtimestamp(reset_ms / 1000, tz=timezone.utc)
+    y, m = (end.year, end.month - 1) if end.month > 1 else (end.year - 1, 12)
+    try:
+        start = end.replace(year=y, month=m)
+    except ValueError:  # e.g. Mar 31 -> Feb 31
+        start = end.replace(year=y, month=m, day=28)
+    return int((end - start).total_seconds() * 1000)
+
+
+def fetch_copilot(now: int) -> dict:
+    """Premium-request quota via `gh api`; gh keeps the token, only the JSON reaches us."""
+    name = "Copilot CLI"
+    bin_ = which("gh")
+    if not bin_:
+        return {"id": "copilot", "name": name, "ok": False, "reason": "gh not installed"}
+    try:
+        code, out, _ = run([bin_, "api", "/copilot_internal/user"], timeout=20)
+        if code != 0:
+            return {"id": "copilot", "name": name, "ok": False, "reason": "gh api failed"}
+        try:
+            body = json.loads(out)  # gh prints indented JSON; first_json reads line by line
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            return {"id": "copilot", "name": name, "ok": False, "reason": "no reply"}
+        snap = (body.get("quota_snapshots") or {}).get("premium_interactions")
+        if not isinstance(snap, dict) or snap.get("unlimited") or not isinstance(snap.get("percent_remaining"), (int, float)):
+            return {"id": "copilot", "name": name, "ok": False, "reason": "no limits"}
+        reset = to_epoch_ms(body.get("quota_reset_date_utc"))
+        if reset is None and body.get("quota_reset_date"):
+            reset = to_epoch_ms(str(body["quota_reset_date"]) + "T00:00:00+00:00")
+        dur = _month_ms(reset) if reset is not None else 30 * DAY_MS
+        used = min(100.0, max(0.0, 100.0 - float(snap["percent_remaining"])))
+        limits = [_limit("monthly", "", used, reset, dur, now, True)]
+        assign_roles(limits, now)
+        res = {"id": "copilot", "name": name, "ok": True, "limits": limits}
+        if body.get("copilot_plan"):
+            res["plan"] = str(body["copilot_plan"])
+        return res
+    except Exception as e:
+        return {"id": "copilot", "name": name, "ok": False, "reason": str(e)}
+
+
 def main() -> None:
     now = now_ms()
     providers = [
         fetch_claude(now),
         fetch_codex(now),
         fetch_agy(now),
+        fetch_copilot(now),
         {"id": "cursor", "name": "Cursor", "ok": False, "reason": "off"},
-        {"id": "copilot", "name": "Copilot CLI", "ok": False, "reason": "off"},
     ]
     emit({"at": now, "providers": providers})
 

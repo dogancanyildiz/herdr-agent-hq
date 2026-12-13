@@ -170,5 +170,4 @@ export const FIXTURES = {
     { databaseId: 4242, status: "completed", conclusion: "failure", name: "test", event: "pull_request", headSha: "a2fdfe5aa", createdAt: new Date(Date.now() - 180e3).toISOString() },
     { databaseId: 4241, status: "completed", conclusion: "success", name: "test", event: "pull_request", headSha: "dacf418bb", createdAt: new Date(Date.now() - HOUR).toISOString() },
   ],
-  "hq.demoMergeMethods": { mergeCommitAllowed: true, squashMergeAllowed: true, rebaseMergeAllowed: false },
 };

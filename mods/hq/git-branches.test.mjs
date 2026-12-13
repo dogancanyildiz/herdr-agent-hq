@@ -49,11 +49,15 @@ test("worktree list: branch -> path; detached and bare checkouts are left out", 
   assert.deepEqual(map, { main: "/r/acme", "feat/x": "/r/wt/feat x" });
 });
 
-test("a switch refused for local changes is recognised; other errors are not", () => {
-  assert.ok(blockedByChanges("error: Your local changes to the following files would be overwritten by checkout:\n\ta.js\nPlease commit your changes or stash them before you switch branches."));
-  assert.ok(blockedByChanges("error: The following untracked working tree files would be overwritten by checkout:"));
-  assert.ok(!blockedByChanges("fatal: invalid reference: nope"));
-  assert.ok(!blockedByChanges("fatal: 'feat' is already checked out at '/r/wt'"));
+test("a switch refused for local changes is recognised, in English or by exit code 1 on a dirty tree; other errors are not", () => {
+  assert.ok(blockedByChanges({ code: 1, stderr: "error: Your local changes to the following files would be overwritten by checkout:\n\ta.js\nPlease commit your changes or stash them before you switch branches." }));
+  assert.ok(blockedByChanges({ code: 1, stderr: "error: The following untracked working tree files would be overwritten by checkout:" }));
+  // A Turkish git (real output from a throwaway repo).
+  const tr = { code: 1, stderr: "hata: Çıkış ile aşağıdaki dosyalardaki yerel değişikliklerin üzerine yazılacak:\n\ta.txt\nLütfen dal değiştirmeden önce değişikliklerinizi işleyin veya zulalayın.\nİptal ediliyor\n" };
+  assert.ok(blockedByChanges(tr, 1));
+  assert.ok(!blockedByChanges(tr, 0), "a clean tree cannot be the reason");
+  assert.ok(!blockedByChanges({ code: 128, stderr: "fatal: invalid reference: nope" }, 3));
+  assert.ok(!blockedByChanges({ code: 128, stderr: "fatal: 'feat' is already checked out at '/r/wt'" }, 3));
 });
 
 test("branch names that git would read as options are refused", () => {

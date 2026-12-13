@@ -82,11 +82,15 @@ test("a branch checked out in another worktree selects that space and runs nothi
   assert.ok(text.includes("worktree") && text.some((s) => s.startsWith("codex")), text.join("|"));
 });
 
-test("the current branch's row does nothing", async () => {
+test("the current branch's row does nothing; fetch runs at once and reads the list again, popup open", async () => {
   world();
   const v = await branches();
   await click(v, rowOf(v, "main"));
   assert.deepEqual(writes(), []);
+  await click(v, "gb-fetch");
+  assert.deepEqual(writes(), [["fetch", "--prune"]]);
+  assert.equal(gitCalls().filter((a) => a[0] === "for-each-ref").length, 2);
+  assert.ok(!H.calls.some((c) => c[0] === "closeOverlay"));
 });
 
 test("a switch refused for local changes shows git's text and offers stash; stash asks first, then stashes and switches", async () => {

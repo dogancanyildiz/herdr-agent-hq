@@ -117,8 +117,9 @@ export class Branches {
   // The other worktree a branch is checked out in, or null.
   elsewhere(name) { const path = this.trees[name]; return path && path !== this.p.root ? path : null; }
 
-  // Runs git steps in order; the first failure stops and shows git's text.
-  act(cx, steps, onFail = null) {
+  // Runs git steps in order; the first failure stops and shows git's text. Success closes the popup
+  // unless `stay` (fetch: read the list again instead).
+  act(cx, steps, onFail = null, stay = false) {
     if (this.busy || demo()) return;
     this.busy = true; this.err = null; this.ask = null; this.stashFor = null;
     cx.notify();
@@ -131,12 +132,14 @@ export class Branches {
           return;
         }
       }
-      this.busy = false; changed(); this.close(); cx.notify();
+      this.busy = false; changed();
+      if (stay) this.load(cx); else this.close();
+      cx.notify();
     });
   }
 
   switchTo(name, cx) {
-    this.act(cx, [["switch", name]], (r) => { if (blockedByChanges(r.stderr)) this.stashFor = name; });
+    this.act(cx, [["switch", name]], (r) => { if (blockedByChanges(r, this.p.changes ?? 0)) this.stashFor = name; });
   }
 
   // A row click: switch, or for a remote-only branch ask the local name, or go to the worktree that has it.
@@ -212,7 +215,7 @@ export class Branches {
         ? confirmBox("gb-stash", t("gitpop.stashAsk", { name: a.name }), (cx) => this.confirm(cx), (cx) => { this.ask = null; cx.notify(); })
         : null;
     return frame(t("gitpop.branches", { repo: this.p.repo ?? "" }),
-      btn("gb-fetch", t("gitpop.fetchShort"), (cx) => this.act(cx, [["fetch", "--prune"]]), { disabled: this.busy || demo() }),
+      btn("gb-fetch", t("gitpop.fetchShort"), (cx) => this.act(cx, [["fetch", "--prune"]], null, true), { disabled: this.busy || demo() }),
       div().flex_none().mx(10).mt(8).mb(4).h(26).px(6).border(1).border_color(P.accent).bg(P.bg)
         .child(Input.new(this.input).h_full().text_size(12).text_color(P.fg)),
       this.p.changes > 0 ? note(t("gitpop.dirty", { n: this.p.changes })) : null,

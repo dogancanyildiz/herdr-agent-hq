@@ -77,9 +77,12 @@ export function worktreeBranches(text) {
   return map;
 }
 
-// git refused a switch because local changes (tracked or untracked) would be overwritten.
-export const blockedByChanges = (stderr) =>
-  /would be overwritten by (checkout|switch)|commit your changes or stash them|untracked working tree files would be/i.test(String(stderr ?? ""));
+// git refused a switch (result `r`) because local changes (tracked or untracked) would be overwritten.
+// git's text is localised, so exit code 1 with a dirty tree counts too: a bad ref or a branch busy
+// in another worktree is fatal (128).
+export const blockedByChanges = (r, changes = 0) =>
+  /would be overwritten by (checkout|switch)|commit your changes or stash them|untracked working tree files would be/i.test(String(r?.stderr ?? ""))
+  || (r?.code === 1 && changes > 0);
 
 // A name git would read as an option is never passed on.
 export const okBranchName = (name) => Boolean(name) && !/^-|\s/.test(name);

@@ -10,7 +10,7 @@ Herdr Agent HQ, kodlama ajanlarını piksel sanatlı bir ofiste gösteren; kota,
 
 | Ekran | Gösterdikleri |
 |---|---|
-| Çalışma | Herdr terminalleri, sekmeleri, panoları, dosyaları ve değişiklikleri; pano başlıklarında ajan rolü ve durumu. |
+| Çalışma | Herdr terminalleri, sekmeleri, panoları, dosyaları ve değişiklikleri; pano başlıklarında ajan rolü ve durumu. Yan panelde git geçmişi de var (commit grafiği, dal ve etiket kartları, sağ tık işlemleri). |
 | Şirket | Bölüm sütunları: ilk bölüm ortada, diğerleri sağında ve solunda; her sütunda üstte kendi dekoruyla bölüm odası kartı, altında proje kartları. En üstte toplantı şeridi, en altta mola alanı; ajan terminalleri masalardır. Bir proje kartını başka bir bölümün sütununa sürükleyip bırakarak taşıyabilir, kendi bölümündeki başka bir kartın üzerine bırakarak sıralayabilirsiniz; kenar çubuğu aynı sırayı gösterir. |
 | Kullanım | Claude, Codex ve Antigravity kota pencereleri ve tahminleri; ayrıca proje, gün ve modele göre token ve tahmini API liste fiyatı maliyetleri. |
 | Tasarruf | [rtk](https://github.com/rtk-ai/rtk) ile komut ve ajan bazında kurtarılan tokenlar. |
@@ -96,4 +96,4 @@ Kurulum, biçem ve çekme isteği rehberi için [CONTRIBUTING.md](CONTRIBUTING.m
 
 ## Teşekkür
 
-Karakter çizimleri, marka, durum çubuğu, pano başlığı, sekmeler ve bildirim altyapısı MIT lisanslı [Pixel HQ](https://github.com/bnhan2710/pixel-hq)'dan gelir; atıf [docs/LICENSE-pixel-hq](docs/LICENSE-pixel-hq) dosyasında korunmuştur. Kullanım panosu [herdr-powertools](https://github.com/stefanoginella/herdr-powertools)'tan, kota kaynakları [herdr-usage-limits](https://github.com/nozikov/herdr-usage-limits)'ten esinlenmiştir. Renkler [Ayu](https://github.com/ayu-theme/ayu-colors) Dark'tır.
+Karakter çizimleri, marka, durum çubuğu, pano başlığı, sekmeler ve bildirim altyapısı MIT lisanslı [Pixel HQ](https://github.com/bnhan2710/pixel-hq)'dan gelir; atıf [docs/LICENSE-pixel-hq](docs/LICENSE-pixel-hq) dosyasında korunmuştur. Kullanım panosu [herdr-powertools](https://github.com/stefanoginella/herdr-powertools)'tan, kota kaynakları [herdr-usage-limits](https://github.com/nozikov/herdr-usage-limits)'ten esinlenmiştir. Renkler [Ayu](https://github.com/ayu-theme/ayu-colors) Dark'tır. Git geçmişi paneli (`mods/hq-graph`), Rabeeh T A'nın MIT lisanslı [herdr-git-graph](https://github.com/rabeeh-ta/herdr-git-graph) modunun yeniden adlandırılmış bir kopyasıdır; bkz. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

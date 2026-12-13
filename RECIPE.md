@@ -84,7 +84,7 @@ The six screens (all boards use a 16px-padded `#10141c` page with 1px `#1b1f29` 
 
 | Button | Stack child | Content |
 |---|---|---|
-| WORK | `workview` | 42px tab strip (`hq-tabs`), then the active tab's panes (8px gap, `#10141c`, 1px `#1b1f29` border, `#e6b450` when focused, 16×14 terminal padding) and a hidden 368px Files / Changes panel (min 280, max 900). Each pane has a 36px header (`hq` role `pane`) |
+| WORK | `workview` | 42px tab strip (`hq-tabs`), then the active tab's panes (8px gap, `#10141c`, 1px `#1b1f29` border, `#e6b450` when focused, 16×14 terminal padding) and a hidden 368px Files / Changes / history panel (min 280, max 900); the history child `graph` is `hq-graph`, a renamed copy of [herdr-git-graph](https://github.com/rabeeh-ta/herdr-git-graph) (MIT) without its update check, in HQ's language. Each pane has a 36px header (`hq` role `pane`) |
 | FLOOR (default) | `floor` | pixel office: a 128px wall (`#141821`, 8px `#2d3640` skirting) with three night-city windows, a "TODAY" whiteboard (working / blocked / done·idle counts), a clock, Claude·week and Codex·week bars, a "SHIP IT" poster, an rtk whiteboard; below, department columns of boxed cards as wide as the stage: a thin meeting strip on top, the first sidebar department's column in the middle (2× wide) with the others alternating left / right, each a room card with its themed decor over its project cards, a thin lounge strip at the bottom |
 | USAGE | `usage` | per provider: big forecast headline (22px semibold, green/yellow/red bar), a 30px weekly bar split by project colour with a yellow hatched forecast tail and a 2px elapsed tick, weekday labels; cumulative burn charts; a breakdown card with a 24h / 7d / 30d / all range switch, tokens and API list-price cost, per-project sparkline rows, daily stacked bars, per-model bars, unavailable providers |
 | SAVINGS | `save` | rtk: total saved headline, top-two commands, a 34px output-vs-trimmed bar, daily savings area chart, trim rate per command (dots on a 0–100% line), top commands bars, rtk / ponytail coverage per agent |
@@ -256,7 +256,7 @@ root row (padding 8, gap 8, divider 0)
   │ │ ├ tabs-row row 42px → tabs block hq-tabs (window_drag)
   │ │ └ work-body row (padding 8, gap 8)
   │ │   ├ main   {tab:"active", pane:{header:{content: hq {role:"pane"}, reveal:"always", height:36, position:"top"}, gap 8, lone:true}}
-  │ │   └ panel column 368px hidden → panel-body stack [files (mod files), changes (mod changes)]
+  │ │   └ panel column 368px hidden → panel-body stack [files (mod files), changes (mod changes), graph (mod hq-graph)]
   │ ├ floor   block hq {role:"floor"}
   │ ├ usage   block hq {role:"usage"}
   │ ├ save    block hq {role:"save"}

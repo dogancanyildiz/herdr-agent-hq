@@ -135,8 +135,8 @@ async function pool(items, limit, fn) {
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => { while (next < items.length) await fn(items[next++]); }));
 }
-const depthSetting = () => depthOf(shared("git-graph.depth"));
-const tagsShown = () => shared("git-graph.tags") === true;
+const depthSetting = () => depthOf(shared("hq-graph.depth"));
+const tagsShown = () => shared("hq-graph.tags") === true;
 
 
 export class Graph {
@@ -146,9 +146,9 @@ export class Graph {
     this.listId = `graph-rows-${Math.random().toString(36).slice(2)}`;
     this.diffId = `${this.listId}-diff`;
     this.all = true; this.remotes = true; this.wide = false; this.graphMax = 160; this.scale = null;
-    this.watchToken = 0; this.seenChange = shared("git-graph.changed");
+    this.watchToken = 0; this.seenChange = shared("hq-graph.changed");
     this.cols = withDefaults(); this.drag = null;
-    this.detail = Number(shared("git-graph.details")) || 0; this.seenDetail = this.detail;
+    this.detail = Number(shared("hq-graph.details")) || 0; this.seenDetail = this.detail;
     this.seen = new Map(); this.commitDetails = new Map();
     // Fetch all: its progress for one Manygit folder, and each repository's last failure.
     this.fetchAll = null; this.fetchErrors = new Map();
@@ -352,7 +352,7 @@ export class Graph {
       const web = webUrl((remotes.find((x) => x.name === "origin") ?? remotes[0])?.url ?? "");
       const ctx = { root: r.path, on, current: st?.detached ? null : st?.branch ?? null, head: st?.head ?? null, branches: [], remotes: remotes.map((x) => x.name) };
       const target = { kind: "repo", path: r.path, status: st, agents: installed, web };
-      openOverlay({ mod: "git-graph", kind: "popup", at: "pointer", width: 268, height: menuHeight(menuFor(target, ctx)), props: { role: "menu", target, ctx } });
+      openOverlay({ mod: "hq-graph", kind: "popup", at: "pointer", width: 268, height: menuHeight(menuFor(target, ctx)), props: { role: "menu", target, ctx } });
       // Ask again in the background, so a newly installed agent shows next time.
       knownAgents({ on }).then((a) => this.agents.set(where, a)).catch(() => {});
     });
@@ -463,7 +463,7 @@ export class Graph {
     cx.notify();
   }
 
-  saveColumns() { this.seenCols = JSON.stringify(this.cols); setShared("git-graph.columns", this.cols); }
+  saveColumns() { this.seenCols = JSON.stringify(this.cols); setShared("hq-graph.columns", this.cols); }
 
   // The details strip's height (it holds the diff too): a dragged height, else what the list leaves.
   clampDetail(h) {
@@ -479,10 +479,10 @@ export class Graph {
   }
   startDetailDrag(e, cx) {
     cx.stop_propagation();
-    if (e.click_count >= 2) { this.detail = 0; this.seenDetail = 0; setShared("git-graph.details", 0); cx.notify(); return; }
+    if (e.click_count >= 2) { this.detail = 0; this.seenDetail = 0; setShared("hq-graph.details", 0); cx.notify(); return; }
     this.drag = { axis: "y", y: e.position.y, from: this.detailHeight() };
   }
-  saveDetail() { this.seenDetail = this.detail; setShared("git-graph.details", this.detail); }
+  saveDetail() { this.seenDetail = this.detail; setShared("hq-graph.details", this.detail); }
   // Where the description column ends: labels past it are clipped, so not clickable.
   labelLimit() {
     if (!this.width) return Infinity;
@@ -535,7 +535,7 @@ export class Graph {
       : hit && hit.part.kind !== "head" ? { kind: hit.part.kind, name: hit.part.name, commit: brief(commit) }
       : { kind: "commit", commit: brief(commit) };
     const items = menuFor(target, this.ctx);
-    openOverlay({ mod: "git-graph", kind: "popup", at: "pointer", width: 268, height: menuHeight(items), props: { role: "menu", target, ctx: this.ctx } });
+    openOverlay({ mod: "hq-graph", kind: "popup", at: "pointer", width: 268, height: menuHeight(items), props: { role: "menu", target, ctx: this.ctx } });
   }
 
   pick(commit, cx) {
@@ -692,7 +692,7 @@ export class Graph {
   }
 
   openSettings() {
-    openOverlay({ mod: "git-graph", kind: "popup", at: "pointer", width: 240, height: 92, props: { role: "settings" } });
+    openOverlay({ mod: "hq-graph", kind: "popup", at: "pointer", width: 240, height: 92, props: { role: "settings" } });
   }
 
   // Manygit's repository pane: grouped by folder, each row its branch, uncommitted
@@ -904,12 +904,12 @@ export class Graph {
 
   render(cx) {
     if (this.key() !== this.context) this.refresh(cx);
-    const changed = shared("git-graph.changed");
-    const savedCols = shared("git-graph.columns"), seen = JSON.stringify(savedCols ?? null);
+    const changed = shared("hq-graph.changed");
+    const savedCols = shared("hq-graph.columns"), seen = JSON.stringify(savedCols ?? null);
     if (!this.drag && seen !== this.seenCols) { this.seenCols = seen; this.cols = withDefaults(savedCols); }
-    const savedDetail = Number(shared("git-graph.details")) || 0;
+    const savedDetail = Number(shared("hq-graph.details")) || 0;
     if (!this.drag && savedDetail !== this.seenDetail) { this.seenDetail = savedDetail; this.detail = savedDetail; }
-    const fetched = shared("git-graph.fetched");
+    const fetched = shared("hq-graph.fetched");
     if (fetched?.at !== this.seenFetched) { this.seenFetched = fetched?.at; if (fetched?.root) this.fetchErrors.delete(fetched.root); }
     // After an action (here, or from a Manygit row's menu) the graph or the list reads again.
     if (changed !== this.seenChange) { this.seenChange = changed; if (this.root || this.state === "workspace") this.refresh(cx); }
@@ -917,7 +917,7 @@ export class Graph {
     const setting = `${depthSetting()} ${tagsShown()}`;
     if (setting !== this.seenSetting) { const first = this.seenSetting === undefined; this.seenSetting = setting; if (!first && !this.opened) this.refresh(cx); }
     const t = theme(), mono = settings().font_family ?? "JetBrains Mono", ready = this.state === "ready";
-    return v_flex().id("git-graph").size_full().min_h(0).rounded(paneFrame(layout())?.radius ?? 0).overflow_hidden().bg(t.background).border_1().border_color(t.border)
+    return v_flex().id("hq-graph").size_full().min_h(0).rounded(paneFrame(layout())?.radius ?? 0).overflow_hidden().bg(t.background).border_1().border_color(t.border)
       .text_color(t.foreground).text_size(12.5).track_focus(this.handle)
       .on_mouse_move((e, cx) => this.moveDrag(e, cx))
       .on_mouse_up("left", (_e, cx) => this.endDrag(cx))

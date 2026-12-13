@@ -9,7 +9,7 @@ import { Settings } from "./settings.js";
 // One mod, several roles: the graph (a panel or a pane), and over the window the
 // right-click menu, the dialogs its actions ask first, the update window and
 // the Manygit settings (props.role).
-export default class GitGraph extends View {
+export default class HqGraph extends View {
   init(_props, cx) {
     const role = props()?.role;
     this.part = role === "menu" ? new Menu() : role === "dialog" ? new Dialog() : role === "update" ? new Update() : role === "settings" ? new Settings() : new Graph();

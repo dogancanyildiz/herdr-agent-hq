@@ -1,11 +1,11 @@
 // Tests the mod's git logic against real throwaway repos (a bare "remote"
 // included): parsing, labels and where they sit, lanes, menus, validation,
 // and every action the menus run. Run: node tests/graph.test.mjs
-import { readCommitMessage } from "../mods/git-graph/copy-message.js";
-import * as G from "../mods/git-graph/git.js";
-import { layoutLanes } from "../mods/git-graph/lanes.js";
-import * as R from "../mods/git-graph/repos.js";
-import { executeAction } from "../mods/git-graph/execute.js";
+import { readCommitMessage } from "../copy-message.js";
+import * as G from "../git.js";
+import { layoutLanes } from "../lanes.js";
+import * as R from "../repos.js";
+import { executeAction } from "../execute.js";
 import { tmpdir } from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, statSync, symlinkSync, unlinkSync } from "node:fs";
@@ -19,7 +19,7 @@ let n = 0;
 const commit = (cwd, msg) => { n++; writeFileSync(join(cwd, `${msg}.txt`), msg); sh(cwd, "add", "."); execFileSync("git", ["commit", "-qm", msg], { cwd, env: { ...env, GIT_AUTHOR_DATE: `2026-01-01T00:00:${String(n).padStart(2, "0")}`, GIT_COMMITTER_DATE: `2026-01-01T00:00:${String(n).padStart(2, "0")}` } }); };
 
 // A repo with a bare remote: main, feature (merged), fix (open), a tag.
-const base = mkdtempSync(join(tmpdir(), "herdr-git-graph-")), remote = join(base, "remote.git"), repo = join(base, "repo");
+const base = mkdtempSync(join(tmpdir(), "hq-graph-")), remote = join(base, "remote.git"), repo = join(base, "repo");
 sh(base, "init", "-q", "--bare", "-b", "main", remote);
 sh(base, "init", "-q", "-b", "main", repo);
 commit(repo, "init"); commit(repo, "two");

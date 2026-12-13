@@ -6,7 +6,7 @@
 
 import { div } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
-import { props, checking, shared, setShared, exec, spaces, panes, agents, run, openOverlay, closeOverlay } from "herdr";
+import { props, checking, shared, setShared, exec, spaces, panes, agents, run, openOverlay, closeOverlay, settings } from "herdr";
 import { P } from "./kit.js";
 import { FIXTURES } from "./fixtures.js";
 import { BRANCH_FORMAT, parseBranches, parseStatus, worktreeBranches, blockedByChanges, okBranchName, agentIn, spaceFor, age } from "./git.js";
@@ -16,7 +16,7 @@ export const demo = () => checking() || shared("hq.demo") === true;
 // Popup props: nav's, or in demo mode the fixture repo (check passes only { role }).
 export const popProps = (p) => (demo() ? { ...FIXTURES["hq.demoGit"], machine: null, space: null, ...p } : (p ?? {}));
 export const changed = () => setShared("hq.gitReq", { at: Date.now() });
-export const errText = (r, fallback = "failed") => (String(r?.stderr ?? "").trim() || String(r?.stdout ?? "").trim() || fallback).slice(-600);
+export const errText = (r, fallback) => (String(r?.stderr ?? "").trim() || String(r?.stdout ?? "").trim() || fallback).slice(-600);
 // A command that could not start reads like one that failed, with the reason as its stderr.
 export const runIn = (command, p, args, timeout) =>
   (command === "git" ? exec("git", ["-C", p.root, ...args], { on: p.machine ?? null, timeout }) : exec(command, args, { cwd: p.root, on: p.machine ?? null, timeout }))
@@ -36,8 +36,9 @@ export function btn(id, label, onClick, { primary = false, warn = false, disable
     .when(!disabled, (el) => el.cursor_pointer().hover((s) => s.border_color(P.accent)).on_click((_e, cx) => onClick(cx)))
     .child(label);
 }
+// Overlays do not get the layout's ui_font (JetBrains Mono for HQ): set it, as the rest of HQ looks.
 export const frame = (title, right, ...children) =>
-  v_flex().size_full().bg(P.raised).border(1).border_color(P.line2).text_size(12).text_color(P.fg).overflow_hidden()
+  v_flex().size_full().font_family(String(settings()?.ui_font || "JetBrains Mono")).bg(P.raised).border(1).border_color(P.line2).text_size(12).text_color(P.fg).overflow_hidden()
     .child(h_flex().flex_none().px(10).py(8).gap(8).items_center().border_b(1).border_color(P.line).text_size(10).text_color(P.dim)
       .child(div().flex_1().min_w(0).truncate().child(upper(title))).when(right != null, (el) => el.child(right)))
     .children(children.filter(Boolean));
@@ -121,14 +122,14 @@ export class Branches {
   // unless `stay` (fetch: read the list again instead).
   act(cx, steps, onFail = null, stay = false) {
     if (this.busy || demo()) return;
-    this.busy = true; this.err = null; this.ask = null; this.stashFor = null;
+    this.busy = true; this.err = null; this.ask = null; this.stashFor = null; this.stashed = null;
     cx.notify();
     cx.spawn(async (cx) => {
-      for (const args of steps) {
+      for (const [i, args] of steps.entries()) {
         const r = await git(this.p, args);
         if (r.code !== 0) {
-          this.err = errText(r, "git failed"); this.busy = false;
-          onFail?.(r); changed(); cx.notify();
+          this.err = errText(r, t("gitpop.gitFailed")); this.busy = false;
+          onFail?.(r, i); changed(); cx.notify();
           return;
         }
       }
@@ -176,7 +177,9 @@ export class Branches {
       const name = this.nameInput.value().trim();
       if (okBranchName(name)) this.act(cx, [["switch", "-c", name, "--track", a.b.name]]);
     } else if (a.kind === "stash") {
-      this.act(cx, [["stash", "push", "--include-untracked", "-m", `hq: before switching to ${a.name}`], ["switch", a.name]]);
+      // The stash went in but the switch failed: say where the changes are.
+      this.act(cx, [["stash", "push", "--include-untracked", "-m", `hq: before switching to ${a.name}`], ["switch", a.name]],
+        (_r, step) => { if (step === 1) this.stashed = a.name; });
     }
   }
 
@@ -195,7 +198,7 @@ export class Branches {
       .cursor_pointer().hover((s) => s.bg(P.line).text_color(P.fg)).on_click((_e, cx) => this.pick(b, cx))
       .child(div().w(10).flex_none().text_color(P.accent).child(b.current ? "✓" : ""))
       .child(div().flex_1().min_w(0).truncate().child(b.name))
-      .when(!b.current && Boolean(this.elsewhere(b.name)), (el) => el.child(div().flex_none().px(5).border(1).border_color(P.line2).text_size(10).text_color(P.mut).child("worktree")))
+      .when(!b.current && Boolean(this.elsewhere(b.name)), (el) => el.child(div().flex_none().px(5).border(1).border_color(P.line2).text_size(10).text_color(P.mut).child(t("gitpop.worktreeTag"))))
       .when(Boolean(agent), (el) => el.child(agentBadge(agent)))
       .when(Boolean(b.gone), (el) => el.child(div().flex_none().text_size(10).text_color(P.red).child(t("gitpop.gone"))))
       .when(b.ahead > 0, (el) => el.child(div().flex_none().text_color(P.blue).child(`↑${b.ahead}`)))
@@ -220,6 +223,7 @@ export class Branches {
         .child(Input.new(this.input).h_full().text_size(12).text_color(P.fg)),
       this.p.changes > 0 ? note(t("gitpop.dirty", { n: this.p.changes })) : null,
       this.err ? note(this.err, P.red) : null,
+      this.stashed ? note(t("gitpop.stashedNote", { name: this.stashed })) : null,
       this.stashFor && !a ? h_flex().flex_none().px(10).py(4).child(btn("gb-stash-offer", t("gitpop.stashSwitch"), (cx) => { this.ask = { kind: "stash", name: this.stashFor }; cx.notify(); }, { warn: true })) : null,
       asking,
       this.busy ? div().flex_none().px(10).py(4).text_color(P.dim).child(t("gitpop.working")) : null,
@@ -254,24 +258,51 @@ export const SYNC_ARGS = {
   stash: () => ["stash", "push", "--include-untracked", "-m", "hq: stash"], publish: (branch) => ["push", "-u", "origin", branch],
 };
 const ASKS = new Set(["push", "pull", "stash", "publish"]);
+// These act on whatever is checked out: the branch is read again right before, and must be the one the confirm named.
+const ON_BRANCH = new Set(["push", "pull", "publish"]);
 
 export class Sync {
-  init(p) {
+  init(p, cx) {
     this.p = popProps(props() ?? p);
     this.ask = null; this.err = null; this.done = null; this.busy = false;
+    this.fetchedAt = null; // epoch ms of .git/FETCH_HEAD, once read
+    if (!demo() && this.p.root) cx?.spawn(async (cx) => { await this.readFetchTime(); cx.notify(); });
   }
 
   close() { if (this.p.overlay) closeOverlay(this.p.overlay); }
 
+  // FETCH_HEAD's mtime on the repo's machine (GNU stat, then BSD stat); null when never fetched.
+  async readFetchTime() {
+    // Relative to the repo root unless git gives it absolute (worktrees); --path-format needs git 2.31.
+    const path = await git(this.p, ["rev-parse", "--git-path", "FETCH_HEAD"], 10000);
+    const rel = path.code === 0 ? path.stdout.trim() : "";
+    if (!rel) return;
+    const file = rel.startsWith("/") ? rel : `${this.p.root}/${rel}`;
+    let st = await runIn("stat", this.p, ["-c", "%Y", file], 10000);
+    if (st.code !== 0) st = await runIn("stat", this.p, ["-f", "%m", file], 10000);
+    const sec = Number(st.stdout.trim());
+    this.fetchedAt = st.code === 0 && sec > 0 ? sec * 1000 : null;
+  }
+
+  // A row click: fetch runs; the others only ask. Only the confirm's yes button runs them.
   press(kind, cx) {
     if (this.busy || demo()) return;
-    if (ASKS.has(kind) && this.ask !== kind) { this.ask = kind; this.err = null; return cx.notify(); }
+    if (ASKS.has(kind)) { this.ask = kind; this.err = null; return cx.notify(); }
+    this.go(kind, cx);
+  }
+
+  go(kind, cx) {
+    if (this.busy || demo()) return;
     this.ask = null; this.busy = true; this.err = null; this.done = null;
     cx.notify();
     cx.spawn(async (cx) => {
-      const r = await git(this.p, SYNC_ARGS[kind](this.p.branch));
-      if (r.code !== 0) this.err = errText(r, "git failed");
+      const now = ON_BRANCH.has(kind) ? await git(this.p, ["branch", "--show-current"], 15000) : null;
+      const r = now && (now.code !== 0 || now.stdout.trim() !== this.p.branch)
+        ? { code: 1, stderr: t("gitpop.branchMoved", { was: this.p.branch ?? "", now: now.stdout.trim() || "—" }) }
+        : await git(this.p, SYNC_ARGS[kind](this.p.branch));
+      if (r.code !== 0) this.err = errText(r, t("gitpop.gitFailed"));
       else this.done = kind;
+      if (kind === "fetch") await this.readFetchTime();
       // Fresh counts for the rows, and the bar reads again.
       const st = await git(this.p, ["status", "--porcelain=v2", "--branch"], 15000);
       if (st.code === 0) {
@@ -313,9 +344,11 @@ export class Sync {
         .when(Boolean(hint) || i === 0, (el) => el.child(div().flex_none().text_size(10).text_color(P.dim).child(hint || t("gitpop.suggested"))));
     });
     const remote = p.upstream ? p.upstream.split("/")[0] : "origin";
-    return frame(`${p.branch ?? "—"} ↔ ${remote}`, null,
+    const fetched = demo() ? Date.now() - 60e3 : this.fetchedAt;
+    return frame(`${p.branch ?? "—"} ↔ ${remote}`,
+      div().flex_none().child(fetched ? t("gitpop.fetchedAgo", { ago: ageText(fetched) }) : t("gitpop.neverFetched")),
       ...rows,
-      this.ask ? confirmBox(`gs-${this.ask}`, this.askText(this.ask), (cx) => this.press(this.ask, cx), (cx) => { this.ask = null; cx.notify(); }) : null,
+      this.ask ? confirmBox(`gs-${this.ask}`, this.askText(this.ask), (cx) => this.go(this.ask, cx), (cx) => { this.ask = null; cx.notify(); }) : null,
       this.busy ? div().flex_none().px(10).py(4).text_color(P.dim).child(t("gitpop.working")) : null,
       this.done ? note(t(`gitpop.done.${this.done}`), P.green) : null,
       this.err ? note(this.err, P.red) : null);

@@ -10,7 +10,7 @@ import { props, exec, hc, panes, agents, window, openOverlay, closeOverlay } fro
 import { P } from "./kit.js";
 import { FIXTURES } from "./fixtures.js";
 import { agentIn } from "./git.js";
-import { ghInfo, parsePr, parseRuns, mergeReadiness, mergeMethods, failedRunId, logTail, failureMessage } from "./gh.js";
+import { ghInfo, parsePr, parseRuns, mergeReadiness, mergeMethods, failedRunId, logTail, failureMessage, duration } from "./gh.js";
 import { demo, popProps, changed, errText, runIn, ageText, btn, frame, cap, note, footer, confirmBox, agentBadge } from "./gitpop.js";
 import { t } from "./i18n/index.js";
 
@@ -60,21 +60,25 @@ export class PrPop {
   }
 
   gh(args, timeout = 60000) {
-    return runIn("gh", this.p, args, timeout).then((r) => { if (r.code !== 0) throw new Error(errText(r, "gh failed")); return r; });
+    return runIn("gh", this.p, args, timeout).then((r) => { if (r.code !== 0) throw new Error(errText(r, t("pr.ghFailed"))); return r; });
   }
+
+  // Every button but Open asks first: it sets `ask`; only the confirm's yes button runs.
+  setAsk(kind, cx) { if (!this.busy && !demo()) { this.ask = kind; this.err = null; cx.notify(); } }
 
   toggleReady(cx) {
     const pr = this.pr;
+    this.ask = null;
     this.act(cx, async () => { await this.gh(["pr", "ready", String(pr.number), ...(pr.state === "draft" ? [] : ["--undo"])]); return pr.state === "draft" ? "ready" : "draft"; });
   }
 
-  rerun(cx, id) { this.act(cx, async () => { await this.gh(["run", "rerun", String(id), "--failed"]); return "rerun"; }); }
+  rerun(cx, id) { this.ask = null; this.act(cx, async () => { await this.gh(["run", "rerun", String(id), "--failed"]); return "rerun"; }); }
 
   sendFailure(cx, id, agent) {
     this.act(cx, async () => {
       const log = await this.gh(["run", "view", String(id), "--log-failed"], 120000);
       const r = await hc(["send", agent.address, failureMessage(this.p.branch, id, logTail(log.stdout, 60))]);
-      if (r?.code !== 0) throw new Error(errText(r, "hc send failed"));
+      if (r?.code !== 0) throw new Error(errText(r, t("pr.hcFailed")));
       return "sent";
     });
   }
@@ -86,21 +90,28 @@ export class PrPop {
     cx.spawn(async (cx) => {
       const r = await runIn("gh", this.p, ["repo", "view", "--json", "mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed"], 30000);
       try { this.methods = r.code === 0 ? mergeMethods(JSON.parse(r.stdout)) : []; } catch { this.methods = []; }
-      if (r.code !== 0) this.err = errText(r, "gh repo view failed");
+      if (r.code !== 0) this.err = errText(r, t("pr.ghFailed"));
       cx.notify();
     });
   }
 
+  // Merges only the head GitHub has right now: read fresh, then --match-head-commit (GitHub refuses if it moved).
   merge(cx, method) {
     const n = String(this.pr.number);
     this.ask = null;
-    this.act(cx, async () => { await this.gh(["pr", "merge", n, `--${method}`], 120000); return "merged"; });
+    this.act(cx, async () => {
+      const view = await this.gh(["pr", "view", n, "--json", "headRefOid"]);
+      const oid = JSON.parse(view.stdout)?.headRefOid;
+      if (!oid) throw new Error(t("pr.ghFailed"));
+      await this.gh(["pr", "merge", n, `--${method}`, "--match-head-commit", oid], 120000);
+      return "merged";
+    });
   }
 
   create(cx) {
     this.ask = null;
     this.act(cx, async () => {
-      const r = await this.gh(["pr", "create", "--fill", "--draft"], 120000);
+      const r = await this.gh(["pr", "create", "--fill", "--draft", "--head", this.p.branch], 120000);
       this.url = (r.stdout.match(/https?:\/\/\S+/g) ?? []).at(-1) ?? null;
       return "created";
     });
@@ -134,11 +145,14 @@ export class PrPop {
       .child(typeof v === "string" ? div().flex_1().min_w(0).truncate().child(v) : v);
     const review = pr.review ? t(`pr.review.${pr.review}`) : t("pr.review.none");
     const open = pr.state === "open" || pr.state === "draft";
+    const no = (cx) => { this.ask = null; cx.notify(); };
+    const mergeText = this.methods === null ? t("pr.mergeLoading") : this.methods.length ? t("pr.mergeAsk", { n: pr.number, base: pr.base }) : t("pr.mergeNone");
     const asking = this.ask === "merge"
-      ? confirmBox("pr-merge", this.methods === null ? t("pr.mergeLoading") : this.methods.length ? t("pr.mergeAsk", { n: pr.number, base: pr.base }) : t("pr.mergeNone"),
-        null, (cx) => { this.ask = null; cx.notify(); },
+      ? confirmBox("pr-merge", ready.ok ? mergeText : `${t("pr.mergeNotReady", { why })} ${mergeText}`, null, no,
         h_flex().gap(6).children((this.methods ?? []).map((m) => btn(`pr-merge-${m}`, t(`pr.method.${m}`), (cx) => this.merge(cx, m), { primary: true }))))
-      : null;
+      : this.ask === "rerun" ? confirmBox("pr-rerun", t("pr.rerunAsk", { id: failId ?? "" }), (cx) => this.rerun(cx, failId), no)
+        : this.ask === "ready" ? confirmBox("pr-ready", pr.state === "draft" ? t("pr.readyAsk") : t("pr.draftAsk"), (cx) => this.toggleReady(cx), no)
+          : null;
     return frame(`PR #${pr.number} · ${t(`pr.state.${pr.state}`)}`,
       btn("pr-open", t("pr.openWeb"), () => { if (!demo() && pr.url) openUrl(pr.url); }, { disabled: !pr.url }),
       div().flex_none().px(10).py(8).font_semibold().child(pr.title),
@@ -149,9 +163,14 @@ export class PrPop {
       kv(t("pr.merge"), div().flex_1().min_w(0).truncate().text_color(ready.ok ? P.green : P.red).child(why)),
       kv(t("pr.agent"), agent ? agentBadge(agent) : div().text_color(P.dim).child(t("pr.noAgent"))),
       pr.checks.length ? cap(t("pr.checks")) : null,
-      ...pr.checks.slice(0, 6).map((c) => h_flex().flex_none().px(10).py(3).gap(8).items_center()
-        .child(div().w(12).flex_none().text_color(TONE[c.state]).child(CHECK[c.state]))
-        .child(div().flex_1().min_w(0).truncate().text_color(P.mut).child(c.workflow ? `${c.workflow} · ${c.name}` : c.name))),
+      ...pr.checks.slice(0, 6).map((c, i) => {
+        const d = duration(c.ms);
+        return h_flex().flex_none().px(10).py(3).gap(8).items_center()
+          .child(div().w(12).flex_none().text_color(TONE[c.state]).child(CHECK[c.state]))
+          .child(div().flex_1().min_w(0).truncate().text_color(P.mut).child(c.workflow ? `${c.workflow} · ${c.name}` : c.name))
+          .when(Boolean(d), (el) => el.child(div().flex_none().text_size(10).text_color(P.dim).child(t(`pr.dur.${d.unit}`, { n: d.n }))))
+          .when(Boolean(c.url), (el) => el.child(btn(`pr-log-${i}`, t("pr.log"), () => { if (!demo()) openUrl(c.url); })));
+      }),
       this.runs.length ? cap(t("pr.runs")) : null,
       ...this.runs.map((r) => h_flex().flex_none().px(10).py(3).gap(8).items_center()
         .child(div().w(12).flex_none().text_color(TONE[r.state]).child("●"))
@@ -163,8 +182,8 @@ export class PrPop {
       footer(
         btn("pr-send", t("pr.send"), (cx) => this.sendFailure(cx, failId, agent),
           { primary: true, disabled: this.busy || !failId || !agent, tip: !agent ? t("pr.sendNoAgent") : !failId ? t("pr.sendNoFailure") : null }),
-        btn("pr-rerun", t("pr.rerun"), (cx) => this.rerun(cx, failId), { disabled: this.busy || !failId }),
-        open ? btn("pr-ready", pr.state === "draft" ? t("pr.ready") : t("pr.toDraft"), (cx) => this.toggleReady(cx), { disabled: this.busy }) : null,
+        btn("pr-rerun", t("pr.rerun"), (cx) => this.setAsk("rerun", cx), { disabled: this.busy || !failId, tip: !failId ? t("pr.sendNoFailure") : null }),
+        open ? btn("pr-ready", pr.state === "draft" ? t("pr.ready") : t("pr.toDraft"), (cx) => this.setAsk("ready", cx), { disabled: this.busy }) : null,
         open ? btn("pr-merge", t("pr.mergeBtn"), (cx) => this.askMerge(cx), { warn: true, disabled: this.busy || pr.state === "draft" }) : null,
       ));
   }

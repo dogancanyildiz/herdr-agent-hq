@@ -18,7 +18,8 @@ const make = (tag) => {
   });
   return proxy;
 };
-export const div = () => make("div"), h_flex = () => make("h_flex"), v_flex = () => make("v_flex"), svg = () => make("svg");
+export const div = () => make("div"), h_flex = () => make("h_flex"), v_flex = () => make("v_flex"), svg = () => make("svg"), image = () => make("image");
+export class View {}
 export const PathBuilder = { fill: () => ({ move_to() { return this; }, line_to() { return this; }, close() { return this; } }) };
 export const Background = {};
 /** Scroll position double: a test sets `globalThis.__scrollY` to scroll every handle. */

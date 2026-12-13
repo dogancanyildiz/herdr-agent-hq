@@ -159,7 +159,7 @@ export const FIXTURES = {
   "hq.demoWorktrees": "worktree /demo/acme-api\nHEAD 1\nbranch refs/heads/feat/remote-project\n\nworktree /demo/wt/git-design\nHEAD 2\nbranch refs/heads/feat/git-design\n",
   "hq.demoPr": {
     number: 10, title: "New project can open on another connected machine", state: "OPEN", isDraft: false,
-    headRefName: "feat/remote-project", baseRefName: "main", additions: 139, deletions: 25, changedFiles: 8,
+    headRefName: "feat/remote-project", headRefOid: "a2fdfe5aa", baseRefName: "main", additions: 139, deletions: 25, changedFiles: 8,
     reviewDecision: "", mergeStateStatus: "BLOCKED", mergeable: "MERGEABLE", url: "https://github.com/acme/acme-api/pull/10",
     statusCheckRollup: [
       { __typename: "CheckRun", name: "Unit tests (JavaScript)", workflowName: "test", status: "COMPLETED", conclusion: "FAILURE", detailsUrl: "https://github.com/acme/acme-api/actions/runs/4242/job/1" },

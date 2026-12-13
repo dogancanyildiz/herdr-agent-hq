@@ -5,7 +5,7 @@ export const shared = (k) => H.shared[k];
 export const setShared = (k, v) => { H.calls.push(["setShared", k, v]); H.shared[k] = v; return null; };
 export const spaces = () => H.spaces, machines = () => H.machines ?? [], agents = () => H.agents, terminals = () => H.terminals, panes = () => H.panes ?? [];
 export const settings = () => H.settings, props = () => H.props ?? null, checking = () => H.checking === true, window = () => ({ visible: true });
-export const appHome = () => H.appHome ?? null, readTextFile = async (...a) => { H.calls.push(["readTextFile", ...a]); return H.readTextFile ? await H.readTextFile(...a) : null; }, home = () => "/tmp", layout = () => null, focused = () => null;
+export const appHome = () => H.appHome ?? null, readTextFile = async (...a) => { H.calls.push(["readTextFile", ...a]); return H.readTextFile ? await H.readTextFile(...a) : null; }, home = () => "/tmp", layout = () => H.layout ?? null, focused = () => null;
 export const run = log("run"), notify = log("notify"), exec = async (...a) => { H.calls.push(["exec", ...a]); return H.exec?.(...a) ?? { code: 0, stdout: "{}" }; };
 export const hc = async (...a) => { H.calls.push(["hc", ...a]); return { code: 0, stdout: "" }; };
 export const openOverlay = log("openOverlay"), closeOverlay = log("closeOverlay"), setAgentOrder = log("setAgentOrder");

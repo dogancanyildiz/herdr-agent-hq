@@ -11,7 +11,7 @@ const H = (globalThis.__herdr = { shared: {}, spaces: [], agents: [], terminals:
 const { Branches, Sync, syncOrder } = await import("./gitpop.js");
 const { PrPop } = await import("./prpop.js");
 const { barLevel, historyPanel } = await import("./nav.js");
-const { parsePr } = await import("./gh.js");
+const { parsePr, parseRuns } = await import("./gh.js");
 const { FIXTURES } = await import("./fixtures.js");
 const { walk } = await import("./test-stubs/gpui.mjs");
 
@@ -35,6 +35,9 @@ function world(extra = {}) {
     if (cmd === "git" && args.includes("for-each-ref")) return { code: 0, stdout: REFS, stderr: "" };
     if (cmd === "git" && args.includes("worktree")) return { code: 0, stdout: TREES, stderr: "" };
     if (cmd === "git" && args[2] === "switch") return H.switch;
+    if (cmd === "git" && args[2] === "branch") return { code: 0, stdout: `${H.current ?? "main"}\n`, stderr: "" };
+    if (cmd === "git" && args[2] === "rev-parse") return { code: 0, stdout: ".git/FETCH_HEAD\n", stderr: "" };
+    if (cmd === "stat") return args[0] === "-c" ? { code: 1, stdout: "", stderr: "stat: illegal option -- c" } : { code: 0, stdout: `${H.fetchSec ?? 1}\n`, stderr: "" };
     if (cmd === "git" && args[2] === "status") return { code: 0, stdout: "# branch.head main\n# branch.upstream origin/main\n# branch.ab +2 -0\n", stderr: "" };
     return { code: 0, stdout: "", stderr: "" };
   };
@@ -51,7 +54,7 @@ const click = async (view, id) => {
   await flush();
 };
 const gitCalls = () => H.calls.filter((c) => c[0] === "exec" && c[1] === "git").map((c) => c[2].slice(2));
-const writes = () => gitCalls().filter((a) => !["for-each-ref", "worktree", "status"].includes(a[0]));
+const writes = () => gitCalls().filter((a) => !["for-each-ref", "worktree", "status", "branch", "rev-parse"].includes(a[0]));
 const rowOf = (view, name) => `gb-l-${view.shown().local.findIndex((b) => b.name === name)}`;
 
 async function branches(p = P) {
@@ -163,11 +166,46 @@ test("sync: the first row follows ↑/↓; fetch runs at once, push asks first",
   assert.deepEqual(writes(), [["fetch", "--prune"]], "push only asked");
   await click(s, "gs-push-yes");
   assert.deepEqual(writes(), [["fetch", "--prune"], ["push"]]);
-  world();
+  world({ current: "feat/x" });
   const pub = new Sync(); pub.init({ ...P, upstream: null, branch: "feat/x", publish: true });
   await click(pub, "gs-publish");
   await click(pub, "gs-publish-yes");
   assert.deepEqual(writes(), [["push", "-u", "origin", "feat/x"]]);
+});
+
+test("sync: clicking a row again never runs it; only the confirm's yes does", async () => {
+  for (const kind of ["push", "pull", "stash"]) {
+    world();
+    const s = new Sync(); s.init({ ...P, ahead: 2, behind: 1, changes: 3 });
+    await click(s, `gs-${kind}`);
+    await click(s, `gs-${kind}`);
+    await click(s, `gs-${kind}`);
+    assert.deepEqual(writes(), [], kind);
+  }
+  world({ current: "feat/x" });
+  const pub = new Sync(); pub.init({ ...P, upstream: null, branch: "feat/x", publish: true });
+  await click(pub, "gs-publish");
+  await click(pub, "gs-publish");
+  assert.deepEqual(writes(), []);
+});
+
+test("sync: push and pull re-read the branch and refuse if the checkout moved since the confirm", async () => {
+  for (const kind of ["push", "pull"]) {
+    world({ current: "other" });
+    const s = new Sync(); s.init({ ...P, ahead: 2, behind: 1 });
+    await click(s, `gs-${kind}`);
+    await click(s, `gs-${kind}-yes`);
+    assert.deepEqual(writes(), [], kind);
+    assert.match(s.err, /other/);
+  }
+});
+
+test("sync header: the last fetch time from FETCH_HEAD on the space's machine", async () => {
+  world({ fetchSec: Math.floor(Date.now() / 1000) - 120 });
+  const s = new Sync(); s.init({ ...P }, cx()); await flush();
+  assert.ok(Math.abs(s.fetchedAt - (Date.now() - 120e3)) < 2000);
+  const stat = H.calls.filter((c) => c[0] === "exec" && c[1] === "stat");
+  assert.deepEqual(stat.map((c) => [c[2][0], c[2].at(-1), c[3].on]), [["-c", "/r/acme/.git/FETCH_HEAD", "pi"], ["-f", "/r/acme/.git/FETCH_HEAD", "pi"]]);
 });
 
 test("PR popup: the failure goes to this branch's agent as a log tail; no agent, no button", async () => {
@@ -185,6 +223,78 @@ test("PR popup: the failure goes to this branch's agent as a log tail; no agent,
   world();
   const none = new PrPop(); none.init({ ...P, branch: "nobody", pr: parsePr(raw), runs: [] });
   assert.equal(byId(none.render(cx()), "pr-send").handlers.on_click, undefined, "disabled without an agent");
+});
+
+test("stash and switch: if the switch still fails, the popup says the changes are in the stash", async () => {
+  world();
+  H.switch = { code: 1, stdout: "", stderr: REFUSED };
+  const v = await branches();
+  await click(v, rowOf(v, "dev"));
+  await click(v, "gb-stash-offer");
+  await click(v, "gb-stash-yes");
+  const text = [...walk(v.render(cx()))].flatMap((n) => n.kids.filter((k) => typeof k === "string")).join("\n");
+  assert.match(text, /stash@\{0\}.*git stash pop/);
+  assert.equal(v.stashed, "dev");
+});
+
+// A PR popup on branch dev with a red head check; gh answers from `gh`.
+function prWorld(gh = {}) {
+  world();
+  H.exec = (cmd, args) => {
+    if (cmd !== "gh") return { code: 0, stdout: "", stderr: "" };
+    const key = `${args[0]} ${args[1]}`;
+    return gh[key] ?? (key === "pr view" ? { code: 0, stdout: JSON.stringify({ headRefOid: "fresh123" }), stderr: "" } : { code: 0, stdout: "{}", stderr: "" });
+  };
+  const pr = new PrPop(); pr.init({ ...P, branch: "dev", pr: parsePr(FIXTURES["hq.demoPr"]), runs: [] });
+  return pr;
+}
+const ghCalls = () => H.calls.filter((c) => c[0] === "exec" && c[1] === "gh").map((c) => c[2]);
+
+test("PR popup: Re-run and Ready/Draft ask first; yes runs them", async () => {
+  const pr = prWorld();
+  await click(pr, "pr-rerun");
+  await click(pr, "pr-ready");
+  assert.deepEqual(ghCalls(), [], "buttons only ask");
+  await click(pr, "pr-ready");
+  await click(pr, "pr-ready-yes");
+  assert.deepEqual(ghCalls()[0], ["pr", "ready", "10", "--undo"]);
+  const again = prWorld();
+  await click(again, "pr-rerun");
+  await click(again, "pr-rerun-yes");
+  assert.deepEqual(ghCalls()[0], ["run", "rerun", "4242", "--failed"]);
+});
+
+test("PR popup: an old failure under a newer pass leaves Send and Re-run disabled", () => {
+  world();
+  const raw = { ...FIXTURES["hq.demoPr"], headRefOid: "new1", statusCheckRollup: [{ __typename: "CheckRun", name: "unit", status: "COMPLETED", conclusion: "SUCCESS" }] };
+  const run = (id, conclusion, headSha) => ({ databaseId: id, status: "completed", conclusion, name: "test", event: "push", headSha, createdAt: "2026-12-14T10:00:00Z" });
+  const pr = new PrPop(); pr.init({ ...P, branch: "dev", pr: parsePr(raw), runs: parseRuns([run(2, "success", "new1"), run(1, "failure", "old1")]) });
+  const tree = pr.render(cx());
+  assert.equal(byId(tree, "pr-send").handlers.on_click, undefined);
+  assert.equal(byId(tree, "pr-rerun").handlers.on_click, undefined);
+});
+
+test("PR popup: merge shows why it is not ready, then merges the fresh head with --match-head-commit", async () => {
+  const pr = prWorld({ "repo view": { code: 0, stdout: JSON.stringify({ mergeCommitAllowed: false, squashMergeAllowed: true, rebaseMergeAllowed: false }), stderr: "" } });
+  await click(pr, "pr-merge");
+  const text = [...walk(pr.render(cx()))].flatMap((n) => n.kids.filter((k) => typeof k === "string")).join("\n");
+  assert.match(text, /Not ready: checks failing: Unit tests/);
+  assert.equal(byId(pr.render(cx()), "pr-merge-merge"), undefined, "only allowed methods");
+  await click(pr, "pr-merge-squash");
+  const calls = ghCalls(), at = calls.findIndex((a) => a[1] === "merge");
+  assert.deepEqual(calls[at - 1], ["pr", "view", "10", "--json", "headRefOid"], "head read right before merging");
+  assert.deepEqual(calls[at], ["pr", "merge", "10", "--squash", "--match-head-commit", "fresh123"]);
+});
+
+test("PR popup: create asks, then names the branch with --head", async () => {
+  world();
+  H.exec = () => ({ code: 0, stdout: "https://github.com/a/b/pull/11\n", stderr: "" });
+  const pr = new PrPop(); pr.init({ ...P, branch: "dev", pr: null, runs: [] });
+  await click(pr, "pr-create");
+  assert.deepEqual(ghCalls(), []);
+  await click(pr, "pr-create-yes");
+  assert.deepEqual(ghCalls()[0], ["pr", "create", "--fill", "--draft", "--head", "dev"]);
+  assert.equal(pr.url, "https://github.com/a/b/pull/11");
 });
 
 test("nav bar drops quota, then CI, then labels, then PR as it narrows", () => {

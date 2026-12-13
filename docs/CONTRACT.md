@@ -76,3 +76,14 @@ The collector does not write these values.
 | `hq.range` | Usage range: `24h`, `7d`, `30d`, or `all` | Usage view |
 | `hq.demo` | Draw sample data without collector writes | `herdr-app do hq.demo` |
 | `hq.updateRun` | Epoch ms while an install is in progress; ignored after 5 min. Cleared with no notification when `update.status` is `0`. | Status bar update chip |
+| `hq.gitReq` | `{ at }`: a git or gh command just ran; the nav reads git and GitHub again on its next 2 s tick | Branch, sync and PR popups |
+
+## Top bar git and GitHub
+
+Not published: the nav copy reads git (`git.js`, every 10 s or when the shown folder changes) and,
+for a github.com remote, `gh` (`gh.js`, every 60 s or when the branch changes), on the shown space's
+machine, never while hidden. Popups get the nav's last read as props (`root`, `machine`, `space`,
+`repo`, `branch`, `upstream`, `ahead`, `behind`, `changes`; the PR popup also `pr` and `runs` as
+parsed by `parsePr` / `parseRuns`). In demo mode and in `herdr-app check` they draw `hq.demoGit`,
+`hq.demoBranches`, `hq.demoWorktrees`, `hq.demoPr`, `hq.demoRuns` from `fixtures.js` (raw command
+output, so the real parsers run) and run nothing.

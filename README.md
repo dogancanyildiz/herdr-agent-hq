@@ -10,7 +10,7 @@ Herdr Agent HQ is a Herdr desktop app mod and layout for seeing coding agents as
 
 | Screen | What it shows |
 |---|---|
-| Work | Herdr terminals, tabs, panels, files, and changes, with agent role and status in pane headers. |
+| Work | Herdr terminals, tabs, panels, files, and changes, with agent role and status in pane headers. The side panel also holds a git history (commit graph, branch and tag labels, right-click actions). |
 | Company | Department columns: the first department in the middle, the others to its left and right; each column is the department's room card with its own decor, then its project cards. A meeting strip runs across the top, the lounge across the bottom; agent terminals are desks. Drag a project card onto another department's column to move it, or onto another card of its own department to reorder; the sidebar shows the same order. |
 | Usage | Claude, Codex, and Antigravity quota windows and forecasts, plus tokens and estimated API list-price costs by project, day, and model. |
 | Savings | Tokens saved by [rtk](https://github.com/rtk-ai/rtk), by command and agent. |
@@ -95,4 +95,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, style, and pull request guidan
 
 ## Credits
 
-The character art, brand, status bar, pane header, tabs, and notification foundation come from [Pixel HQ](https://github.com/bnhan2710/pixel-hq), used under MIT; its attribution remains in [docs/LICENSE-pixel-hq](docs/LICENSE-pixel-hq). The usage dashboard was informed by [herdr-powertools](https://github.com/stefanoginella/herdr-powertools), quota sources by [herdr-usage-limits](https://github.com/nozikov/herdr-usage-limits), and colors by [Ayu](https://github.com/ayu-theme/ayu-colors) Dark.
+The character art, brand, status bar, pane header, tabs, and notification foundation come from [Pixel HQ](https://github.com/bnhan2710/pixel-hq), used under MIT; its attribution remains in [docs/LICENSE-pixel-hq](docs/LICENSE-pixel-hq). The usage dashboard was informed by [herdr-powertools](https://github.com/stefanoginella/herdr-powertools), quota sources by [herdr-usage-limits](https://github.com/nozikov/herdr-usage-limits), and colors by [Ayu](https://github.com/ayu-theme/ayu-colors) Dark. The git history panel (`mods/hq-graph`) is a renamed copy of [herdr-git-graph](https://github.com/rabeeh-ta/herdr-git-graph) by Rabeeh T A, used under MIT; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

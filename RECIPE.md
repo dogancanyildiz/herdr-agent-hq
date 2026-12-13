@@ -30,7 +30,11 @@ folder and runs programs.
 | `skillshare sync -g` | Skillshare board, **Sync** button | writes skills to targets | on click only |
 | `skillshare ui start --app -g` | Skillshare board, **Dashboard** button | opens Skillshare's own local web UI in a window | on click only |
 | `ps -A -o %cpu=`, `sysctl`, `top -l 2 -s 1 -n 0`, `vm_stat`, `df -P` (macOS); `/proc/*` reads (Linux) | `ops.py` | machine metrics | 30 s |
-| `git -C <cwd> rev-parse / status --porcelain=v2 --branch / worktree list --porcelain` (on the tab's machine) | `nav.js` / `git.js` | git chips in the nav bar | when the shown folder changes, else every 10 s |
+| `git -C <cwd> rev-parse / status --porcelain=v2 --branch / worktree list --porcelain / remote get-url <remote>` (on the tab's machine) | `nav.js` / `git.js` | git chips in the nav bar; whether the remote is on github.com | when the shown folder changes, after a popup action, else every 10 s |
+| `gh pr view --json …` (the checkout's PR, forks included), `gh run list --branch <branch> --limit 3 --json …` (in the repo, on the tab's machine) | `nav.js` / `gh.js` | PR and CI chips, only for a github.com remote | when the branch changes, after a popup action, else every 60 s; never hidden or in demo mode |
+| `git for-each-ref`, `worktree list`; `switch <b>`, `switch -c <name> [--track <remote>/<b>]`, `stash push --include-untracked` then `switch`, `fetch --prune` | branch popup (`gitpop.js`) | list and switch branches | on open, and on click (stash asks first) |
+| `git push`, `pull --rebase`, `fetch --prune`, `stash push --include-untracked`, `push -u origin <branch>` (push/pull/publish first `branch --show-current`: refused if the checkout moved); `rev-parse --git-path FETCH_HEAD` + `stat` for "last fetch" | sync popup (`gitpop.js`) | sync with the upstream | on click; all but fetch ask first (a row click only asks, the confirm runs) |
+| `gh pr ready [--undo]`, `gh run rerun <id> --failed`, `gh repo view --json …MergeAllowed`, `gh pr view <n> --json headRefOid` then `gh pr merge <n> --merge/--squash/--rebase --match-head-commit <oid>`, `gh pr create --fill --draft --head <branch>`, `gh run view <id> --log-failed` then `hc send <agent>` | PR popup (`prpop.js`) | PR actions; the failed log's last 60 lines (control characters out, fenced) to this branch's agent; re-run and send only while the head commit's CI is red | on click; ready/draft, re-run, merge and create ask first (merge names the readiness problem) |
 | `git -C <install source> ls-remote --tags --refs origin` | `helpers/update.py` via `data.js` | whether a newer `vX.Y.Z` release exists | at most every 6 h while visible; skipped while `hq.updateAt` is younger, including on show and reload. A failed check stores `hq.updateAt` at now − 6 h + 30 min and retries about 20 min later |
 | `git -C <install source> pull --ff-only`, then `merge-base --is-ancestor refs/tags/<tag> HEAD`, then detached `sh <source>/install.sh` (the script just pulled; log `~/.cache/hq/update.log`, exit code `update.status`) | status bar update chip | install that newer release, only if HEAD contains the tag | on click only |
 | `osascript -e <script>` talking to the Spotify app | `spotify.js` | now playing, prev/play-pause/next | every 2 s while visible (every ~30 s after a permission denial), plus clicks |
@@ -75,7 +79,7 @@ macOS traffic lights at `[12, 16]`), UI font JetBrains Mono, theme `agent-hq`.
 | ├ Brand row | 46px, drags the window | `#0d1017`; 76px left inset on macOS (not fullscreen) for the window buttons | 28×28 pixel-building mark, two editable lines "HERDR" (9.5px, `#5a6673`) over "AGENT HQ" (13px semibold, `#bfbdb6`), search and collapse icons (26px squares, 15px icons) |
 | ├ Tree | fills | 12px text | department headings in their colour (Development `#89b4fa`, Ops `#fab387`, custom ones from `#d2a6ff #f29668 #aad94c #ffb454 #95e6cb`), 28px project rows (▸, 7px status square, name, agent count), 24px agent rows when opened; "+ department" and "+ project" at the bottom |
 | └ Footer | 62px | two 26px buttons, `#141821` with `#2d3640` border | SETTINGS (with a 6px amber dot when an app update is ready), ADD MACHINE |
-| Nav bar | 42px, drags the window | `#0d1017`, 11px text | six 28px screen buttons (active one filled `#e6b450` with dark text); on the right, git chips (repo, branch in amber, remote, `↑ n` to push, `↓ n` to pull, changes, worktree count when >1) and Claude / Codex weekly % and rtk saved tokens |
+| Nav bar | 42px, drags the window | `#0d1017`, 11px text | six 28px screen buttons (active one filled `#e6b450` with dark text); on the right, git chips (`repo ▾`, `branch ▾` in amber, `⇅ ↑n ↓m` or a yellow `publish` with no upstream, changes), for a github.com remote `PR #n ✓ a/b` (or `+ PR`) and `CI ● state` (or one grey `gh —` when gh is missing or logged out), then Claude / Codex weekly % and rtk saved tokens. Narrowing drops, in order: quota/rtk, CI, the repo/branch labels, PR; repo and branch names cut at 160px |
 | Stage | fills | a `stack`, one screen at a time | see below |
 | Status bar | 28px | `#0d1017`, 11px `#8a9199` | "HERDR AGENT HQ" in amber, machine name (or "this computer"), four counts with 7px coloured squares, then VOICE button, Spotify strip (max 520px) and "⌘⇧P COMMANDS" (the palette key read from `keys()`) |
 
@@ -84,7 +88,7 @@ The six screens (all boards use a 16px-padded `#10141c` page with 1px `#1b1f29` 
 
 | Button | Stack child | Content |
 |---|---|---|
-| WORK | `workview` | 42px tab strip (`hq-tabs`), then the active tab's panes (8px gap, `#10141c`, 1px `#1b1f29` border, `#e6b450` when focused, 16×14 terminal padding) and a hidden 368px Files / Changes panel (min 280, max 900). Each pane has a 36px header (`hq` role `pane`) |
+| WORK | `workview` | 42px tab strip (`hq-tabs`), then the active tab's panes (8px gap, `#10141c`, 1px `#1b1f29` border, `#e6b450` when focused, 16×14 terminal padding) and a hidden 368px Files / Changes / history panel (min 280, max 900); the history child `graph` is `hq-graph`, a renamed copy of [herdr-git-graph](https://github.com/rabeeh-ta/herdr-git-graph) (MIT) without its update check, in HQ's language. Each pane has a 36px header (`hq` role `pane`) |
 | FLOOR (default) | `floor` | pixel office: a 128px wall (`#141821`, 8px `#2d3640` skirting) with three night-city windows, a "TODAY" whiteboard (working / blocked / done·idle counts), a clock, Claude·week and Codex·week bars, a "SHIP IT" poster, an rtk whiteboard; below, department columns of boxed cards as wide as the stage: a thin meeting strip on top, the first sidebar department's column in the middle (2× wide) with the others alternating left / right, each a room card with its themed decor over its project cards, a thin lounge strip at the bottom |
 | USAGE | `usage` | per provider: big forecast headline (22px semibold, green/yellow/red bar), a 30px weekly bar split by project colour with a yellow hatched forecast tail and a 2px elapsed tick, weekday labels; cumulative burn charts; a breakdown card with a 24h / 7d / 30d / all range switch, tokens and API list-price cost, per-project sparkline rows, daily stacked bars, per-model bars, unavailable providers |
 | SAVINGS | `save` | rtk: total saved headline, top-two commands, a 34px output-vs-trimmed bar, daily savings area chart, trim rate per command (dots on a 0–100% line), top commands bars, rtk / ponytail coverage per agent |
@@ -163,7 +167,16 @@ lights one of its four windows blue per working agent (up to four).
 **Clicks and keys**
 
 - Screen buttons: `layout.select {stack: "stage", child}`. The nav "changes" chip opens or closes the
-  Changes panel on WORK.
+  Changes panel on WORK; `repo ▾` the history panel (`graph` in `panel-body`, else Changes).
+- `branch ▾` → popup `branches` (440×500): search (Enter switches to the first match; a name nothing
+  matches offers "create here"), Local and Remote-only groups with ↑/↓, age, `worktree` tag and the
+  agent there. Click = `git switch`; a branch in another worktree selects that space instead; a
+  remote-only one asks the local name. Refused for local changes → "Stash and switch…" (asks).
+  Buttons: Switch, New branch here, Open in worktree (Herdr's `worktree` dialog with the branch).
+- `⇅` / `publish` → popup `sync` (320×250): Push, Pull (rebase), Fetch, Stash; the first row is the one
+  ↑/↓ suggests. `PR` / `+ PR` / `CI` → popup `pr` (470×480): title, branch → base, size, review, merge
+  readiness, agent, checks, recent runs; Send failure to agent, Re-run failed, Ready/Draft, Merge….
+  Each popup action stamps `hq.gitReq`; the nav then reads git and GitHub again.
 - Sidebar: click a project → `space.select` and WORK; ▸ lists its agents; click an agent → WORK and
   `agent.focus`. Hover a project for ⇄ (or right-click) → "move to department" popup (230×300).
   Hover/right-click an agent for ⇄ → the agent move popup (250px wide, up to 620px tall): each
@@ -256,7 +269,7 @@ root row (padding 8, gap 8, divider 0)
   │ │ ├ tabs-row row 42px → tabs block hq-tabs (window_drag)
   │ │ └ work-body row (padding 8, gap 8)
   │ │   ├ main   {tab:"active", pane:{header:{content: hq {role:"pane"}, reveal:"always", height:36, position:"top"}, gap 8, lone:true}}
-  │ │   └ panel column 368px hidden → panel-body stack [files (mod files), changes (mod changes)]
+  │ │   └ panel column 368px hidden → panel-body stack [files (mod files), changes (mod changes), graph (mod hq-graph)]
   │ ├ floor   block hq {role:"floor"}
   │ ├ usage   block hq {role:"usage"}
   │ ├ save    block hq {role:"save"}

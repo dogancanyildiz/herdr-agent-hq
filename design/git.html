@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent HQ — Üst çubukta Git ve GitHub (tasarım taslağı)</title>
+<style>
+  :root{
+    --bg:#11111b; --chrome:#181825; --panel:#1e1e2e; --raised:#262637; --line:#313244; --line2:#45475a;
+    --fg:#cdd6f4; --mut:#9399b2; --dim:#6c7086; --accent:#89b4fa;
+    --blue:#89b4fa; --green:#a6e3a1; --yellow:#f9e2af; --red:#f38ba8; --peach:#fab387; --mauve:#cba6f7; --teal:#94e2d5; --pink:#f5c2e7;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);font:12px/1.45 "JetBrains Mono","SF Mono",Menlo,monospace}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  .page{max-width:1240px;margin:0 auto;padding:20px 16px 60px;display:grid;gap:18px}
+  h1{font-size:14px;letter-spacing:.14em;margin:0;text-transform:uppercase}
+  h2{font-size:12px;letter-spacing:.14em;margin:0 0 6px;text-transform:uppercase;color:var(--mut)}
+  .sub{color:var(--mut);margin:4px 0 0;max-width:100ch}
+  .cap{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+  .num{font-variant-numeric:tabular-nums}
+  .tag{display:inline-block;padding:0 5px;border:1px solid var(--line2);color:var(--mut);font-size:10px;margin-left:6px}
+  .tag.new{border-color:var(--green);color:var(--green)}
+  .tag.gh{border-color:var(--mauve);color:var(--mauve)}
+
+  /* ---------- nav (42 px, the real bar) ---------- */
+  .nav{display:flex;align-items:center;gap:4px;background:var(--chrome);border:1px solid var(--line);padding:6px;height:42px;overflow:hidden}
+  .nav .scr{padding:6px 12px;letter-spacing:.1em;font-size:11px;color:var(--mut);white-space:nowrap}
+  .nav .scr.on{color:var(--bg);background:var(--accent);font-weight:700}
+  .sp{flex:1}
+  .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);padding:0 8px;height:24px;color:var(--mut);white-space:nowrap;flex:none}
+  .chip b{color:var(--fg)}
+  .chip.click{cursor:pointer}
+  .chip.click:hover,.chip.open{border-color:var(--accent)}
+  .chip .car{color:var(--dim);font-size:9px}
+  .chip.n{outline:1px dashed var(--green);outline-offset:2px}
+
+  /* ---------- stage ---------- */
+  .stage{position:relative;background:var(--panel);border:1px solid var(--line);height:520px;overflow:hidden}
+  .stage .ghost{position:absolute;inset:12px;border:1px dashed var(--line);display:grid;place-items:center;color:var(--dim)}
+  .pop{position:absolute;top:6px;background:var(--raised);border:1px solid var(--line2);box-shadow:0 10px 30px #0008;display:flex;flex-direction:column;min-height:0}
+  .pop .hd{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);font-size:10px;letter-spacing:.12em;color:var(--dim);text-transform:uppercase}
+  .pop .hd .sp{flex:1}
+  .pop .ft{display:flex;gap:6px;padding:8px 10px;border-top:1px solid var(--line);flex-wrap:wrap}
+  .btn{border:1px solid var(--line2);background:var(--chrome);padding:3px 9px;color:var(--fg);font-size:11px;white-space:nowrap}
+  .btn.pri{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:700}
+  .btn.warn{border-color:var(--red);color:var(--red)}
+  .search{margin:8px 10px 4px;border:1px solid var(--accent);background:var(--bg);padding:4px 8px;color:var(--dim)}
+  .grp{padding:8px 10px 2px}
+  .row{display:flex;align-items:center;gap:8px;padding:4px 10px;color:var(--mut);white-space:nowrap;overflow:hidden}
+  .row:hover,.row.on{background:var(--line);color:var(--fg)}
+  .row .nm{overflow:hidden;text-overflow:ellipsis}
+  .row .r{margin-left:auto;display:flex;gap:8px;align-items:center;flex:none}
+  .ag{display:inline-flex;align-items:center;gap:4px;color:var(--teal);font-size:10px}
+  .ag i{width:6px;height:6px;display:block;background:var(--teal)}
+  .ag.blk{color:var(--red)} .ag.blk i{background:var(--red)}
+  .note{margin:6px 10px;padding:6px 8px;border-left:2px solid var(--yellow);background:#f9e2af14;color:var(--yellow)}
+  .lane{width:46px;flex:none;height:20px}
+  .hash{color:var(--dim)}
+  .lbl{padding:0 5px;border:1px solid var(--blue);color:var(--blue);font-size:10px}
+  .lbl.cur{background:var(--blue);color:var(--bg)}
+  .lbl.rem{border-color:var(--mauve);color:var(--mauve)}
+  .lbl.tg{border-color:var(--yellow);color:var(--yellow)}
+  .ok{color:var(--green)} .bad{color:var(--red)} .run{color:var(--yellow)}
+  .kv{display:grid;grid-template-columns:110px 1fr;gap:3px 10px;padding:8px 10px}
+  .kv span:nth-child(odd){color:var(--dim)}
+
+  /* ---------- notes ---------- */
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .card{background:var(--chrome);border:1px solid var(--line);padding:12px;min-width:0}
+  table{border-collapse:collapse;width:100%}
+  th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--dim);font-weight:400;font-size:10px;letter-spacing:.1em;text-transform:uppercase}
+  td:first-child{white-space:nowrap}
+  a{color:var(--blue)}
+  ol,ul{margin:6px 0;padding-left:18px}
+  li{margin:3px 0}
+</style>
+</head>
+<body>
+<div class="page">
+
+<div>
+  <h1>Üst çubukta Git ve GitHub · taslak</h1>
+  <p class="sub">Bugünkü çipler yalnız gösteriyor. Taslakta her çip bir kapı: dal çipi dal değiştirir, depo çipi geçmişi açar,
+  ↑/↓ eşitleme menüsü olur, yanına GitHub çipleri (PR ve CI) gelir. Yeşil kesik çizgili çipler yeni.
+  Dört pencere aşağıda aynı çubuğun altında açık hâlleriyle çizildi.</p>
+</div>
+
+<!-- ============ 1. the bar ============ -->
+<div>
+  <h2>1 · Çubuk</h2>
+  <div class="nav">
+    <span class="scr">ÇALIŞMA</span><span class="scr on">ŞİRKET</span><span class="scr">KULLANIM</span><span class="scr">TASARRUF</span><span class="scr">SKILLSHARE</span><span class="scr">OPS</span>
+    <span class="sp"></span>
+    <span class="chip click">depo <b>herdr-agent-hq</b><span class="car">▾</span></span>
+    <span class="chip click">dal <b style="color:var(--accent)">dalga/uzak-proje</b><span class="car">▾</span></span>
+    <span class="chip click">⇅ <b style="color:var(--blue)">↑2</b> <b style="color:var(--dim)">↓0</b><span class="car">▾</span></span>
+    <span class="chip click">değişiklik <b style="color:var(--yellow)">3</b></span>
+    <span class="chip click n">PR <b style="color:var(--mauve)">#10</b> <b class="ok">✓ 1/1</b></span>
+    <span class="chip click n">CI <b class="run">● sürüyor</b></span>
+    <span style="width:8px;flex:none"></span>
+    <span class="chip">Claude <b>%61</b></span>
+  </div>
+  <p class="sub">Uzak <code>origin/…</code> çipi, ayrı ↑ ve ↓ çipleriyle birlikte tek <b>⇅</b> çipinde toplanıyor; çubukta PR ve CI'a yer açılıyor.
+  Upstream yoksa ⇅ yerine sarı <b>yayınla</b> çipi çıkar. GitHub dışı depoda PR ve CI çipleri hiç görünmez.</p>
+</div>
+
+<!-- ============ 2. branch switcher ============ -->
+<div>
+  <h2>2 · Dal çipi → dal değiştirici</h2>
+  <div class="nav">
+    <span class="sp"></span>
+    <span class="chip click">depo <b>herdr-agent-hq</b><span class="car">▾</span></span>
+    <span class="chip open">dal <b style="color:var(--accent)">dalga/uzak-proje</b><span class="car">▴</span></span>
+    <span class="chip click">⇅ <b style="color:var(--blue)">↑2</b> <b style="color:var(--dim)">↓0</b><span class="car">▾</span></span>
+    <span class="chip click">değişiklik <b style="color:var(--yellow)">3</b></span>
+    <span class="chip click n">PR <b style="color:var(--mauve)">#10</b> <b class="ok">✓ 1/1</b></span>
+    <span class="chip click n">CI <b class="run">● sürüyor</b></span>
+  </div>
+  <div class="stage">
+    <div class="ghost">ekran</div>
+    <div class="pop" style="right:250px;width:420px;max-height:500px">
+      <div class="hd">Dallar · herdr-agent-hq<span class="sp"></span>fetch ↻</div>
+      <div class="search">dal ara ya da yeni dal adı yaz…</div>
+      <div class="note">3 commit'lenmemiş değişiklik var. Geçişte yanında gelir; çakışırsa sorulur: stash'le ya da vazgeç.</div>
+      <div class="grp cap">Yerel</div>
+      <div class="row on"><span>✓</span><span class="nm">dalga/uzak-proje</span><span class="r"><span class="ag"><i></i>Claude · Development</span><span class="num" style="color:var(--blue)">↑2</span><span class="hash">2 dk</span></span></div>
+      <div class="row"><span>&nbsp;</span><span class="nm">entegrasyon</span><span class="r"><span class="num" style="color:var(--blue)">↑1</span><span class="hash">4 gün</span></span></div>
+      <div class="row"><span>&nbsp;</span><span class="nm">main</span><span class="r"><span class="hash">4 gün</span></span></div>
+      <div class="row"><span>&nbsp;</span><span class="nm">dalga/git-tasarim</span><span class="r"><span class="tag">worktree</span><span class="ag blk"><i></i>Codex · bekliyor</span><span class="hash">şimdi</span></span></div>
+      <div class="grp cap">Yalnız uzakta</div>
+      <div class="row"><span>&nbsp;</span><span class="nm">origin/dalga/arayuz-fix</span><span class="r"><span class="hash">9 gün</span></span></div>
+      <div class="ft"><span class="btn pri">Geç</span><span class="btn">+ Yeni dal buradan</span><span class="btn">Worktree'de aç</span><span class="btn">Ajanla başlat…</span></div>
+    </div>
+  </div>
+  <p class="sub">Tıkla = geç (yerel dalda sormadan, uzak dalda yerel adı sorar). Başka worktree'de açık dala geçilemez; satırda
+  o worktree ve orada çalışan ajan görünür, tıklayınca o alana gider. <b>Ajanla başlat</b>: Herdr'ın worktree penceresi + seçilen ajan.</p>
+</div>
+
+<!-- ============ 3. history ============ -->
+<div>
+  <h2>3 · Depo çipi → geçmiş</h2>
+  <div class="nav">
+    <span class="sp"></span>
+    <span class="chip open">depo <b>herdr-agent-hq</b><span class="car">▴</span></span>
+    <span class="chip click">dal <b style="color:var(--accent)">dalga/uzak-proje</b><span class="car">▾</span></span>
+    <span class="chip click">⇅ <b style="color:var(--blue)">↑2</b> <b style="color:var(--dim)">↓0</b><span class="car">▾</span></span>
+    <span class="chip click">değişiklik <b style="color:var(--yellow)">3</b></span>
+    <span class="chip click n">PR <b style="color:var(--mauve)">#10</b> <b class="ok">✓ 1/1</b></span>
+    <span class="chip click n">CI <b class="run">● sürüyor</b></span>
+  </div>
+  <div class="stage">
+    <div class="ghost" style="right:520px">ekran</div>
+    <div class="pop" style="right:6px;width:510px;top:6px;bottom:6px">
+      <div class="hd">Geçmiş · tüm dallar<span class="sp"></span>yalnız bu dal · uzakları göster · fetch ↻</div>
+      <svg width="0" height="0" style="position:absolute"></svg>
+      <div class="row" style="color:var(--dim)"><svg class="lane"><circle cx="8" cy="10" r="4" fill="none" stroke="var(--yellow)" stroke-dasharray="2 2"/><line x1="8" y1="14" x2="8" y2="20" stroke="var(--yellow)" stroke-dasharray="2 2"/></svg><span class="nm">commit'lenmemiş · 3 dosya</span></div>
+      <div class="row on"><svg class="lane"><line x1="8" y1="0" x2="8" y2="20" stroke="var(--blue)"/><circle cx="8" cy="10" r="4" fill="var(--panel)" stroke="var(--blue)" stroke-width="2"/></svg><span class="nm">Machine step: the row reopens…</span><span class="r"><span class="lbl cur">✓ dalga/uzak-proje</span><span class="hash">a2fdfe5</span></span></div>
+      <div class="row"><svg class="lane"><line x1="8" y1="0" x2="8" y2="20" stroke="var(--blue)"/><circle cx="8" cy="10" r="3.5" fill="var(--blue)"/></svg><span class="nm">New project can open on another…</span><span class="r"><span class="hash">dacf418</span></span></div>
+      <div class="row"><svg class="lane"><line x1="8" y1="0" x2="8" y2="20" stroke="var(--blue)"/><path d="M22 20 C22 12 8 12 8 10" fill="none" stroke="var(--green)"/><circle cx="8" cy="10" r="3.5" fill="var(--blue)"/></svg><span class="nm">AGENTS.md: agents commit on their…</span><span class="r"><span class="lbl">entegrasyon</span><span class="hash">a249cb9</span></span></div>
+      <div class="row"><svg class="lane"><line x1="8" y1="0" x2="8" y2="20" stroke="var(--blue)"/><line x1="22" y1="0" x2="22" y2="20" stroke="var(--green)"/><circle cx="8" cy="10" r="3.5" fill="var(--dim)"/></svg><span class="nm" style="color:var(--dim)">Merge pull request #9 from …</span><span class="r"><span class="lbl">main</span><span class="lbl rem">origin</span><span class="lbl tg">v0.3.0</span><span class="hash">69abac4</span></span></div>
+      <div class="row"><svg class="lane"><line x1="8" y1="0" x2="8" y2="20" stroke="var(--blue)"/><line x1="22" y1="0" x2="22" y2="10" stroke="var(--green)"/><circle cx="22" cy="10" r="3.5" fill="var(--green)"/></svg><span class="nm">Layout title "Agent HQ" for Settings…</span><span class="r"><span class="hash">4a38f2d</span></span></div>
+      <div class="row"><svg class="lane"><line x1="8" y1="0" x2="8" y2="20" stroke="var(--blue)"/><circle cx="8" cy="10" r="3.5" fill="var(--blue)"/></svg><span class="nm">Merge: update chip in the status bar…</span><span class="r"><span class="hash">69a10b2</span></span></div>
+      <div style="border-top:1px solid var(--line);margin-top:6px">
+        <div class="hd">a2fdfe5 · Doğan Can · 2 dk önce<span class="sp"></span><span class="ag"><i></i>yazan: Claude (Development)</span></div>
+        <div class="row"><span class="ok">M</span><span class="nm">mods/hq/tree.js</span><span class="r num"><span class="ok">+19</span><span class="bad">−6</span></span></div>
+        <div class="row"><span class="ok">M</span><span class="nm">mods/hq/treedrag.test.mjs</span><span class="r num"><span class="ok">+28</span></span></div>
+        <div class="row"><span class="ok">M</span><span class="nm">mods/hq/i18n/tr.js</span><span class="r num"><span class="ok">+1</span><span class="bad">−1</span></span></div>
+        <div class="ft"><span class="btn">Farkı yanda aç</span><span class="btn">Buradan dal</span><span class="btn">Cherry-pick</span><span class="btn">Revert</span><span class="btn">Hash kopyala</span><span class="btn warn">Reset…</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="sub">Sağdaki yan panelde (Files ve Changes'in yanında, üçüncü sekme) açılır; şerit grafiği, dal ve etiket kartları,
+  commit'e tıklayınca dosyalar. Sağ tık menüsü: dal, etiket, cherry-pick, revert, reset. Değiştiren her işlem önce sorar.
+  <b>Yazan ajan</b>: commit, o sırada bu worktree'de çalışan ajanın sekmesinden yapıldıysa adı yazılır (HQ'ya özgü).</p>
+</div>
+
+<!-- ============ 4. PR + CI ============ -->
+<div>
+  <h2>4 · PR ve CI çipleri → PR penceresi <span class="tag gh">GitHub · gh</span></h2>
+  <div class="nav">
+    <span class="sp"></span>
+    <span class="chip click">depo <b>herdr-agent-hq</b><span class="car">▾</span></span>
+    <span class="chip click">dal <b style="color:var(--accent)">dalga/uzak-proje</b><span class="car">▾</span></span>
+    <span class="chip click">⇅ <b style="color:var(--blue)">↑2</b> <b style="color:var(--dim)">↓0</b><span class="car">▾</span></span>
+    <span class="chip click">değişiklik <b style="color:var(--yellow)">3</b></span>
+    <span class="chip open">PR <b style="color:var(--mauve)">#10</b> <b class="bad">✗ 1/2</b><span class="car">▴</span></span>
+    <span class="chip click">CI <b class="bad">● kırmızı</b></span>
+  </div>
+  <div class="stage" style="height:470px">
+    <div class="ghost">ekran</div>
+    <div class="pop" style="right:90px;width:460px">
+      <div class="hd">PR #10 · açık<span class="sp"></span>GitHub'da aç ↗</div>
+      <div style="padding:8px 10px;color:var(--fg);font-weight:700">New project can open on another connected machine</div>
+      <div class="kv">
+        <span>dal</span><span>dalga/uzak-proje → main</span>
+        <span>boyut</span><span class="num"><span class="ok">+139</span> <span class="bad">−25</span> · 8 dosya</span>
+        <span>inceleme</span><span>istenmedi</span>
+        <span>birleşme</span><span class="bad">kontrol kırmızı: test</span>
+        <span>ajan</span><span><span class="ag"><i></i>Claude · Development</span> (PR'ı açan)</span>
+      </div>
+      <div class="grp cap">Kontroller</div>
+      <div class="row"><span class="bad">✗</span><span class="nm">test · Unit tests (JavaScript)</span><span class="r"><span class="hash">14 sn</span><span class="btn">günlük</span></span></div>
+      <div class="row"><span class="ok">✓</span><span class="nm">ci-local</span><span class="r"><span class="hash">bu cihaz</span></span></div>
+      <div class="grp cap">Son çalışmalar · bu dal</div>
+      <div class="row"><span class="bad">●</span><span class="nm">test · pull_request</span><span class="r"><span class="hash">a2fdfe5 · 3 dk</span></span></div>
+      <div class="row"><span class="ok">●</span><span class="nm">test · pull_request</span><span class="r"><span class="hash">dacf418 · 1 sa</span></span></div>
+      <div class="ft"><span class="btn pri">Hatayı ajana gönder</span><span class="btn">Yeniden koş</span><span class="btn">Taslağa al</span><span class="btn">Birleştir…</span></div>
+    </div>
+  </div>
+  <p class="sub">PR yoksa çip <b>+ PR</b> olur ve <code>gh pr create</code> taslağını açar. <b>Hatayı ajana gönder</b>: kırmızı adımın
+  son satırları, bu dalda çalışan ajana <code>hq-send</code> ile gider (ajan meşgulse sırada bekler). <b>Birleştir…</b> her zaman sorar;
+  yöntem deponun izin verdikleri arasından seçilir.</p>
+</div>
+
+<!-- ============ 5. sync ============ -->
+<div class="cols">
+  <div>
+    <h2>5 · ⇅ çipi → eşitle</h2>
+    <div class="stage" style="height:200px">
+      <div class="ghost">ekran</div>
+      <div class="pop" style="left:12px;width:300px">
+        <div class="hd">dalga/uzak-proje ↔ origin<span class="sp"></span>az önce fetch</div>
+        <div class="row on"><span style="color:var(--blue)">↑</span><span class="nm">Push · 2 commit</span><span class="r hash">ilk öneri</span></div>
+        <div class="row"><span>↓</span><span class="nm">Pull (rebase)</span><span class="r hash">gelen yok</span></div>
+        <div class="row"><span>↻</span><span class="nm">Fetch</span></div>
+        <div class="row"><span>≡</span><span class="nm">Stash · 3 değişiklik</span></div>
+      </div>
+    </div>
+  </div>
+  <div>
+    <h2>Davranış kuralları</h2>
+    <ul>
+      <li>Hepsi gösterilen sekmenin deposunda ve makinesinde koşar (<code>exec(…, { on: machine })</code>); Pi'deki alanda Pi'de.</li>
+      <li>Okuma 10 sn'de bir, pencere gizliyken hiç. GitHub okuması 60 sn'de bir, yalnız çubuk görünürken.</li>
+      <li>Sormadan yapılan yalnız: fetch, yerel dala geçiş. Push, pull, reset, silme, birleştirme sorar.</li>
+      <li>Demo kipinde hepsi fixtures'tan çizilir, hiçbir komut koşmaz.</li>
+      <li><code>gh</code> yoksa ya da giriş yapılmamışsa PR/CI çipleri yerine tek gri <b>gh yok</b> çipi.</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ============ research ============ -->
+<div class="card">
+  <h2>Galeriden ne alınıyor</h2>
+  <table>
+    <tr><th>Proje</th><th>Ne yapıyor</th><th>Bizim için</th><th>Lisans</th></tr>
+    <tr><td><a href="https://github.com/rabeeh-ta/herdr-git-graph">rabeeh-ta/herdr-git-graph</a> ★60</td><td>VS Code Git Graph gibi: şerit grafiği, dal/etiket kartları, çift tıkla checkout, sağ tık menüleri, commit ayrıntısı</td><td><b>Geçmiş paneli</b> (3). Ya olduğu gibi yan panele konur ya da grafik kodu alınıp HQ görünümüne uyarlanır.</td><td>MIT</td></tr>
+    <tr><td><a href="https://github.com/mrolafsson/herdr-github">mrolafsson/herdr-github</a> ★8</td><td>PR listesi, birleşme hazırlığı, kontroller, taslak↔hazır, birleştir, PR'ın worktree'si ve ajanları</td><td><b>PR penceresi</b> (4): birleşme satırı, "PR'ın ajanı" fikri</td><td>MIT</td></tr>
+    <tr><td><a href="https://github.com/jjangsky/herdr-pr-flow">jjangsky/herdr-pr-flow</a> ★11</td><td>Ajanların açtığı PR'lar, CI'dan birleşme sonrasına kadar</td><td>"No CI / No review geçti sayılmaz" kuralı, ajan↔dal eşlemesi</td><td>MIT</td></tr>
+    <tr><td><a href="https://github.com/sangit0/herdr-code-review">sangit0/herdr-code-review</a> ★9</td><td>VS Code tarzı kaynak denetimi: dal değiştirme, push/pull, satıra yorum → ajana</td><td><b>Dal değiştirici</b> (2) ve eşitleme menüsü (5) akışı</td><td>MIT</td></tr>
+    <tr><td><a href="https://github.com/XicuM/herdr-smart-git">XicuM/herdr-smart-git</a> ★26</td><td>lazygit'in tamamı: satır stage, rebase, reflog'dan geri al</td><td>Almıyoruz (kapsam dışı); Changes panelinin yerine geçmek isteyene ayrıca kurulabilir</td><td>MIT</td></tr>
+    <tr><td><a href="https://github.com/jankeesvw/herdr-issues">jankeesvw/herdr-issues</a> ★18</td><td>Odaktaki deponun GitHub issue'ları, terminaldeki #123'leri yakalar</td><td>Sonraki tur: issue çipi</td><td>MIT</td></tr>
+    <tr><td>Herdr'ın kendi <code>worktree</code> ve <code>changes</code> modları</td><td>Worktree aç/kaldır penceresi, değişiklik paneli</td><td>Yeniden yazılmıyor: "Worktree'de aç" ve "Farkı yanda aç" bunları çağırır</td><td>—</td></tr>
+  </table>
+</div>
+
+</div>
+</body>
+</html>

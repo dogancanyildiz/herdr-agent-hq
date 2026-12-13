@@ -138,4 +138,36 @@ export const FIXTURES = {
   },
 
   "hq.update": { at: now, current: "v0.2.0", latest: "v0.3.0", newer: true, source: "/tmp/herdr-agent-hq" },
+
+  // The top bar's git and GitHub part. Not published by the collector: nav and its popups read these
+  // in demo mode and in `herdr-app check` instead of running git and gh. Raw command output, so the
+  // real parsers draw it.
+  "hq.demoGit": {
+    repo: "acme-api", root: "/demo/acme-api", branch: "feat/remote-project", upstream: "origin/feat/remote-project",
+    ahead: 2, behind: 0, changes: 3, untracked: 1, worktrees: 2, remoteUrl: "git@github.com:acme/acme-api.git", github: true,
+  },
+  "hq.demoBranches": [
+    ["refs/heads/feat/remote-project", "origin/feat/remote-project", "[ahead 2]", 2 * 60, "*"],
+    ["refs/heads/integration", "origin/integration", "[ahead 1]", 4 * 86400, ""],
+    ["refs/heads/main", "origin/main", "", 4 * 86400 + 300, ""],
+    ["refs/heads/feat/git-design", "origin/feat/git-design", "[ahead 3, behind 1]", 20, ""],
+    ["refs/heads/old/spike", "origin/old/spike", "[gone]", 40 * 86400, ""],
+    ["refs/remotes/origin/HEAD", "", "", 0, ""],
+    ["refs/remotes/origin/main", "", "", 4 * 86400 + 300, ""],
+    ["refs/remotes/origin/fix/ui", "", "", 9 * 86400, ""],
+  ].map(([ref, up, track, ago, head]) => [ref, up, track, Math.floor(Date.now() / 1000) - ago, head].join("\t")).join("\n"),
+  "hq.demoWorktrees": "worktree /demo/acme-api\nHEAD 1\nbranch refs/heads/feat/remote-project\n\nworktree /demo/wt/git-design\nHEAD 2\nbranch refs/heads/feat/git-design\n",
+  "hq.demoPr": {
+    number: 10, title: "New project can open on another connected machine", state: "OPEN", isDraft: false,
+    headRefName: "feat/remote-project", headRefOid: "a2fdfe5aa", baseRefName: "main", additions: 139, deletions: 25, changedFiles: 8,
+    reviewDecision: "", mergeStateStatus: "BLOCKED", mergeable: "MERGEABLE", url: "https://github.com/acme/acme-api/pull/10",
+    statusCheckRollup: [
+      { __typename: "CheckRun", name: "Unit tests (JavaScript)", workflowName: "test", status: "COMPLETED", conclusion: "FAILURE", detailsUrl: "https://github.com/acme/acme-api/actions/runs/4242/job/1" },
+      { __typename: "StatusContext", context: "ci-local", state: "SUCCESS", targetUrl: null },
+    ],
+  },
+  "hq.demoRuns": [
+    { databaseId: 4242, status: "completed", conclusion: "failure", name: "test", event: "pull_request", headSha: "a2fdfe5aa", createdAt: new Date(Date.now() - 180e3).toISOString() },
+    { databaseId: 4241, status: "completed", conclusion: "success", name: "test", event: "pull_request", headSha: "dacf418bb", createdAt: new Date(Date.now() - HOUR).toISOString() },
+  ],
 };

@@ -45,6 +45,12 @@ folder and runs programs.
 | `hc label <terminal> org.role=… / org.dept=… / org.project=…` | pane header, hire popup, move menu | write organisation labels | on click only |
 | `mkdir -p ~/Development/<name>` | sidebar | folder for a new department room | on click only |
 | `hc label <receiver> hq.msg.from=… hq.msg.at=…` then `hc send` | `bin/hq-send` (agents call it, not the mod) | conversation badges | when an agent uses `hq-send` |
+| `gh repo view`, `gh api user`, `gh issue list` (open up to 300, last 100 closed; then `--search updated:>=…`) | Issues panel (`mods/hq-issues`) | the focused terminal's repository and its issues | full every 6 h, changes every 30 s, only while Issues is the shown side panel |
+| `hc read <focused terminal> --lines 300` (local terminals only; only `#123` and issue/pull links are kept, in memory) | Issues panel | "In this terminal" mentions; unknown numbers looked up once with `gh issue view` | every 3 s, only while Issues is the shown side panel |
+| `gh issue view`, `gh api --paginate --slurp repos/<r>/issues/<n>/timeline`, `gh label list` | issue dialog (`mods/hq-issues`) | read one issue, its timeline and labels | on open |
+| `gh issue comment / close / reopen / edit (labels, assignee)` | issue dialog | change the issue on GitHub | on click only |
+| `curl -sfL --max-time 10/30` (avatars; body images only from `github.com`, `*.githubusercontent.com`, `github-production-user-asset-*.s3.amazonaws.com`; `gh auth token` piped to `curl -H @-` only for `https://github.com/` attachments) | Issues panel and dialog | avatars and issue images; an image on any other host stays a link and is not fetched | once per avatar or image |
+| `open` / `xdg-open` / `rundll32 url.dll,FileProtocolHandler` with the url as one argument (http(s) only) | issue dialog | Open on GitHub, links, images | on click only |
 
 **Files and folders it reads outside the mod**
 
@@ -59,12 +65,14 @@ folder and runs programs.
 | `<Herdr home>/mods/hq/install.json` | `update.py` (written by `install.sh`) | installed version and the clone path the chip updates | read on each update check (at most every 6 h) |
 | `~/.cache/whisper/ggml-large-v3-turbo.bin` | `voice.js` | the speech model |
 | `<Herdr home>/hq-org.json` (`~/.config/herdr-app/hq-org.json`) | `org.js` via `readTextFile` | optional department rules |
+| `<Herdr home>/data/hq-issues/` (read **and written**: `repo-<owner>__<name>.json` with full issue bodies and comments in plain text, `icons/`, `avatars/`, `images/`) | `mods/hq-issues` | issue cache, icons, downloaded avatars and images |
 
 **Network.** The only network call the mod itself starts is `git ls-remote --tags origin` on the
 install's own clone, at most every 6 h (a check younger than that is skipped, including when the window
 is shown or the mod reloads; a failed check retries about 20 min later). The chip appears only after `./install.sh` from a tagged git clone.
 Clicking it runs `git pull --ff-only` and then the `install.sh` just pulled from origin; the tag is not
-signed or otherwise verified. The Python helpers import no network module (no `urllib`, `socket`, `http`) and make no
+signed or otherwise verified. The Issues panel (`mods/hq-issues`) reaches GitHub through `gh` and `curl` as
+listed above, only while it is the shown side panel or its dialog is open. The Python helpers import no network module (no `urllib`, `socket`, `http`) and make no
 requests themselves. The CLIs they start (`claude`, `codex`, `agy`, `gh`, `skillshare`) do their own
 networking to fetch quota or sync skills; that is their behaviour, not the mod's. No credential, keychain
 or OAuth token is read (`gh` keeps the Copilot token); the Cursor quota is deliberately off (`reason: "off"`).
@@ -89,7 +97,7 @@ The six screens (all boards use a 16px-padded `#10141c` page with 1px `#1b1f29` 
 
 | Button | Stack child | Content |
 |---|---|---|
-| WORK | `workview` | 42px tab strip (`hq-tabs`), then the active tab's panes (8px gap, `#10141c`, 1px `#1b1f29` border, `#e6b450` when focused, 16×14 terminal padding) and a hidden 368px Files / Changes / history panel (min 280, max 900); the history child `graph` is `hq-graph`, a renamed copy of [herdr-git-graph](https://github.com/rabeeh-ta/herdr-git-graph) (MIT) without its update check, in HQ's language. Each pane has a 36px header (`hq` role `pane`) |
+| WORK | `workview` | 42px tab strip (`hq-tabs`), then the active tab's panes (8px gap, `#10141c`, 1px `#1b1f29` border, `#e6b450` when focused, 16×14 terminal padding) and a hidden 368px Files / Changes / history panel (min 280, max 900); the history child `graph` is `hq-graph`, a renamed copy of [herdr-git-graph](https://github.com/rabeeh-ta/herdr-git-graph) (MIT) without its update check, in HQ's language; the issues child `issues` is `hq-issues`, a renamed copy of [herdr-issues](https://github.com/jankeesvw/herdr-issues) (MIT) that opens links with the platform's opener and fetches body images only from GitHub's hosts. Each pane has a 36px header (`hq` role `pane`) |
 | FLOOR (default) | `floor` | pixel office: a 128px wall (`#141821`, 8px `#2d3640` skirting) with three night-city windows, a "TODAY" whiteboard (working / blocked / done·idle counts), a clock, Claude·week and Codex·week bars, a "SHIP IT" poster, an rtk whiteboard; below, department columns of boxed cards as wide as the stage: a thin meeting strip on top, the first sidebar department's column in the middle (2× wide) with the others alternating left / right, each a room card with its themed decor over its project cards, a thin lounge strip at the bottom |
 | USAGE | `usage` | per provider: big forecast headline (22px semibold, green/yellow/red bar), a 30px weekly bar split by project colour with a yellow hatched forecast tail and a 2px elapsed tick, weekday labels; cumulative burn charts; a breakdown card with a 24h / 7d / 30d / all range switch, tokens and API list-price cost, per-project sparkline rows, daily stacked bars, per-model bars, unavailable providers |
 | SAVINGS | `save` | rtk: total saved headline, top-two commands, a 34px output-vs-trimmed bar, daily savings area chart, trim rate per command (dots on a 0–100% line), top commands bars, rtk / ponytail coverage per agent |
@@ -273,7 +281,7 @@ root row (padding 8, gap 8, divider 0)
   │ │ ├ tabs-row row 42px → tabs block hq-tabs (window_drag)
   │ │ └ work-body row (padding 8, gap 8)
   │ │   ├ main   {tab:"active", pane:{header:{content: hq {role:"pane"}, reveal:"always", height:36, position:"top"}, gap 8, lone:true}}
-  │ │   └ panel column 368px hidden → panel-body stack [files (mod files), changes (mod changes), graph (mod hq-graph)]
+  │ │   └ panel column 368px hidden → panel-body stack [files (mod files), changes (mod changes), graph (mod hq-graph), issues (mod hq-issues)]
   │ ├ floor   block hq {role:"floor"}
   │ ├ usage   block hq {role:"usage"}
   │ ├ save    block hq {role:"save"}

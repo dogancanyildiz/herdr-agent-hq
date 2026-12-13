@@ -337,3 +337,17 @@ test("PR popup: only https urls are opened", async () => {
   for (const bad of ["file:///etc/passwd", "vscode://x", "http://example.com", "https://a b", "", null]) assert.equal(openUrl(bad), false, String(bad));
   assert.equal(H.calls.filter((c) => c[0] === "exec").length, 1);
 });
+
+test("nav: init after a reload clears a read cut off mid-way, so the bar reads git again", async () => {
+  world(); H.shared = {};
+  const { default: Nav } = await import("./nav.js");
+  const nav = new Nav();
+  nav.busy = true; nav.voiceBusy = true; nav.handling = { voice: true }; // left set by a task the reload ended
+  const c = { notify() {}, stop_propagation() {}, timer: { every() {}, after() {} }, spawn(fn) { return fn(this); }, sleep: async () => {} };
+  nav.init({}, c);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(nav.git, null, "the read ran (no shown folder: not a repository), instead of staying undefined");
+  assert.equal(nav.busy, false);
+  assert.equal(nav.voiceBusy, false);
+  assert.deepEqual(nav.handling, {});
+});

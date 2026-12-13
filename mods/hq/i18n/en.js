@@ -32,7 +32,7 @@ export default {
     "gitpop.dirty": { one: "1 uncommitted change. It comes along when you switch; if git refuses, you can stash it.", other: "{n} uncommitted changes. They come along when you switch; if git refuses, you can stash them." },
     "gitpop.working": "Working…", "gitpop.loading": "Reading branches…", "gitpop.local": "Local", "gitpop.remoteOnly": "Remote only",
     "gitpop.more": { one: "1 more: type to filter", other: "{n} more: type to filter" }, "gitpop.createHere": "+ Create branch {name} here",
-    "gitpop.switch": "Switch", "gitpop.newHere": "+ New branch here", "gitpop.newTip": "Type the new name in the search field", "gitpop.openWorktree": "Open in worktree",
+    "gitpop.switch": "Switch", "gitpop.newHere": "+ New branch here", "gitpop.newTip": "Type the new name in the search field", "gitpop.openWorktree": "Open in worktree", "gitpop.startAgent": "Start with agent…", "gitpop.startAgentTip": "An agent on this branch: in its worktree if it has one, else in a new worktree", "gitpop.agentAsk": "Which agent starts on {name}?", "gitpop.noAgents": "No agent is installed on this machine.",
     "gitpop.push": { one: "Push · 1 commit", other: "Push · {n} commits" }, "gitpop.nothingOut": "nothing to push", "gitpop.pull": "Pull (rebase)",
     "gitpop.incoming": { one: "1 incoming", other: "{n} incoming" }, "gitpop.nothingIn": "nothing incoming", "gitpop.fetch": "Fetch",
     "gitpop.stash": { one: "Stash · 1 change", other: "Stash · {n} changes" }, "gitpop.publish": "Publish {branch} to origin", "gitpop.suggested": "suggested",

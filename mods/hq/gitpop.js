@@ -6,7 +6,7 @@
 
 import { div } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
-import { props, checking, shared, setShared, exec, spaces, panes, agents, run, openOverlay, closeOverlay, settings } from "herdr";
+import { props, checking, shared, setShared, exec, spaces, panes, agents, run, openOverlay, closeOverlay, settings, knownAgents } from "herdr";
 import { P } from "./kit.js";
 import { FIXTURES } from "./fixtures.js";
 import { BRANCH_FORMAT, parseBranches, parseStatus, worktreeBranches, blockedByChanges, okBranchName, agentIn, spaceFor, age } from "./git.js";
@@ -75,6 +75,7 @@ export class Branches {
     this.err = null;
     this.ask = null;   // { kind: "track", b } | { kind: "stash", name }
     this.stashFor = null; // the branch a refused switch can stash for
+    this.picking = null;  // "Start with agent": { list: agents | null, err } while the agent list is open
     this.busy = false;
     this.input = InputState.new({ placeholder: t("gitpop.search") });
     this.input.on("change", (_e, cx) => { this.query = this.input.value(); cx.notify(); });
@@ -190,6 +191,45 @@ export class Branches {
     this.close();
   }
 
+  // Where "Start with agent" starts: the target branch's other worktree (a tab there), else a worktree for the
+  // target or the typed new name (Herdr's worktree dialog, which also starts the agent). Never the current
+  // branch, never a remote-only one (its worktree would not track the remote).
+  agentPlace() {
+    const b = this.target();
+    if (b?.remote) return null;
+    if (b) { const path = this.elsewhere(b.name); return path ? { kind: "tab", path, branch: b.name } : { kind: "worktree", branch: b.name }; }
+    const fresh = this.newName();
+    return fresh ? { kind: "worktree", branch: fresh } : null;
+  }
+
+  pickAgent(cx) {
+    if (this.busy || !this.agentPlace()) return;
+    this.picking = { list: null, err: null };
+    cx.notify();
+    if (demo()) { this.picking.list = FIXTURES["hq.demoKnownAgents"]; return cx.notify(); }
+    cx.spawn(async (cx) => {
+      // The agents installed on the repo's machine: that is where the new terminal runs.
+      try { const all = await knownAgents({ on: this.p.machine ?? null }); if (this.picking) this.picking.list = all.filter((a) => a.installed); }
+      catch (e) { if (this.picking) { this.picking.err = String(e?.message ?? e); this.picking.list = []; } }
+      cx.notify();
+    });
+  }
+
+  startAgent(agent) {
+    const place = this.agentPlace();
+    this.picking = null;
+    if (demo() || !place || !agent?.run?.length) return;
+    if (place.kind === "tab") {
+      const s = spaceFor(place.path, spaces(), panes(), this.p.machine ?? null);
+      if (s) run("tab.new", { space: s.id, argv: agent.run, focus: true });
+      else run("space.new", { folder: place.path, machine: this.p.machine ?? "", argv: agent.run });
+    } else {
+      openOverlay({ mod: "worktree", kind: "dialog", width: 440, height: 260,
+        props: { space: this.p.space ?? undefined, folder: this.p.root, action: "new", branch: place.branch, argv: agent.run } });
+    }
+    this.close();
+  }
+
   row(b, id, on) {
     const path = b.remote ? null : this.elsewhere(b.name) ?? (b.current ? this.p.root : null);
     const agent = path && !demo() ? agentIn(panes(), agents(), { path, branch: b.name, machine: this.p.machine ?? null })
@@ -226,6 +266,14 @@ export class Branches {
       this.stashed ? note(t("gitpop.stashedNote", { name: this.stashed })) : null,
       this.stashFor && !a ? h_flex().flex_none().px(10).py(4).child(btn("gb-stash-offer", t("gitpop.stashSwitch"), (cx) => { this.ask = { kind: "stash", name: this.stashFor }; cx.notify(); }, { warn: true })) : null,
       asking,
+      this.picking ? v_flex().flex_none().mx(10).my(6).p(8).gap(6).border(1).border_color(P.accent).bg(P.bg)
+        .child(div().child(t("gitpop.agentAsk", { name: this.agentPlace()?.branch ?? "" })))
+        .when(Boolean(this.picking.err), (el) => el.child(div().text_color(P.red).child(this.picking.err)))
+        .when(this.picking.list === null, (el) => el.child(div().text_color(P.dim).child(t("gitpop.loading"))))
+        .when(this.picking.list?.length === 0 && !this.picking.err, (el) => el.child(div().text_color(P.dim).child(t("gitpop.noAgents"))))
+        .child(h_flex().flex_wrap().gap(6).children((this.picking.list ?? []).map((a) => btn(`gb-agent-${a.key}`, a.name ?? a.key, () => this.startAgent(a))))
+          .child(btn("gb-agent-no", t("gitpop.cancel"), (cx) => { this.picking = null; cx.notify(); })))
+        : null,
       this.busy ? div().flex_none().px(10).py(4).text_color(P.dim).child(t("gitpop.working")) : null,
       this.list === null ? div().px(10).py(6).text_color(P.dim).child(t("gitpop.loading")) : null,
       local.length ? cap(t("gitpop.local")) : null,
@@ -242,6 +290,7 @@ export class Branches {
         btn("gb-switch", t("gitpop.switch"), (cx) => this.pick(target, cx), { primary: true, disabled: !target || this.busy }),
         btn("gb-new", t("gitpop.newHere"), (cx) => this.create(fresh, cx), { disabled: !fresh || this.busy, tip: fresh ? null : t("gitpop.newTip") }),
         btn("gb-worktree", t("gitpop.openWorktree"), () => this.openWorktree(), { disabled: this.busy || !this.p.space || (!fresh && (!target || target.remote)) }),
+        btn("gb-agent", t("gitpop.startAgent"), (cx) => this.pickAgent(cx), { disabled: this.busy || Boolean(this.picking) || !this.agentPlace(), tip: t("gitpop.startAgentTip") }),
       ));
   }
 }

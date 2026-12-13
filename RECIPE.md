@@ -34,7 +34,7 @@ folder and runs programs.
 | `gh pr view --json …` (the checkout's PR, forks included), `gh run list --branch <branch> --limit 3 --json …` (in the repo, on the tab's machine) | `nav.js` / `gh.js` | PR and CI chips, only for a github.com remote | when the branch changes, after a popup action, else every 60 s; never hidden or in demo mode |
 | `git for-each-ref`, `worktree list`; `switch <b>`, `switch -c <name> [--track <remote>/<b>]`, `stash push --include-untracked` then `switch`, `fetch --prune` | branch popup (`gitpop.js`) | list and switch branches | on open, and on click (stash asks first) |
 | `git push`, `pull --rebase`, `fetch --prune`, `stash push --include-untracked`, `push -u origin <branch>` (push/pull/publish first `branch --show-current`: refused if the checkout moved); `rev-parse --git-path FETCH_HEAD` + `stat` for "last fetch" | sync popup (`gitpop.js`) | sync with the upstream | on click; all but fetch ask first (a row click only asks, the confirm runs) |
-| `gh pr ready [--undo]`, `gh run rerun <id> --failed`, `gh repo view --json …MergeAllowed`, `gh pr view <n> --json headRefOid` then `gh pr merge <n> --merge/--squash/--rebase --match-head-commit <oid>`, `gh pr create --fill --draft --head <branch>`, `gh run view <id> --log-failed` then `hc send <agent>` | PR popup (`prpop.js`) | PR actions; the failed log's last 60 lines (control characters out, fenced) to this branch's agent; re-run and send only while the head commit's CI is red | on click; ready/draft, re-run, merge and create ask first (merge names the readiness problem) |
+| `gh pr ready [--undo]`, `gh run rerun <id> --failed`, `gh repo view --json …MergeAllowed`, `gh pr merge <n> --merge/--squash/--rebase --match-head-commit <oid>` (the head the popup showed), `gh pr create --fill --draft --head <branch>`, `gh run view <id> --log-failed` then `hc send <agent>` | PR popup (`prpop.js`) | PR actions; the failed log's last 60 lines (control characters out, fenced) to this branch's agent; re-run and send only while the head commit's CI is red | on click; ready/draft, re-run, merge and create ask first (merge names the readiness problem) |
 | `git -C <install source> ls-remote --tags --refs origin` | `helpers/update.py` via `data.js` | whether a newer `vX.Y.Z` release exists | at most every 6 h while visible; skipped while `hq.updateAt` is younger, including on show and reload. A failed check stores `hq.updateAt` at now − 6 h + 30 min and retries about 20 min later |
 | `git -C <install source> pull --ff-only`, then `merge-base --is-ancestor refs/tags/<tag> HEAD`, then detached `sh <source>/install.sh` (the script just pulled; log `~/.cache/hq/update.log`, exit code `update.status`) | status bar update chip | install that newer release, only if HEAD contains the tag | on click only |
 | `osascript -e <script>` talking to the Spotify app | `spotify.js` | now playing, prev/play-pause/next | every 2 s while visible (every ~30 s after a permission denial), plus clicks |
@@ -172,7 +172,10 @@ lights one of its four windows blue per working agent (up to four).
   matches offers "create here"), Local and Remote-only groups with ↑/↓, age, `worktree` tag and the
   agent there. Click = `git switch`; a branch in another worktree selects that space instead; a
   remote-only one asks the local name. Refused for local changes → "Stash and switch…" (asks).
-  Buttons: Switch, New branch here, Open in worktree (Herdr's `worktree` dialog with the branch).
+  Buttons: Switch, New branch here, Open in worktree (Herdr's `worktree` dialog with the branch), Start with
+  agent… (the agents `knownAgents({ on })` finds installed on the repo's machine; the chosen one starts in a new
+  tab of the worktree that has the branch, else Herdr's `worktree` dialog makes one with `{ branch, argv }`; off for
+  remote-only branches).
 - `⇅` / `publish` → popup `sync` (320×250): Push, Pull (rebase), Fetch, Stash; the first row is the one
   ↑/↓ suggests. `PR` / `+ PR` / `CI` → popup `pr` (470×480): title, branch → base, size, review, merge
   readiness, agent, checks, recent runs; Send failure to agent, Re-run failed, Ready/Draft, Merge….

@@ -195,7 +195,7 @@ class InstallScriptTests(unittest.TestCase):
 
     def test_install_json_version_empty_when_not_a_clone(self):
         with tempfile.TemporaryDirectory() as src:
-            for rel in ("mods/hq", "mods/hq-tabs", "mods/hq-toast", "layouts", "bin", "themes"):
+            for rel in ("mods/hq", "mods/hq-tabs", "mods/hq-toast", "mods/hq-graph", "layouts", "bin", "themes"):
                 os.makedirs(os.path.join(src, rel))
             for rel, text in (("layouts/agent-hq.json", "{}\n"), ("themes/agent-hq.json", "{}\n"), ("bin/hq-send", "#!/bin/sh\n")):
                 with open(os.path.join(src, rel), "w", encoding="utf-8") as fh:

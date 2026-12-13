@@ -9,5 +9,5 @@ export const appHome = () => H.appHome ?? null, readTextFile = async (...a) => {
 export const run = log("run"), notify = log("notify"), exec = async (...a) => { H.calls.push(["exec", ...a]); return H.exec?.(...a) ?? { code: 0, stdout: "{}" }; };
 export const hc = async (...a) => { H.calls.push(["hc", ...a]); return { code: 0, stdout: "" }; };
 export const openOverlay = log("openOverlay"), closeOverlay = log("closeOverlay"), setAgentOrder = log("setAgentOrder");
-export const knownAgents = async () => [], pickFolder = async (...a) => { H.calls.push(["pickFolder", ...a]); return H.picked ?? null; }, updates = () => null, setBadge = log("setBadge");
+export const knownAgents = async (...a) => { H.calls.push(["knownAgents", ...a]); return H.knownAgents ?? []; }, pickFolder = async (...a) => { H.calls.push(["pickFolder", ...a]); return H.picked ?? null; }, updates = () => null, setBadge = log("setBadge");
 export const keys = () => [], nextCommand = () => new Promise(() => {});

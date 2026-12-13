@@ -101,7 +101,7 @@ export default {
     "gitpop.dirty": "{n} commit'lenmemiş değişiklik var. Geçişte yanında gelir; git reddederse stash'leyebilirsin.",
     "gitpop.working": "Çalışıyor…", "gitpop.loading": "Dallar okunuyor…", "gitpop.local": "Yerel", "gitpop.remoteOnly": "Yalnız uzakta",
     "gitpop.more": "{n} tane daha: süzmek için yaz", "gitpop.createHere": "+ {name} dalını burada aç",
-    "gitpop.switch": "Geç", "gitpop.newHere": "+ Yeni dal buradan", "gitpop.newTip": "Yeni adı arama kutusuna yaz", "gitpop.openWorktree": "Worktree'de aç",
+    "gitpop.switch": "Geç", "gitpop.newHere": "+ Yeni dal buradan", "gitpop.newTip": "Yeni adı arama kutusuna yaz", "gitpop.openWorktree": "Worktree'de aç", "gitpop.startAgent": "Ajanla başlat…", "gitpop.startAgentTip": "Bu dalda bir ajan: dalın worktree'si varsa orada, yoksa yeni bir worktree'de", "gitpop.agentAsk": "{name} dalında hangi ajan başlasın?", "gitpop.noAgents": "Bu makinede yüklü ajan yok.",
     "gitpop.push": "Push · {n} commit", "gitpop.nothingOut": "gönderilecek yok", "gitpop.pull": "Pull (rebase)",
     "gitpop.incoming": "{n} gelen", "gitpop.nothingIn": "gelen yok", "gitpop.fetch": "Fetch",
     "gitpop.stash": "Stash · {n} değişiklik", "gitpop.publish": "{branch} dalını origin'e yayınla", "gitpop.suggested": "ilk öneri",

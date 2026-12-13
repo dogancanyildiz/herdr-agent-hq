@@ -156,6 +156,7 @@ export const FIXTURES = {
     ["refs/remotes/origin/main", "", "", 4 * 86400 + 300, ""],
     ["refs/remotes/origin/fix/ui", "", "", 9 * 86400, ""],
   ].map(([ref, up, track, ago, head]) => [ref, up, track, Math.floor(Date.now() / 1000) - ago, head].join("\t")).join("\n"),
+  "hq.demoKnownAgents": [{ key: "claude", name: "Claude Code", run: ["claude"], installed: true }, { key: "codex", name: "Codex", run: ["codex"], installed: true }],
   "hq.demoWorktrees": "worktree /demo/acme-api\nHEAD 1\nbranch refs/heads/feat/remote-project\n\nworktree /demo/wt/git-design\nHEAD 2\nbranch refs/heads/feat/git-design\n",
   "hq.demoPr": {
     number: 10, title: "New project can open on another connected machine", state: "OPEN", isDraft: false,

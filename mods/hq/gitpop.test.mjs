@@ -351,3 +351,58 @@ test("nav: init after a reload clears a read cut off mid-way, so the bar reads g
   assert.equal(nav.voiceBusy, false);
   assert.deepEqual(nav.handling, {});
 });
+
+// "Start with agent…": the installed agents of the repo's machine, then a worktree for the branch (Herdr's dialog
+// starts the agent there) or a tab in the worktree that already has it. No git command of its own.
+const AGENTS = [{ key: "claude", name: "Claude Code", run: ["claude"], installed: true }, { key: "codex", name: "Codex", run: ["codex"], installed: true },
+  { key: "amp", name: "Amp", run: ["amp"], installed: false }];
+async function startWith(view, key) {
+  await click(view, "gb-agent");
+  const tree = view.render(cx());
+  assert.equal(byId(tree, "gb-agent-amp"), undefined, "agents not installed are not offered");
+  await click(view, `gb-agent-${key}`);
+}
+
+test("start with agent: a local branch gets a worktree with the agent, asked of the repo's machine", async () => {
+  world({ knownAgents: AGENTS });
+  const v = await branches();
+  await startWith(v, "codex");
+  assert.ok(H.calls.some((c) => c[0] === "knownAgents" && c[1]?.on === "pi"), "the agents installed where the repo is");
+  const open = H.calls.find((c) => c[0] === "openOverlay");
+  assert.deepEqual(open[1].props, { space: "pi/s1", folder: "/r/acme", action: "new", branch: "dev", argv: ["codex"] });
+  assert.equal(open[1].mod, "worktree");
+  assert.deepEqual(writes(), [], "no git command of its own");
+  assert.ok(H.calls.some((c) => c[0] === "closeOverlay" && c[1] === "ov"));
+});
+
+test("start with agent: a branch in another worktree gets a tab in that space; a typed new name gets a new worktree", async () => {
+  world({ knownAgents: AGENTS });
+  let v = await branches();
+  v.setQuery("feat", cx());
+  await startWith(v, "claude");
+  assert.ok(H.calls.some((c) => c[0] === "run" && c[1] === "tab.new" && c[2].space === "pi/s2" && c[2].argv[0] === "claude"));
+  assert.ok(!H.calls.some((c) => c[0] === "openOverlay"));
+  world({ knownAgents: AGENTS });
+  v = await branches();
+  v.setQuery("idea/new", cx());
+  await startWith(v, "claude");
+  assert.equal(H.calls.find((c) => c[0] === "openOverlay")[1].props.branch, "idea/new");
+});
+
+test("start with agent: off for a remote-only branch and the current one; cancel and demo run nothing", async () => {
+  world({ knownAgents: AGENTS });
+  let v = await branches();
+  v.setQuery("fix", cx());
+  assert.equal(byId(v.render(cx()), "gb-agent").handlers.on_click, undefined, "remote-only: its worktree would not track the remote");
+  v.setQuery("main", cx());
+  assert.equal(byId(v.render(cx()), "gb-agent").handlers.on_click, undefined, "the current branch is already here");
+  v.setQuery("", cx());
+  await click(v, "gb-agent");
+  await click(v, "gb-agent-no");
+  assert.equal(v.picking, null);
+  assert.ok(!H.calls.some((c) => c[0] === "openOverlay" || (c[0] === "run" && c[1] !== "space.select")));
+  world({ knownAgents: AGENTS, shared: { "hq.demo": true } });
+  v = await branches();
+  await startWith(v, "claude");
+  assert.ok(!H.calls.some((c) => c[0] === "openOverlay" || c[0] === "run" || c[0] === "knownAgents"), "demo draws fixtures and starts nothing");
+});

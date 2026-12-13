@@ -25,6 +25,7 @@ folder and runs programs.
 | `claude -p --safe-mode --no-session-persistence --input-format stream-json ... --setting-sources ""` (a `get_usage` control request on stdin) | `quota.py` | Claude quota | 5 min |
 | `codex app-server` (JSON-RPC `account/rateLimits/read`) | `quota.py` | Codex quota | 5 min |
 | `agy -p /usage --output-format json` (falls back to `/quota`; also tries `~/.local/bin/agy`) | `quota.py` | Antigravity quota | 5 min |
+| `gh api /copilot_internal/user` (`gh` holds the token; only the JSON is read) | `quota.py` | Copilot premium-request quota | 5 min |
 | `rtk gain -f json -d`, `rtk gain` | `rtk.py` | savings | 2 min |
 | `skillshare status/list --json`, `trash list`, `--version`, `log --json --tail 40 -g --no-tui`, `analyze --json -g`; `plugin list -g` only when no plugin state file | `skills.py`, `rtk.py` | Skillshare board, ponytail coverage | 1 min / 2 min |
 | `skillshare sync -g` | Skillshare board, **Sync** button | writes skills to targets | on click only |
@@ -64,9 +65,9 @@ install's own clone, at most every 6 h (a check younger than that is skipped, in
 is shown or the mod reloads; a failed check retries about 20 min later). The chip appears only after `./install.sh` from a tagged git clone.
 Clicking it runs `git pull --ff-only` and then the `install.sh` just pulled from origin; the tag is not
 signed or otherwise verified. The Python helpers import no network module (no `urllib`, `socket`, `http`) and make no
-requests themselves. The CLIs they start (`claude`, `codex`, `agy`, `skillshare`) do their own
+requests themselves. The CLIs they start (`claude`, `codex`, `agy`, `gh`, `skillshare`) do their own
 networking to fetch quota or sync skills; that is their behaviour, not the mod's. No credential, keychain
-or OAuth token is read; Cursor and Copilot quotas are deliberately off (`reason: "off"`).
+or OAuth token is read (`gh` keeps the Copilot token); the Cursor quota is deliberately off (`reason: "off"`).
 
 ## What you see
 

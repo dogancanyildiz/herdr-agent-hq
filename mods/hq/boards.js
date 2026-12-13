@@ -3,7 +3,7 @@
 const DAY_MS = 864e5;
 const WEEK_MS = 7 * DAY_MS;
 const HOUR_MS = 3600e3;
-const PROVIDER_ORDER = ["claude", "codex", "agy"];
+const PROVIDER_ORDER = ["claude", "codex", "agy", "copilot"];
 const DAY_IDS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 /**
  * Period wording is locale supplied by the caller.

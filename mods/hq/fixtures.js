@@ -46,8 +46,10 @@ export const FIXTURES = {
         { id: "session", role: "session", used: 8, elapsed: 20, resets_at: now + 4 * HOUR, duration_ms: 5 * HOUR },
         { id: "weekly", role: "weekly", scope: "other_models", used: 27, elapsed: 48, resets_at: now + 3.6 * DAY, forecast: 55, duration_ms: 7 * DAY },
       ] },
+      { id: "copilot", name: "Copilot CLI", plan: "individual", ok: true, limits: [
+        { id: "monthly", role: "weekly", days: 30, used: 38, elapsed: 50, resets_at: now + 15 * DAY, forecast: 76, duration_ms: 30 * DAY },
+      ] },
       { id: "cursor", name: "Cursor", ok: false, reason: "off" },
-      { id: "copilot", name: "Copilot CLI", ok: false, reason: "off" },
     ],
   },
 

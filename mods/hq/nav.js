@@ -215,6 +215,7 @@ export default class Nav {
     const quota = data("hq.quota"), rtk = data("hq.rtk");
     const weekly = (id) => weeklyOf(quota?.providers?.find((p) => p.id === id))?.used;
     const quotaChips = [weekly("claude") != null && ["Claude", pct(weekly("claude"))], weekly("codex") != null && ["Codex", pct(weekly("codex"))],
+      weekly("copilot") != null && ["Copilot", pct(weekly("copilot"))],
       rtk?.summary?.total_saved != null && ["rtk", num(rtk.summary.total_saved)]].filter(Boolean);
     const withLabels = this.gitParts(true), bare = this.gitParts(false);
     const sum = (list, group) => list.filter((p) => p.group === group).reduce((a, p) => a + p.w + 4, 0);

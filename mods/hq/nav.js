@@ -84,6 +84,9 @@ export default class Nav {
     this.git = undefined; // undefined: not read yet, null: not a repository
     this.key = null;
     this.readAt = 0;
+    // A mod reload ends running tasks but can keep this object: a read cut off mid-way would leave its
+    // in-flight flag set and no read would ever start again (the bar then shows no git chips at all).
+    this.busy = false; this.voiceBusy = false; this.handling = {};
     if (checking()) return;
     if (!lang() && !shared("hq.langPromptDismissed") && !languagePrompted) {
       languagePrompted = true;

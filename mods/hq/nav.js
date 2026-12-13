@@ -1,12 +1,17 @@
 // The screen switcher. The stage is a layout stack ("stage"); a button selects its child.
-// On the right: where the shown tab stands in git (repo, branch, upstream, what is waiting
-// to be pushed or pulled, uncommitted changes, worktrees), then the boards' headline numbers.
+// On the right: where the shown tab stands in git (repo ▾ opens the history panel, branch ▾ the
+// branch switcher, ⇅ the sync menu, uncommitted changes), its GitHub PR and CI when the remote is
+// on GitHub, then the boards' headline numbers. Narrow bars drop whole chips, never half of one.
 
 import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { layout, run, notify, shared, setShared, checking, spaces, panes, exec, window, openOverlay } from "herdr";
+import { layout, run, notify, shared, setShared, checking, spaces, panes, exec, window, openOverlay, settings } from "herdr";
 import { P, num, pct, data, weeklyOf } from "./kit.js";
+import { FIXTURES } from "./fixtures.js";
 import { gitInfo } from "./git.js";
+import { ghInfo, parsePr, parseRuns, ciVerdict } from "./gh.js";
+import { openBranches, openSync } from "./gitpop.js";
+import { openPr } from "./prpop.js";
 import { performMove } from "./agentmenu.js";
 import { reconcileVoice, resumeVoice, voiceCommand, voiceTick } from "./voice.js";
 import { t, lang } from "./i18n/index.js";
@@ -36,17 +41,43 @@ export function togglePanel(id) {
   run("layout.show", { id: "panel" });
 }
 
-// The folder the shown tab's first terminal is in, and the machine it is on.
+// The folder the shown tab's first terminal is in, the machine it is on and the space.
 function shownFolder() {
   const space = spaces().find((s) => s.active);
   const tab = space?.tabs.find((t) => t.active);
   const pane = panes().find((p) => p.tab === tab?.id && p.cwd);
-  return { cwd: pane?.cwd ?? null, machine: space?.machine ?? null };
+  return { cwd: pane?.cwd ?? null, machine: space?.machine ?? null, space: space?.id ?? null };
 }
 
-const chip = (label, value, color = P.fg) =>
+// The repo chip opens the git history panel (`graph`); a layout without one gets Changes.
+export const historyPanel = (root) => (find(find(root, "panel-body"), "graph") ? "graph" : "changes");
+
+// How many chip groups a bar of `avail` px drops, in this order: 1 quota/rtk, 2 CI, 3 the "repo"/"branch"
+// labels, 4 the PR chip. `parts` holds each group's estimated width; `fixed` is what always stays.
+export function barLevel(avail, parts) {
+  const cut = [parts.quota, parts.ci, parts.labels, parts.pr].map((w) => w ?? 0);
+  let need = (parts.fixed ?? 0) + cut.reduce((a, b) => a + b, 0);
+  for (let level = 0; level < 4; level += 1) {
+    if (need <= avail) return level;
+    need -= cut[level];
+  }
+  return 4;
+}
+
+// shortcut: width from character count (11 px UI font ≈ 6.6 px a character); measure chips if it misjudges.
+const textW = (s) => String(s ?? "").length * 6.6;
+const VALUE_MAX = 160; // repo and branch names are cut with an ellipsis past this
+const CHECK = { ok: "✓", fail: "✗", run: "●", none: "—" }, TONE = { ok: P.green, fail: P.red, run: P.yellow, none: P.dim };
+
+const chip = (label, value, color = P.fg, caret = false) =>
   h_flex().gap(6).items_center().px(8).h(24).flex_none().border(1).border_color(P.line).text_color(P.mut)
-    .child(label).child(div().text_color(color).font_semibold().child(value));
+    .when(Boolean(label), (el) => el.child(label))
+    .child(div().max_w(VALUE_MAX).truncate().text_color(color).font_semibold().child(value))
+    .when(caret, (el) => el.child(div().text_size(9).text_color(P.dim).child("▾")));
+const chipW = (label, value, caret = false) => 18 + (label ? textW(label) + 6 : 0) + Math.min(VALUE_MAX, textW(value)) + (caret ? 12 : 0);
+const clickable = (el, id, onClick, tip = null) =>
+  el.id(id).cursor_pointer().hover((s) => s.border_color(P.accent)).when(Boolean(tip), (e) => e.tooltip(tip))
+    .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => onClick(cx));
 
 export default class Nav {
   init(_props, cx) {
@@ -89,22 +120,38 @@ export default class Nav {
       // Recording: watch ffmpeg and the 120 s cap. Anything else: drop it once it is stale.
       cx.spawn(async (cx) => { try { await (st === "recording" ? voiceTick(cx) : reconcileVoice()); } finally { this.voiceBusy = false; } });
     });
-    // Re-read when the shown folder changes, else every 10 s; never while hidden.
+    // Git: when the shown folder changes, else every 10 s. GitHub: when the branch changes, else every
+    // 60 s. Both at once after a popup's action stamps hq.gitReq. Never while hidden, never in demo mode.
+    this.reqSeen = shared("hq.gitReq")?.at ?? 0;
     const tick = (cx) => {
       if (shared("hq.demo") === true) {
-        if (this.key !== "demo" || Date.now() - this.readAt >= 10000) {
-          this.git = { repo: "acme-api", branch: "main", upstream: "origin/main", ahead: 0, behind: 0, changes: 0, worktrees: 1 };
-          this.key = "demo"; this.readAt = Date.now(); cx.notify();
+        if (this.key !== "demo") {
+          this.git = FIXTURES["hq.demoGit"];
+          this.gh = { status: "ok", pr: parsePr(FIXTURES["hq.demoPr"]), runs: parseRuns(FIXTURES["hq.demoRuns"]) };
+          this.machine = null; this.space = null; this.key = "demo"; this.readAt = Date.now(); cx.notify();
         }
         return;
       }
       if (window()?.visible === false || this.busy) return;
-      const { cwd, machine } = shownFolder(), key = `${machine ?? ""}:${cwd ?? ""}`;
-      if (key === this.key && Date.now() - this.readAt < 10000) return;
+      const { cwd, machine, space } = shownFolder(), key = `${machine ?? ""}:${cwd ?? ""}`;
+      const req = shared("hq.gitReq")?.at ?? 0, forced = req !== this.reqSeen;
+      if (!forced && key === this.key && Date.now() - this.readAt < 10000) return;
+      this.reqSeen = req;
       this.busy = true;
       cx.spawn(async (cx) => {
-        try { this.git = await gitInfo(exec, cwd, machine); } catch { this.git = null; }
-        this.key = key; this.readAt = Date.now(); this.busy = false;
+        try {
+          let g = null;
+          try { g = await gitInfo(exec, cwd, machine); } catch {}
+          const ghKey = g?.github && g.branch && g.branch !== "detached" ? `${key}:${g.branch}` : null;
+          if (!ghKey) this.gh = null;
+          else if (forced || ghKey !== this.ghKey || Date.now() - (this.ghAt ?? 0) >= 60000) {
+            try { this.gh = await ghInfo(exec, g.root, g.branch, machine); } catch (e) { this.gh = { status: "error", why: String(e?.message ?? e) }; }
+            this.ghAt = Date.now();
+          }
+          this.ghKey = ghKey;
+          this.git = g; this.machine = machine; this.space = space;
+          this.key = key; this.readAt = Date.now();
+        } finally { this.busy = false; }
         cx.notify();
       });
     };
@@ -112,21 +159,51 @@ export default class Nav {
     tick(cx);
   }
 
-  gitChips() {
-    if (shared("hq.demo") === true) return [chip(t("nav.repo"), "acme-api"), chip(t("nav.branch"), "main", P.accent)];
+  // What the popups need to act on the shown repo: its folder and machine, and the bar's last read.
+  popupProps() {
+    const g = this.git ?? {};
+    return { root: g.root, machine: this.machine ?? null, space: this.space ?? null, repo: g.repo, branch: g.branch, upstream: g.upstream,
+      ahead: g.ahead ?? 0, behind: g.behind ?? 0, changes: g.changes ?? 0 };
+  }
+
+  // The git and GitHub chips as { group, w, el }: group "fixed" always stays, "ci" and "pr" can drop.
+  gitParts(labels) {
     const g = this.git;
     if (g === undefined) return [];
-    if (g === null) return [chip("git", t("nav.noRepo"), P.dim)];
-    const out = [chip(t("nav.repo"), g.repo), chip(t("nav.branch"), g.branch === "detached" ? t("git.detached") : (g.branch ?? "—"), P.accent)];
-    out.push(g.upstream ? chip(t("nav.remote"), g.upstream) : chip(t("nav.remote"), t("nav.none"), P.yellow));
+    if (g === null) return [{ group: "fixed", w: chipW("git", t("nav.noRepo")), el: chip("git", t("nav.noRepo"), P.dim) }];
+    const out = [], add = (group, w, el) => out.push({ group, w, el });
+    const repoLabel = labels ? t("nav.repo") : null, branchLabel = labels ? t("nav.branch") : null;
+    add("fixed", chipW(repoLabel, g.repo, true), clickable(chip(repoLabel, g.repo, P.fg, true), "nav-repo", () => togglePanel(historyPanel(layout())), t("nav.repoTip")));
+    const branch = g.branch === "detached" ? t("git.detached") : (g.branch ?? "—");
+    add("fixed", chipW(branchLabel, branch, true), clickable(chip(branchLabel, branch, P.accent, true), "nav-branch", () => openBranches(this.popupProps())));
     if (g.upstream) {
-      out.push(chip(t("nav.push"), `↑ ${g.ahead}`, g.ahead ? P.blue : P.dim));
-      out.push(chip(t("nav.pull"), `↓ ${g.behind}`, g.behind ? P.yellow : P.dim));
+      add("fixed", 18 + textW(`⇅ ↑${g.ahead} ↓${g.behind}`) + 24, clickable(
+        h_flex().gap(6).items_center().px(8).h(24).flex_none().border(1).border_color(P.line).text_color(P.mut).child("⇅")
+          .child(div().font_semibold().text_color(g.ahead ? P.blue : P.dim).child(`↑${g.ahead}`))
+          .child(div().font_semibold().text_color(g.behind ? P.yellow : P.dim).child(`↓${g.behind}`))
+          .child(div().text_size(9).text_color(P.dim).child("▾")),
+        "nav-sync", () => openSync(this.popupProps()), t("nav.syncTip", { upstream: g.upstream })));
+    } else if (g.remoteUrl && g.branch !== "detached") {
+      add("fixed", chipW(null, t("nav.publish")), clickable(chip(null, t("nav.publish"), P.yellow), "nav-publish", () => openSync({ ...this.popupProps(), publish: true }), t("nav.publishTip")));
+    } else add("fixed", chipW(t("nav.remote"), t("nav.none")), chip(t("nav.remote"), t("nav.none"), P.dim));
+    add("fixed", chipW(t("nav.changes"), String(g.changes)), clickable(chip(t("nav.changes"), String(g.changes), g.changes ? P.yellow : P.dim), "nav-changes", () => togglePanel("changes")));
+    const gh = g.github ? this.gh : null;
+    if (gh && gh.status !== "ok") {
+      add("pr", chipW("gh", "—"), chip("gh", "—", P.dim).id("nav-gh").tooltip(t(`nav.gh.${gh.status}`, { why: gh.why ?? "" })));
+    } else if (gh) {
+      const pr = gh.pr, openIt = () => openPr({ ...this.popupProps(), pr, runs: gh.runs });
+      if (!pr) add("pr", chipW(null, t("nav.newPr")), clickable(chip(null, t("nav.newPr"), P.mauve), "nav-pr", openIt, t("nav.newPrTip")));
+      else {
+        const sum = pr.total ? `${CHECK[pr.verdict]} ${pr.passed}/${pr.total}` : "";
+        add("pr", chipW("PR", `#${pr.number} ${sum}`) + 6, clickable(
+          h_flex().gap(6).items_center().px(8).h(24).flex_none().border(1).border_color(P.line).text_color(P.mut).child("PR")
+            .child(div().font_semibold().text_color(pr.state === "open" ? P.mauve : P.dim).child(`#${pr.number}`))
+            .when(Boolean(sum), (el) => el.child(div().font_semibold().text_color(TONE[pr.verdict]).child(sum))),
+          "nav-pr", openIt, `${pr.title} · ${t(`pr.state.${pr.state}`)}`));
+      }
+      const ci = ciVerdict(pr, gh.runs), word = `● ${t(`nav.ci.${ci}`)}`;
+      add("ci", chipW("CI", word), clickable(chip("CI", word, TONE[ci]), "nav-ci", openIt));
     }
-    out.push(chip(t("nav.changes"), String(g.changes), g.changes ? P.yellow : P.dim)
-      .id("nav-changes").cursor_pointer().hover((s) => s.border_color(P.accent))
-      .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => togglePanel("changes")));
-    if (g.worktrees > 1) out.push(chip(t("nav.worktree"), String(g.worktrees)));
     return out;
   }
 
@@ -134,7 +211,22 @@ export default class Nav {
     const on = activeScreen();
     const quota = data("hq.quota"), rtk = data("hq.rtk");
     const weekly = (id) => weeklyOf(quota?.providers?.find((p) => p.id === id))?.used;
-    return h_flex().size_full().items_center().gap(4).px(6).bg(P.chrome).border(1).border_color(P.line).text_size(11).overflow_hidden()
+    const quotaChips = [weekly("claude") != null && ["Claude", pct(weekly("claude"))], weekly("codex") != null && ["Codex", pct(weekly("codex"))],
+      rtk?.summary?.total_saved != null && ["rtk", num(rtk.summary.total_saved)]].filter(Boolean);
+    const withLabels = this.gitParts(true), bare = this.gitParts(false);
+    const sum = (list, group) => list.filter((p) => p.group === group).reduce((a, p) => a + p.w + 4, 0);
+    const level = barLevel((this.width ?? Infinity) - 12, {
+      fixed: SCREENS.reduce((a, [, label]) => a + 28 + textW(t(label)), 0) + sum(bare, "fixed"),
+      quota: quotaChips.reduce((a, [l, v]) => a + chipW(l, v) + 4, 12),
+      ci: sum(bare, "ci"), labels: sum(withLabels, "fixed") - sum(bare, "fixed"), pr: sum(bare, "pr"),
+    });
+    const parts = (level >= 3 ? bare : withLabels).filter((p) => !(p.group === "ci" && level >= 2) && !(p.group === "pr" && level >= 4));
+    return h_flex().id("nav-bar").size_full().items_center().gap(4).px(6).bg(P.chrome).border(1).border_color(P.line).text_size(11).overflow_hidden()
+      .on_size_change((size, cx) => {
+        // Event sizes are window px; chips are laid out in logical px.
+        const zoom = Number(settings()?.zoom) > 0 ? Number(settings().zoom) : 1, w = size?.width ? size.width / zoom : 0;
+        if (w && Math.abs(w - (this.width ?? 0)) > 2) { this.width = w; cx.notify(); }
+      })
       .children(SCREENS.map(([id, label]) =>
         div().id(`nav-${id}`).px(12).h(28).flex().flex_none().items_center()
           .text_color(on === id ? P.bg : P.mut).when(on === id, (el) => el.bg(P.accent).font_semibold())
@@ -142,10 +234,7 @@ export default class Nav {
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click(() => show(id)).child(t(label))))
       .child(div().flex_1())
-      .children(this.gitChips())
-      .child(div().w(8).flex_none())
-      .when(weekly("claude") != null, (el) => el.child(chip("Claude", pct(weekly("claude")))))
-      .when(weekly("codex") != null, (el) => el.child(chip("Codex", pct(weekly("codex")))))
-      .when(rtk?.summary?.total_saved != null, (el) => el.child(chip("rtk", num(rtk.summary.total_saved))));
+      .children(parts.map((p) => p.el))
+      .when(level < 1, (el) => el.child(div().w(8).flex_none()).children(quotaChips.map(([l, v]) => chip(l, v))));
   }
 }

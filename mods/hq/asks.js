@@ -1,8 +1,10 @@
 // Popup "asks" (role asks): what every waiting agent asks, in one place. One card per top-level blocked
 // agent, oldest wait first: program · space · role · wait, the cleaned tail of its terminal (`hc read`,
-// on open and every 5 s while the window is visible), Go / Peek, and a reply field that sends exactly the
-// typed text plus Enter (`hc send`). No model calls and no buttons that answer by themselves. Demo mode
-// and `herdr-app check` draw fixtures and read or send nothing.
+// on open and every 5 s while the window is visible), Go / Peek, and a reply field. A reply goes out only
+// while the agent is still blocked on the question the card shows: to a numbered menu only an option number,
+// pressed with `hc keys` (Enter only if the menu then highlights it); to a menu without numbers nothing (use
+// Go); otherwise the typed text plus Enter (`hc send`). No model calls and no buttons that answer by
+// themselves. Demo mode and `herdr-app check` draw fixtures and read or send nothing.
 
 import { div } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
@@ -78,13 +80,39 @@ export function sendBlock({ demo, text, status }) {
   return null;
 }
 
-/** How a reply goes out. A menu shows: only one of its option numbers, as a key press ({ key }); pasted
- *  text and Enter would confirm the highlighted option (usually "1. Yes"). No menu: the text ({ text }). */
-export function replyPlan({ demo, text, status, lines }) {
+const HINT = /enter to (?:select|confirm)|↑\s*\/?\s*↓|esc to cancel|[([]y\/n[)\]]/i;
+const MARKED = /^(\s*)[❯›>]\s+\S/;
+const indentOf = (l) => l.length - l.trimStart().length;
+/** A select menu without numbers in a raw terminal tail: a footer hint (enter to select, ↑/↓, esc to cancel,
+ *  (y/n)), Yes and No lines, or a highlighted line with a sibling option line right above or below it. */
+export function looksLikeMenu(raw) {
+  const lines = String(raw ?? "").replace(ANSI, "").replace(/\r/g, "").split("\n")
+    .filter((l) => !l.startsWith("[hc]")).map((l) => l.replace(BOX, " ").trimEnd());
+  if (lines.some((l) => HINT.test(l))) return true;
+  const plain = lines.map((l) => l.replace(/^\s*[❯›>]?\s*/, "").toLowerCase());
+  if (plain.some((l) => /^yes\b/.test(l)) && plain.some((l) => /^no\b/.test(l))) return true;
+  return lines.some((l, i) => {
+    const m = MARKED.exec(l);
+    return Boolean(m) && [lines[i - 1], lines[i + 1]].some((s) => s?.trim() && [1, 2].includes(indentOf(s) - m[1].length));
+  });
+}
+
+/** The menu a raw tail shows, judged on the whole tail (option 1 may have scrolled out of the card's lines):
+ *  { numbered: true, options, selected }, { numbered: false } for a menu without numbers, or null. */
+export function menuOf(raw) {
+  if (raw == null) return null;
+  const numbered = choiceOptions(cleanAsk(raw, Infinity));
+  return numbered ? { numbered: true, ...numbered } : looksLikeMenu(raw) ? { numbered: false } : null;
+}
+
+/** How a reply goes out. Pasted text and Enter would confirm a menu's highlighted option (usually "Yes"), so
+ *  a numbered menu takes only one of its numbers, as a key press ({ key }); a menu without numbers takes
+ *  nothing here (answer it in the terminal). Free text ({ text }) only when no menu shows. */
+export function replyPlan({ demo, text, status, menu }) {
   const why = sendBlock({ demo, text, status });
   if (why) return { block: why };
-  const menu = choiceOptions(lines);
   if (!menu) return { text };
+  if (!menu.numbered) return { block: "menu" };
   const n = String(text).trim();
   return menu.options.includes(n) ? { key: n } : { block: "choice", options: menu.options };
 }
@@ -104,6 +132,7 @@ export class Asks {
   init(p, cx) {
     this.p = props() ?? p ?? {};
     this.text = {};          // address -> cleaned lines; null when the read failed
+    this.menus = {};         // address -> menuOf(that read's whole tail)
     this.inputs = new Map(); // address -> InputState
     this.notes = {};         // address -> { key, detail? }
     this.since = {};         // address -> the agent's `since` when its text was read
@@ -126,18 +155,21 @@ export class Asks {
   // between reads gets its field with its first text.
   read(cx) {
     for (const c of this.cards()) { this.input(c.address); if (!this.seen.has(c.address)) this.seen.set(c.address, Date.now()); }
-    if (demo()) { for (const [address, raw] of Object.entries(FIXTURES["hq.demoAsks"])) this.text[address] ??= cleanAsk(raw); return; }
+    if (demo()) {
+      for (const [address, raw] of Object.entries(FIXTURES["hq.demoAsks"])) if (!(address in this.text)) this.keep(address, { lines: cleanAsk(raw), menu: menuOf(raw) });
+      return;
+    }
     if (this.reading || window()?.visible === false) return;
     this.reading = true;
     cx.spawn(async (cx) => {
       try {
         for (const c of this.cards()) {
           if (this.notes[c.address]?.key === "sending") continue; // send() reads and decides on its own
-          const lines = await this.tail(c.address);
+          const read = await this.tail(c.address);
           // Blocked again since the last read (a new `since`): the old note and text belong to the old question.
           if (c.address in this.since && this.since[c.address] !== c.since) delete this.notes[c.address];
           this.since[c.address] = c.since;
-          this.text[c.address] = lines;
+          this.keep(c.address, read);
         }
       } finally { this.reading = false; cx.notify(); }
     });
@@ -153,10 +185,13 @@ export class Asks {
     return s;
   }
 
+  // One read: the card's lines and the menu judged on the whole tail; null when the read failed.
   async tail(address) {
     const r = await hc(["read", address, "--lines", "40"]).catch(() => null);
-    return r?.code === 0 ? cleanAsk(r.stdout) : null;
+    return r?.code === 0 ? { lines: cleanAsk(r.stdout), menu: menuOf(r.stdout) } : null;
   }
+
+  keep(address, read) { this.text[address] = read?.lines ?? null; this.menus[address] = read?.menu ?? null; }
 
   // Answers only the question the card shows, only while the agent is still blocked on it. A menu gets an
   // option number as a key press; anything else is refused there (see replyPlan).
@@ -164,7 +199,7 @@ export class Asks {
     if (this.notes[address]?.key === "sending") return;
     const s = this.inputs.get(address), text = s?.value() ?? "";
     const live = () => agents().find((a) => a.address === address);
-    const plan = replyPlan({ demo: demo(), text, status: live()?.status, lines: this.text[address] });
+    const plan = replyPlan({ demo: demo(), text, status: live()?.status, menu: this.menus[address] });
     if (plan.block === "empty") return;
     if (plan.block) { this.notes[address] = { key: plan.block, detail: (plan.options ?? []).join(", ") }; cx.notify(); return; }
     const shown = this.text[address], since = this.since[address] ?? null;
@@ -178,7 +213,9 @@ export class Asks {
       const unchanged = (lines, a) => a?.status === "blocked" && (a.since ?? null) === since && sameLines(unmark(lines), unmark(shown));
       const now = await this.tail(address), a = live();
       if (a?.status !== "blocked") return note("notBlocked");
-      if (!unchanged(now, a)) { this.text[address] = now; this.since[address] = a.since ?? null; return note("changed"); }
+      if (!unchanged(now?.lines, a)) { this.keep(address, now); this.since[address] = a.since ?? null; return note("changed"); }
+      // The menu judged on this fresh read: free text never goes into a menu, even one the card missed.
+      if (plan.text != null && now.menu) { this.keep(address, now); return note(now.menu.numbered ? "choice" : "menu", (now.menu.options ?? []).join(", ")); }
       if (plan.key) {
         // A key press: no paste and no Enter, and no wait for a draft.
         const r = await hc(["keys", "--", address, plan.key]).catch(caught);
@@ -186,10 +223,16 @@ export class Asks {
         // Claude Code picks the option on the digit; Copilot CLI only moves the highlight there. Enter only
         // when the same menu still shows with that option highlighted.
         await cx.sleep(700);
-        const after = await this.tail(address);
-        if (choiceOptions(after)?.selected === plan.key && unchanged(after, live())) {
+        const after = await this.tail(address), same = unchanged(after?.lines, live());
+        if (after?.menu?.selected === plan.key && same) {
           const e = await hc(["keys", "--", address, "enter"]).catch(caught);
           if (e?.code !== 0) return failed(e);
+        } else {
+          // Not confirmed here. Only a menu that closed on the key counts as answered.
+          s.set_value("");
+          if (same) return note("pressed", plan.key);
+          if (after && !after.menu) return note("sent");
+          return note("check", plan.key);
         }
       } else {
         // --force: hc refuses to type into a blocked program otherwise; `--` keeps a reply like "-1" a reply.
@@ -207,7 +250,8 @@ export class Asks {
 
   card(c, i, now) {
     const lines = this.text[c.address], n = this.notes[c.address], field = this.inputs.get(c.address);
-    const tone = n?.key === "sent" ? P.green : n?.key === "failed" ? P.red : P.yellow, menu = choiceOptions(lines);
+    const tone = n?.key === "sent" ? P.green : n?.key === "failed" ? P.red : P.yellow, menu = this.menus[c.address];
+    const hint = !menu ? null : menu.numbered ? t("asks.choiceHint", { options: menu.options.join(", ") }) : t("asks.menuHint");
     const body = lines === undefined ? [div().text_color(P.dim).child(t("asks.reading"))]
       : lines === null ? [div().text_color(P.red).child(t("asks.unreadable"))]
         : lines.length ? lines.map((l) => div().child(l || " ")) : [div().text_color(P.dim).child(t("asks.blank"))];
@@ -217,7 +261,7 @@ export class Asks {
         .child(div().flex_1().min_w(0).truncate().child(`${c.who} · ${c.space} · ${roleLabel(c.role, t)}`))
         .child(div().flex_none().text_size(10).text_color(P.yellow).child(t("asks.waiting", { age: ageText(now - c.waitMs) }))))
       .child(v_flex().px(8).py(6).text_size(11).text_color(P.mut).children(body))
-      .when(Boolean(menu), (el) => el.child(div().px(8).pb(4).text_size(10).text_color(P.dim).child(t("asks.choiceHint", { options: menu.options.join(", ") }))))
+      .when(Boolean(hint), (el) => el.child(div().px(8).pb(4).text_size(10).text_color(P.dim).child(hint)))
       .when(Boolean(n), (el) => el.child(note(t(`asks.note.${n.key}`, { detail: n.detail ?? "" }), tone)))
       .child(h_flex().px(8).py(6).gap(6).items_center().border_t(1).border_color(P.line)
         .child(div().flex_1().min_w(0).h(24).px(6).border(1).border_color(P.line2)

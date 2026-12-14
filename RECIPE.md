@@ -38,7 +38,7 @@ folder and runs programs.
 | `gh pr ready [--undo]`, `gh run rerun <id> --failed`, `gh repo view --json …MergeAllowed`, `gh pr merge <n> --merge/--squash/--rebase --match-head-commit <oid>` (the head the popup showed), `gh pr create --fill --draft --head <branch>`, `gh run view <id> --log-failed` then `hc send <agent>` | PR popup (`prpop.js`) | PR actions; the failed log's last 60 lines (control characters out, fenced) to this branch's agent; re-run and send only while the head commit's CI is red | on click; ready/draft, re-run, merge and create ask first (merge names the readiness problem) |
 | `hc read <blocked agent> --lines 40` (local or `machine/t…`; ANSI, box lines, input line and footer dropped, the last ~12 lines kept in memory) | asks popup (`asks.js`) | what each waiting agent asks | on open, then every 5 s while the popup is open and the window visible; once more right before a reply |
 | `hc keys -- <agent> <n>`, then `hc keys -- <agent> enter` only if, 0.7 s later, the same menu shows option n highlighted (Copilot CLI moves the highlight on a digit; Claude Code picks on it) | asks popup | answer a numbered choice menu (permission dialogs) with one of its option numbers | on Enter or Send only; only while the agent is blocked with the same `since` and the screen still shows the question the card showed; never in demo mode |
-| `hc send --force -- <agent> <reply>` (exactly the typed text, then Enter; hc may hold it while a person's draft sits in that terminal, and the card then says it went out late) | asks popup | answer a waiting agent that shows no numbered menu | same conditions as `hc keys`; free text to a menu is refused |
+| `hc send --force -- <agent> <reply>` (exactly the typed text, then Enter; hc may hold it while a person's draft sits in that terminal, and the card then says it went out late) | asks popup | answer a waiting agent whose 40-line tail shows no menu at all | same conditions as `hc keys`; free text to any menu, numbered or not (`looksLikeMenu`), is refused |
 | `git -C <install source> ls-remote --tags --refs origin` | `helpers/update.py` via `data.js` | whether a newer `vX.Y.Z` release exists | at most every 6 h while visible; skipped while `hq.updateAt` is younger, including on show and reload. A failed check stores `hq.updateAt` at now − 6 h + 30 min and retries about 20 min later |
 | `git -C <install source> pull --ff-only`, then `merge-base --is-ancestor refs/tags/<tag> HEAD`, then detached `sh <source>/install.sh` (the script just pulled; log `~/.cache/hq/update.log`, exit code `update.status`) | status bar update chip | install that newer release, only if HEAD contains the tag | on click only |
 | `osascript -e <script>` talking to the Spotify app | `spotify.js` | now playing, prev/play-pause/next | every 2 s while visible (every ~30 s after a permission denial), plus clicks |
@@ -197,8 +197,10 @@ lights one of its four windows blue per working agent (up to four).
   long it has waited; body: the cleaned last ~12 lines of its terminal (`hc read`, every 5 s); a reply field
   (Enter or **Send**; only if the agent is still blocked on the question the card shows, else the card says
   so and shows the new screen; blank sends nothing). A numbered choice menu takes only one of its option
-  numbers, pressed as a key (a hint under the text lists them); other text is refused. Without a menu the
-  text is typed as is, then Enter. **Go** (WORK + `agent.focus`, closes the popup) and **Peek**
+  numbers, pressed as a key (a hint under the text lists them); other text is refused. "Sent." appears only
+  when the menu closed or the Enter went out. Otherwise the card says the menu is still open or that the
+  screen changed. A menu without numbers takes no reply: the card points to Go. Only when no menu shows
+  is the text typed as is, then Enter. **Go** (WORK + `agent.focus`, closes the popup) and **Peek**
   (`terminal.peek`). No buttons answer by themselves. Demo mode shows three fixture questions and sends nothing.
 - Sidebar: click a project → `space.select` and WORK; ▸ lists its agents; click an agent → WORK and
   `agent.focus`. Hover a project for ⇄ (or right-click) → "move to department" popup (230×300).

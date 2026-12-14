@@ -95,8 +95,12 @@ blocked agents), adds each one's wait (`now - since`, or a fixture's `status_wai
 oldest first. It reads each terminal's tail itself with `hc read <address> --lines 40` on open and every
 5 s while the window is visible, and keeps only the cleaned lines (`cleanAsk`) in memory. A reply goes out
 only when the text is not blank, `agents()` still reports that agent `blocked` with the `since` of the last
-read, and a fresh read still shows the lines the card showed (`replyPlan`). When those lines hold a
-numbered menu (`choiceOptions`) the reply must be one of its numbers and goes out as `hc keys -- <address>
-<n>` (plus `enter` only if the same menu then highlights n); otherwise as `hc send --force -- <address> <text>`. In demo mode and in `herdr-app check` it draws the blocked agents of `hq.demoOrg` with
+read, and a fresh read still shows the lines the card showed (`replyPlan`). The menu is
+judged on the whole 40-line tail (`menuOf`). For a numbered menu (`choiceOptions`), the reply must be one of
+its numbers. It goes out as `hc keys -- <address> <n>`, plus `enter` only if the same menu then highlights
+n. The card says "Sent." only when that Enter went out or the menu closed on the key. For a menu without
+numbers (`looksLikeMenu`: a highlighted option line with sibling lines, Yes/No lines, or a footer hint such
+as enter to select, ↑/↓, esc to cancel, (y/n)), no reply goes out and the card points to Go. Only when the
+tail shows no menu at all does the reply go out as `hc send --force -- <address> <text>`. In demo mode and in `herdr-app check` it draws the blocked agents of `hq.demoOrg` with
 the terminal text in `hq.demoAsks` (raw, with ANSI and box lines, so the real cleaner runs), and reads and
 sends nothing.

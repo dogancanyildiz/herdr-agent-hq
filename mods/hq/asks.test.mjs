@@ -7,7 +7,7 @@ import { registerHooks } from "node:module";
 const stubs = { herdr: "herdr.mjs", "gpui-kit": "gpui.mjs", "gpui-base": "gpui.mjs" };
 registerHooks({ resolve: (spec, ctx, next) => stubs[spec] ? { url: new URL(`./test-stubs/${stubs[spec]}`, import.meta.url).href, shortCircuit: true } : next(spec, ctx) });
 const H = (globalThis.__herdr = { shared: {}, spaces: [], agents: [], terminals: [], settings: { zoom: 1 }, calls: [] });
-const { cleanAsk, askCards, sendBlock, choiceOptions, replyPlan, Asks } = await import("./asks.js");
+const { cleanAsk, askCards, sendBlock, choiceOptions, looksLikeMenu, menuOf, replyPlan, Asks } = await import("./asks.js");
 const { Status } = await import("./chrome.js");
 const { FIXTURES } = await import("./fixtures.js");
 const { walk } = await import("./test-stubs/gpui.mjs");
@@ -150,12 +150,71 @@ test("choiceOptions finds a numbered menu and its highlight, and nothing in plai
 });
 
 test("replyPlan: a menu takes only one of its numbers, as a key; free text goes out only without a menu", () => {
-  const lines = cleanAsk(CLAUDE_MENU);
-  assert.deepEqual(replyPlan({ demo: false, text: " 4 ", status: "blocked", lines }), { key: "4" });
-  assert.deepEqual(replyPlan({ demo: false, text: "no", status: "blocked", lines }), { block: "choice", options: ["1", "2", "3", "4"] });
-  assert.deepEqual(replyPlan({ demo: false, text: "9", status: "blocked", lines }).block, "choice");
-  assert.deepEqual(replyPlan({ demo: false, text: "no", status: "blocked", lines: ["Which page?"] }), { text: "no" });
-  assert.deepEqual(replyPlan({ demo: false, text: "4", status: "working", lines }), { block: "notBlocked" });
+  const menu = menuOf(CLAUDE_MENU);
+  assert.deepEqual(replyPlan({ demo: false, text: " 4 ", status: "blocked", menu }), { key: "4" });
+  assert.deepEqual(replyPlan({ demo: false, text: "no", status: "blocked", menu }), { block: "choice", options: ["1", "2", "3", "4"] });
+  assert.deepEqual(replyPlan({ demo: false, text: "9", status: "blocked", menu }).block, "choice");
+  assert.deepEqual(replyPlan({ demo: false, text: "no", status: "blocked", menu: menuOf("Which page?") }), { text: "no" });
+  assert.deepEqual(replyPlan({ demo: false, text: "no", status: "blocked", menu: menuOf(UNNUMBERED) }), { block: "menu" });
+  assert.deepEqual(replyPlan({ demo: false, text: "1", status: "blocked", menu: menuOf(UNNUMBERED) }), { block: "menu" });
+  assert.deepEqual(replyPlan({ demo: false, text: "4", status: "working", menu }), { block: "notBlocked" });
+});
+
+// A select menu without numbers, and a long numbered menu whose option 1 is above the card's 12 lines.
+const UNNUMBERED = "Allow the edit to src/app.ts?\n\n ❯ Allow once\n   Allow for this session\n   Deny\n";
+const LONG_MENU = ["Pick how to proceed:", ...[1, 2, 3, 4].flatMap((n) => [` ${n === 1 ? "❯" : " "} ${n}. Option ${n}`, "     first detail", "     second detail", "     third detail"])].join("\n");
+
+test("looksLikeMenu sees menus without numbers, and not plain questions or Claude's input box", () => {
+  assert.ok(looksLikeMenu(UNNUMBERED), "highlight with sibling options");
+  assert.ok(looksLikeMenu("Delete the branch?\n↑/↓ to navigate · Enter to select"), "footer hint");
+  assert.ok(looksLikeMenu("Overwrite config.json? (y/N)"), "(y/n)");
+  assert.ok(looksLikeMenu("Continue?\n  Yes\n  No\n"), "Yes / No lines");
+  assert.ok(looksLikeMenu("Proceed?\n Esc to cancel"), "esc to cancel");
+  assert.ok(!looksLikeMenu("Should I keep both pages until the next release?"));
+  assert.ok(!looksLikeMenu("Reply to the quote below?\n>\nkeep this line"), "a lone > is not a highlight");
+  assert.ok(!looksLikeMenu("Which page?\n────────\n❯ my draft\n────────\n  ? for shortcuts"), "the input box with a draft");
+  assert.ok(!looksLikeMenu(AFTER));
+});
+
+test("menuOf judges the whole tail: a numbered menu whose option 1 left the card's lines is still a menu", () => {
+  assert.equal(choiceOptions(cleanAsk(LONG_MENU)), null, "the card's 12 lines do not show option 1");
+  assert.deepEqual(menuOf(LONG_MENU), { numbered: true, options: ["1", "2", "3", "4"], selected: "1" });
+  assert.deepEqual(menuOf(UNNUMBERED), { numbered: false });
+  assert.equal(menuOf("Which page?"), null);
+  assert.equal(menuOf(null), null);
+});
+
+test("a menu without numbers takes no reply at all: answer it in the terminal", async () => {
+  const { v, address } = await popup({ screen: UNNUMBERED, reply: "Deny" });
+  v.send(cx(), address);
+  await flush();
+  assert.equal(sends().length + keyCalls().length, 0);
+  assert.equal(v.notes[address].key, "menu");
+});
+
+test("free text is refused when the fresh read before sending shows a menu the card did not", async () => {
+  const { v, address } = await popup({ screen: (n) => (n < 1 ? "Which page?" : "Which page?\n↑/↓ to navigate · enter to select"), reply: "the first" });
+  v.send(cx(), address);
+  await flush();
+  assert.equal(sends().length + keyCalls().length, 0);
+  assert.equal(v.notes[address].key, "menu");
+});
+
+test("no Enter when the menu still highlights another option after the digit (slow Claude): says it is still open", async () => {
+  const { v, address } = await popup({ screen: CLAUDE_MENU, reply: "4" });
+  v.send(cx(), address);
+  await flush();
+  assert.deepEqual(keyCalls(), [["keys", "--", address, "4"]]);
+  assert.equal(v.notes[address].key, "pressed");
+});
+
+test("no Enter when the highlight moved but the menu itself changed: says to check the terminal", async () => {
+  const redrawn = highlighted(3).replace("touch hq-verify-ran", "rm -rf build");
+  const { v, address } = await popup({ screen: (n) => (n < 2 ? CLAUDE_MENU : redrawn), reply: "3" });
+  v.send(cx(), address);
+  await flush();
+  assert.deepEqual(keyCalls(), [["keys", "--", address, "3"]]);
+  assert.equal(v.notes[address].key, "check");
 });
 
 test("choice mode refuses free text: nothing is pasted or pressed", async () => {

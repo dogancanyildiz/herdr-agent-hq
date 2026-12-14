@@ -15,6 +15,7 @@ import { show } from "./nav.js";
 import { speciesOf, mood, duckMood, duckWidth } from "./pets.js";
 import { floorWaitMs } from "./floor-wait.js";
 import { openAgentMenu } from "./agentmenu.js";
+import { openAsks } from "./asks.js";
 import { t, lang } from "./i18n/index.js";
 
 const roleKey = { more: "more", lead: "lead", review: "review", helper: "helper", monitor: "monitor", break: "break", agent: "agent", generalLead: "generalLead", onCall: "onCall", Frontend: "frontend", Backend: "backend", DevOps: "devops", Test: "test", Docs: "docs" };
@@ -278,6 +279,8 @@ function needsBanner(needs) {
     .px(10).py(8).mb(12).flex_wrap()
     .child(div().font_semibold().text_color(P.yellow).child(t("org.waitingCount", { n: needs.length })))
     .child(div().text_color(P.mut).child(t("org.need", { space: first.space, role: roleLabel(first.role), who: first.who })))
+    .child(div().id("needs-all").text_color(P.yellow).cursor_pointer().hover((s) => s.text_color(P.fg))
+      .on_click(() => openAsks()).child(t("asks.all")))
     .child(div().flex_1())
     .child(div().id("needs-goto").border(1).border_color(P.line2).px(10).py(5).bg(P.raised).cursor_pointer()
       .hover((s) => s.border_color(P.blue))

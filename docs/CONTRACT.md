@@ -94,7 +94,9 @@ Not published, and no shared key: the `asks` popup (`asks.js`) takes the org mod
 blocked agents), adds each one's wait (`now - since`, or a fixture's `status_wait_ms`) and sorts the
 oldest first. It reads each terminal's tail itself with `hc read <address> --lines 40` on open and every
 5 s while the window is visible, and keeps only the cleaned lines (`cleanAsk`) in memory. A reply goes out
-with `hc send --force -- <address> <text>` only when `agents()` still reports that agent `blocked` and the
-text is not blank. In demo mode and in `herdr-app check` it draws the blocked agents of `hq.demoOrg` with
+only when the text is not blank, `agents()` still reports that agent `blocked` with the `since` of the last
+read, and a fresh read still shows the lines the card showed (`replyPlan`). When those lines hold a
+numbered menu (`choiceOptions`) the reply must be one of its numbers and goes out as `hc keys -- <address>
+<n>` (plus `enter` only if the same menu then highlights n); otherwise as `hc send --force -- <address> <text>`. In demo mode and in `herdr-app check` it draws the blocked agents of `hq.demoOrg` with
 the terminal text in `hq.demoAsks` (raw, with ANSI and box lines, so the real cleaner runs), and reads and
 sends nothing.

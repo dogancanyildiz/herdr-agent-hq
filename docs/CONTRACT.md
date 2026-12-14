@@ -87,3 +87,14 @@ machine, never while hidden. Popups get the nav's last read as props (`root`, `m
 parsed by `parsePr` / `parseRuns`). In demo mode and in `herdr-app check` they draw `hq.demoGit`,
 `hq.demoBranches`, `hq.demoWorktrees`, `hq.demoPr`, `hq.demoRuns` from `fixtures.js` (raw command
 output, so the real parsers run) and run nothing.
+
+## Waiting agents' questions
+
+Not published, and no shared key: the `asks` popup (`asks.js`) takes the org model's `needs` (top-level
+blocked agents), adds each one's wait (`now - since`, or a fixture's `status_wait_ms`) and sorts the
+oldest first. It reads each terminal's tail itself with `hc read <address> --lines 40` on open and every
+5 s while the window is visible, and keeps only the cleaned lines (`cleanAsk`) in memory. A reply goes out
+with `hc send --force -- <address> <text>` only when `agents()` still reports that agent `blocked` and the
+text is not blank. In demo mode and in `herdr-app check` it draws the blocked agents of `hq.demoOrg` with
+the terminal text in `hq.demoAsks` (raw, with ANSI and box lines, so the real cleaner runs), and reads and
+sends nothing.

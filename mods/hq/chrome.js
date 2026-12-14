@@ -13,6 +13,7 @@ import { speciesOf, mood, duckMood, duckWidth } from "./pets.js";
 import { openAgentMenu, ROLE_CHOICES, hcFailMessage, roleLabel, roleValue } from "./agentmenu.js";
 import { closeVoice, voiceButton, voiceStatusButton } from "./voice.js";
 import { updateChip, watchUpdate } from "./update.js";
+import { openAsks } from "./asks.js";
 import { t, lang, languages, setLang } from "./i18n/index.js";
 
 const ICON = (name) => `mods/hq/icons/${name}.svg`;
@@ -195,8 +196,12 @@ export class Status {
     const want = blocked ? String(blocked) : null;
     if (this.badge !== want) { this.badge = want; try { setBadge(want); } catch { /* not on this platform */ } }
     const space = sourceSpaces.find((s) => s.active);
+    // The blocked count opens the waiting agents' questions, only when there are some.
     const pill = (status) =>
-      h_flex().gap(6).items_center().flex_none().child(div().size(7).bg(STATUS[status])).child(`${n(status)} ${t(`status.${status}`)}`);
+      (status === "blocked" && blocked > 0
+        ? h_flex().id("st-blocked").cursor_pointer().tooltip(t("asks.open")).hover((s) => s.text_color(P.fg)).on_click(() => openAsks())
+        : h_flex())
+        .gap(6).items_center().flex_none().child(div().size(7).bg(STATUS[status])).child(`${n(status)} ${t(`status.${status}`)}`);
     const button = (id, label, action) =>
       div().id(id).px(8).h(20).flex().flex_none().items_center().border(1).border_color(P.line2).text_color(P.mut).cursor_pointer()
         .hover((s) => s.text_color(P.fg).border_color(P.accent)).on_click(action).child(label);

@@ -36,6 +36,8 @@ folder and runs programs.
 | `git for-each-ref`, `worktree list`; `switch <b>`, `switch -c <name> [--track <remote>/<b>]`, `stash push --include-untracked` then `switch`, `fetch --prune` | branch popup (`gitpop.js`) | list and switch branches | on open, and on click (stash asks first) |
 | `git push`, `pull --rebase`, `fetch --prune`, `stash push --include-untracked`, `push -u origin <branch>` (push/pull/publish first `branch --show-current`: refused if the checkout moved); `rev-parse --git-path FETCH_HEAD` + `stat` for "last fetch" | sync popup (`gitpop.js`) | sync with the upstream | on click; all but fetch ask first (a row click only asks, the confirm runs) |
 | `gh pr ready [--undo]`, `gh run rerun <id> --failed`, `gh repo view --json …MergeAllowed`, `gh pr merge <n> --merge/--squash/--rebase --match-head-commit <oid>` (the head the popup showed), `gh pr create --fill --draft --head <branch>`, `gh run view <id> --log-failed` then `hc send <agent>` | PR popup (`prpop.js`) | PR actions; the failed log's last 60 lines (control characters out, fenced) to this branch's agent; re-run and send only while the head commit's CI is red | on click; ready/draft, re-run, merge and create ask first (merge names the readiness problem) |
+| `hc read <blocked agent> --lines 40` (local or `machine/t…`; ANSI, box lines, input line and footer dropped, the last ~12 lines kept in memory) | asks popup (`asks.js`) | what each waiting agent asks | on open, then every 5 s while the popup is open and the window visible |
+| `hc send --force -- <agent> <reply>` (exactly the typed text, then Enter) | asks popup | answer a waiting agent | on Enter or Send only, and only if `agents()` still reports it blocked; never in demo mode |
 | `git -C <install source> ls-remote --tags --refs origin` | `helpers/update.py` via `data.js` | whether a newer `vX.Y.Z` release exists | at most every 6 h while visible; skipped while `hq.updateAt` is younger, including on show and reload. A failed check stores `hq.updateAt` at now − 6 h + 30 min and retries about 20 min later |
 | `git -C <install source> pull --ff-only`, then `merge-base --is-ancestor refs/tags/<tag> HEAD`, then detached `sh <source>/install.sh` (the script just pulled; log `~/.cache/hq/update.log`, exit code `update.status`) | status bar update chip | install that newer release, only if HEAD contains the tag | on click only |
 | `osascript -e <script>` talking to the Spotify app | `spotify.js` | now playing, prev/play-pause/next | every 2 s while visible (every ~30 s after a permission denial), plus clicks |
@@ -166,7 +168,7 @@ DONE green, INFO blue), bold title in that colour, one muted body line.
 | Status | Colour | Sidebar / status bar | Floor | Pane header / tab |
 |---|---|---|---|---|
 | working | `#59c2ff` | blue square | bubble "…", monitor lines pulse (1.2s), figure types on a laptop | blue WORKING tag; ◌ on the tab |
-| blocked | `#ffb454` | yellow square; Dock badge shows the blocked count; the brand mark's fourth window blinks amber (0.9s) | yellow "!" bubble blinking (1s), figure waves a claw; a yellow banner "n waiting" above the floor with **Go to terminal** and **Peek** | yellow BLOCKED tag; ! on the tab |
+| blocked | `#ffb454` | yellow square; Dock badge shows the blocked count; the brand mark's fourth window blinks amber (0.9s) | yellow "!" bubble blinking (1s), figure waves a claw; a yellow banner "n waiting" above the floor with **all questions**, **Go to terminal** and **Peek** | yellow BLOCKED tag; ! on the tab |
 | done | `#aad94c` | green square | green ✓ bubble, figure celebrates; the agent also stands in the lounge strip while keeping its desk | green DONE tag; ✓ on the tab |
 | idle | `#2d3640` square (`#5a6673` tag) | grey square | "z" bubble, figure on a coffee break | grey IDLE tag |
 
@@ -189,6 +191,12 @@ lights one of its four windows blue per working agent (up to four).
   ↑/↓ suggests. `PR` / `+ PR` / `CI` → popup `pr` (470×480): title, branch → base, size, review, merge
   readiness, agent, checks, recent runs; Send failure to agent, Re-run failed, Ready/Draft, Merge….
   Each popup action stamps `hq.gitReq`; the nav then reads git and GitHub again.
+- Status bar "n blocked" (clickable only when n > 0) and the floor banner's **all questions** → popup `asks`
+  (460×520): one card per waiting top-level agent, oldest wait first. Header: program · space · role · how
+  long it has waited; body: the cleaned last ~12 lines of its terminal (`hc read`, every 5 s); a reply field
+  (Enter or **Send** types exactly that text and Enter, only if the agent is still blocked, else the card
+  says so; blank sends nothing), **Go** (WORK + `agent.focus`, closes the popup) and **Peek**
+  (`terminal.peek`). No buttons answer by themselves. Demo mode shows three fixture questions and sends nothing.
 - Sidebar: click a project → `space.select` and WORK; ▸ lists its agents; click an agent → WORK and
   `agent.focus`. Hover a project for ⇄ (or right-click) → "move to department" popup (230×300).
   Hover/right-click an agent for ⇄ → the agent move popup (250px wide, up to 620px tall): each

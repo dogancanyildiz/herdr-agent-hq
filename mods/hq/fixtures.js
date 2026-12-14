@@ -16,7 +16,51 @@ const demoAgents = [
   ["claude-code", "working", "Lead", "Ops", "demo-ops"], ["codex", "working", "Monitor", "Ops", "demo-ops-build"],
   ["cursor", "working", "Lead", "Design", "demo-design"], ["antigravity", "done", "Review", "Lounge", "demo-development"],
   ["claude-code", "working", "Helper", "acme-api", "demo-acme-api", "demo-codex-acme"],
-].map(([app, status, role, space_name, space, address]) => ({ app, status, status_wait_ms: status === "idle" ? 180_000 : status === "blocked" ? 90_000 : 0, tab_name: app, pane_name: role, title: role, space_name, space, address: `demo:${address ?? `${app}:${space}`}` }));
+  ["claude-code", "blocked", "Backend", "mobile-app", "demo-mobile-app", null, 420_000], ["copilot", "blocked", "Docs", "brand-kit", "demo-brand-kit", null, 30_000],
+].map(([app, status, role, space_name, space, address, wait]) => ({ app, status, status_wait_ms: wait ?? (status === "idle" ? 180_000 : status === "blocked" ? 90_000 : 0), tab_name: app, pane_name: role, title: role, space_name, space, address: `demo:${address ?? `${app}:${space}`}` }));
+// What each blocked demo agent's terminal shows (`hc read` text, ANSI and box lines included), for the asks popup.
+const ESC = "\x1b";
+const demoAsks = {
+  "demo:claude-code:demo-mobile-app": [
+    `${ESC}[1m⏺${ESC}[0m Bash(npm install --save-dev detox)`,
+    "╭──────────────────────────────────────────────────────────────╮",
+    "│ Bash command                                                 │",
+    "│                                                              │",
+    "│   npm install --save-dev detox                               │",
+    "│   Add Detox for the end-to-end tests                         │",
+    "│                                                              │",
+    "│ Do you want to proceed?                                      │",
+    `│ ${ESC}[36m❯ 1. Yes${ESC}[0m                                                     │`,
+    "│   2. Yes, and don't ask again for npm install commands       │",
+    "│   3. No, and tell Claude what to do differently (esc)        │",
+    "╰──────────────────────────────────────────────────────────────╯",
+    `${ESC}[2m  Esc to cancel · Tab to amend · ctrl+e to explain${ESC}[0m`,
+  ].join("\n"),
+  "demo:cursor:demo-web-shop": [
+    "I found two checkout flows: the old /cart/pay page and the new /checkout wizard.",
+    "",
+    "",
+    "Should I move the coupon field into the new wizard and delete /cart/pay,",
+    "or keep both pages until the next release?",
+    "",
+    "────────────────────────────────────────",
+    "❯ ",
+    "────────────────────────────────────────",
+    "  ⏵⏵ auto-accept edits on (shift+tab to cycle)",
+  ].join("\n"),
+  "demo:copilot:demo-brand-kit": [
+    "● Update the colour tokens in tokens/brand.json",
+    "",
+    "  Allow Copilot to run this command?",
+    "  $ node scripts/build-tokens.mjs --write",
+    "",
+    "  1. Yes",
+    "  2. Yes, and approve node for the rest of this session",
+    "  3. No, and tell Copilot what to do differently (Esc)",
+    "",
+    "  ↑↓ to navigate · Enter to select · Esc to cancel",
+  ].join("\n"),
+};
 const demoTerminals = demoAgents.map((a) => ({ address: a.address, parent: a.pane_name === "Helper" ? "demo:codex:demo-acme-api" : null, labels: { "org.role": a.pane_name, "hq.msg.from": "demo:codex:demo-acme-api", "hq.msg.at": -120_000 } }));
 
 export const FIXTURES = {
@@ -30,6 +74,7 @@ export const FIXTURES = {
     agents: demoAgents,
     terminals: demoTerminals,
   },
+  "hq.demoAsks": demoAsks,
   "hq.quota": {
     at: now,
     providers: [

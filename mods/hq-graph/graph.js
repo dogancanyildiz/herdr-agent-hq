@@ -196,7 +196,7 @@ export class Graph {
 
   // Like manygit: read the folders open in other spaces ahead, one at a time, so switching to one shows it at once.
   warm(cx) {
-    if (this.folder || this.warming || isDemo()) return;
+    if (this.folder || this.warming) return;
     const machineOf = new Map(spaces().flatMap((s) => s.tabs.map((tab) => [tab.id, s.machine ?? null])));
     const todo = new Map();
     for (const p of panes()) {

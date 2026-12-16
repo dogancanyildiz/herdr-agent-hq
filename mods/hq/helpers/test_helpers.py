@@ -490,6 +490,35 @@ class TokensTests(unittest.TestCase):
             self.assertEqual(len(ev), 1)
             self.assertEqual(ev[0]["tokens"], 5)
 
+    def test_agy_model_is_priced_and_old_cache_rows_are_replaced_once(self):
+        with tempfile.TemporaryDirectory() as td:
+            logs = os.path.join(td, ".gemini", "antigravity-cli", "brain", "b", ".system_generated", "logs")
+            os.makedirs(logs)
+            at = tokens_mod.datetime.fromtimestamp(time.time() - 3600, tz=tokens_mod.timezone.utc).isoformat()
+            row = {"step_index": 1, "created_at": at, "model": "gemini-4-neon-high",
+                   "input_tokens": 1_000_000, "cache_read_tokens": 1_000_000, "output_tokens": 1_000_000}
+            full = os.path.join(logs, "transcript_full.jsonl")
+            with open(full, "w") as f:
+                f.write(json.dumps(row) + "\n")
+            with mock.patch.object(tokens_mod, "home", return_value=td):
+                tokens_mod.ensure_cache_version()
+                # what the previous version cached, plus an event whose log no longer exists
+                key = f"agy|b|1|{at}"
+                old = {"t": tokens_mod.now_ms(), "provider": "agy", "model": "agy", "cwd": None, "input": 1, "output": 1,
+                       "cache_read": 0, "cache_write": 0, "tokens": 2, "cost": tokens_mod.NO_PRICE}
+                tokens_mod.append_events([dict(old, k=key), dict(old, k="gone")])
+                tokens_mod.write_offset(full, os.path.getsize(full))
+                for _ in range(2):
+                    tokens_mod.build("all", [], {})
+                    ev = {e["k"]: e for e in tokens_mod.load_events(None)}
+                    self.assertEqual(len(tokens_mod.load_events(None)), 2)
+                    self.assertEqual(ev[key]["model"], "gemini-4-neon")
+                    self.assertAlmostEqual(ev[key]["cost"], 18.15)
+                    self.assertIn("gone", ev)
+
+    def test_orchestrator_is_unpriced(self):
+        self.assertEqual(tokens_mod.cost_usd("gemini-pro-orchestrator-neon", 1, 1, 0, 0), tokens_mod.NO_PRICE)
+
     def test_unknown_gemini_is_unpriced(self):
         self.assertEqual(tokens_mod.cost_usd("gemini-3-pro", 1000, 1000, 0, 0), tokens_mod.NO_PRICE)
         self.assertIsInstance(tokens_mod.cost_usd("claude-sonnet", 1000, 0, 0, 0), float)

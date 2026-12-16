@@ -69,7 +69,7 @@ folder and runs programs.
 | `<Herdr home>/mods/hq/install.json` | `update.py` (written by `install.sh`) | installed version and the clone path the chip updates | read on each update check (at most every 6 h) |
 | `~/.cache/whisper/ggml-large-v3-turbo.bin` | `voice.js` | the speech model |
 | `<Herdr home>/hq-org.json` (`~/.config/herdr-app/hq-org.json`) | `org.js` via `readTextFile` | optional department rules |
-| `<Herdr home>/data/hq-issues/` (read **and written**: `repo-<owner>__<name>.json` with full issue bodies and comments in plain text, **public repositories only**: a private repository's issues stay in memory, and its old file is removed on start; `icons/`, `avatars/` (public profile pictures), `images/` for public repositories, `private-images/` for the rest, emptied on every start) | `mods/hq-issues` | issue cache, icons, downloaded avatars and images |
+| `<Herdr home>/data/hq-issues/` (read **and written**: `repo-<owner>__<name>.json` with full issue bodies and comments in plain text, **public repositories only**: a private repository's issues stay in memory, and its old file is removed on start; `icons/`, `avatars/` (public profile pictures), `images/` for public repositories (emptied once, on the first start of this version, since it used to hold every repository's), `private-images/` for the rest, emptied on every start) | `mods/hq-issues` | issue cache, icons, downloaded avatars and images |
 
 **Network.** The only network call the mod itself starts is `git ls-remote --tags origin` on the
 install's own clone, at most every 6 h (a check younger than that is skipped, including when the window

@@ -516,6 +516,26 @@ class TokensTests(unittest.TestCase):
                     self.assertAlmostEqual(ev[key]["cost"], 18.15)
                     self.assertIn("gone", ev)
 
+    def test_agy_reread_crash_before_stamp_does_not_duplicate_and_skips_pruned_rows(self):
+        with tempfile.TemporaryDirectory() as td:
+            logs = os.path.join(td, ".gemini", "antigravity-cli", "brain", "b", ".system_generated", "logs")
+            os.makedirs(logs)
+            stamp = lambda age_s: tokens_mod.datetime.fromtimestamp(time.time() - age_s, tz=tokens_mod.timezone.utc).isoformat()
+            rows = [{"step_index": i, "created_at": stamp(age), "model": "gemini-4-neon",
+                     "input_tokens": 10, "cache_read_tokens": 0, "output_tokens": 10}
+                    for i, age in ((1, 3600), (2, 7200), (3, 100 * 86400))]  # the last is past the 90-day prune
+            with open(os.path.join(logs, "transcript_full.jsonl"), "w") as f:
+                f.write("".join(json.dumps(r) + "\n" for r in rows))
+            with mock.patch.object(tokens_mod, "home", return_value=td):
+                tokens_mod.ensure_cache_version()
+                with mock.patch.object(tokens_mod, "save_meta", side_effect=SystemExit):
+                    with self.assertRaises(SystemExit):
+                        tokens_mod.build("all", [], {})
+                self.assertFalse(os.path.exists(os.path.join(tokens_mod.cache_dir(), "agy_models")))
+                for _ in range(2):
+                    tokens_mod.build("all", [], {})
+                    self.assertEqual(sorted(e["k"].split("|")[2] for e in tokens_mod.load_events(None)), ["1", "2"])
+
     def test_orchestrator_is_unpriced(self):
         self.assertEqual(tokens_mod.cost_usd("gemini-pro-orchestrator-neon", 1, 1, 0, 0), tokens_mod.NO_PRICE)
 

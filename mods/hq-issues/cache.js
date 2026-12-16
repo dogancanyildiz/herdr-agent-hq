@@ -38,6 +38,22 @@ export async function empty(fs, folder) {
   for (const name of await fs.readdir(folder).catch(() => [])) await fs.unlink(`${folder}/${name}`).catch(() => null);
 }
 
+// Images of a repository known to be public are kept in images/; any other goes to
+// PRIVATE_IMAGES, which the panel empties on every start (kept for one run only).
+export const PUBLIC_IMAGES = "data/hq-issues/images";
+export const PRIVATE_IMAGES = "data/hq-issues/private-images";
+export const pictureDir = (isPublic) => (isPublic === true ? PUBLIC_IMAGES : PRIVATE_IMAGES);
+
+// Empties a folder once, then leaves a stamp in it so later starts keep its files.
+// Used for images/, which before private images got their own folder held every repo's.
+export async function emptyOnce(fs, folder, stamp = ".private-split") {
+  if (await fs.exists(`${folder}/${stamp}`)) return false;
+  await empty(fs, folder);
+  await fs.mkdir(folder, { recursive: true });
+  await fs.writeFile(`${folder}/${stamp}`, "");
+  return true;
+}
+
 // What the focused terminal shows, as a key: `hc read` runs only when it changes,
 // that is on another terminal or repo, a new turn, a new agent state or title.
 export function readKey(terminal, repo, info) {

@@ -683,18 +683,21 @@ def build(range_key: str, spaces: list[dict], weekly_windows: dict) -> dict:
     if reread:
         forget_agy_offsets()
     agy = collect_agy(pending_offsets, meta)
+    if reread:  # rows the 90-day prune already removed stay removed
+        agy = [e for e in agy if e["t"] >= now - PRUNE_AFTER_MS]
     fresh = collect_claude(pending_offsets, seen) + collect_codex(pending_offsets, meta) + agy
     ready = drop_events({e["k"] for e in agy}) if reread else True
     if ready and append_events(fresh):
+        for path, off in pending_offsets.items():
+            write_offset(path, off)
+        save_seen(seen, now)
+        save_meta(meta)
+        # Last: a crash before this only repeats the re-read, which drops its own rows first.
         if reread:
             try:
                 open(agy_stamp, "w").close()
             except OSError:
                 pass
-        for path, off in pending_offsets.items():
-            write_offset(path, off)
-        save_seen(seen, now)
-        save_meta(meta)
 
     events_all = load_events(load_since)
     for e in events_all:

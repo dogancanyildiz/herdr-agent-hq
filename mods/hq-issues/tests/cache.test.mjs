@@ -3,7 +3,7 @@
 // again only when its key changes.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cacheName, repoOfCache, persist, forgetPrivate, empty, readKey } from "../cache.js";
+import { cacheName, repoOfCache, persist, forgetPrivate, empty, emptyOnce, readKey, pictureDir, PRIVATE_IMAGES, PUBLIC_IMAGES } from "../cache.js";
 
 // The few fs/promises calls the mod uses, in memory.
 function memoryFs(files = {}) {
@@ -17,6 +17,7 @@ function memoryFs(files = {}) {
       return names;
     },
     unlink: async (path) => { if (!(path in fs.files)) throw new Error("ENOENT"); delete fs.files[path]; },
+    exists: async (path) => path in fs.files,
   };
   return fs;
 }
@@ -85,4 +86,21 @@ test("the terminal is read again only when its key changes", () => {
     ["turn", readKey("t1", "o/r", { ...info, turn: 4 })], ["state", readKey("t1", "o/r", { ...info, status: { state: "done" } })],
     ["title", readKey("t1", "o/r", { ...info, title: "zsh" })], ["no status", readKey("t1", "o/r", { ...info, status: null })],
   ]) assert.notEqual(other, key, what);
+});
+
+test("images go to the long-lived folder only for a repository known to be public", () => {
+  assert.equal(pictureDir(true), PUBLIC_IMAGES);
+  assert.equal(pictureDir(false), PRIVATE_IMAGES);
+  assert.equal(pictureDir(null), PRIVATE_IMAGES);
+  assert.equal(pictureDir(undefined), PRIVATE_IMAGES);
+});
+
+test("images/ from before the split is emptied once, then kept", async () => {
+  const dir = "/home/data/hq-issues/images";
+  const fs = memoryFs({ [`${dir}/a.png`]: "private shot", [`${dir}/b.png`]: "x" });
+  assert.equal(await emptyOnce(fs, dir), true);
+  assert.deepEqual(Object.keys(fs.files), [`${dir}/.private-split`]);
+  fs.files[`${dir}/c.png`] = "public";
+  assert.equal(await emptyOnce(fs, dir), false);
+  assert.ok(`${dir}/c.png` in fs.files);
 });

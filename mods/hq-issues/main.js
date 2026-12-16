@@ -4,8 +4,7 @@ import { spaces, panes, focused, exec, hc, run, layout, theme, openOverlay, clos
 import * as fs from "fs/promises";
 import { Viewer, FIELDS, copyMenu } from "./viewer.js";
 import { icons, icon } from "./icons.js";
-import { cacheName, persist, forgetPrivate, empty, readKey } from "./cache.js";
-import { PRIVATE_IMAGES } from "./pictures.js";
+import { cacheName, persist, forgetPrivate, empty, emptyOnce, readKey, PRIVATE_IMAGES, PUBLIC_IMAGES } from "./cache.js";
 import { t as tr } from "./i18n.js";
 
 // Where the focused pane is, as the Changes panel finds it. A focused mod pane
@@ -102,6 +101,7 @@ export default class Issues extends View {
     // Private repositories' issues and images from an older run (or an older version) leave the disk.
     cx.spawn(async () => {
       await empty(fs, `${appHome()}/${PRIVATE_IMAGES}`);
+      await emptyOnce(fs, `${appHome()}/${PUBLIC_IMAGES}`);
       await forgetPrivate(fs, folder(), (repo) => this.isPublic(repo, null));
     });
     this.refresh(cx);

@@ -7,8 +7,8 @@ const data = (code) => `data:text/javascript,${encodeURIComponent(code)}`;
 const herdr = data(`const H = globalThis.__graph;
 const log = (name) => (...a) => { H.calls.push([name, ...a]); };
 export const shared = (k) => H.shared[k], setShared = (k, v) => { H.shared[k] = v; };
-export const spaces = () => [{ active: true, folder: "/real/repo", tabs: [] }], panes = () => [], focused = () => null, layout = () => null;
-export const exec = async (...a) => { H.calls.push(["exec", ...a]); return { code: 1, stdout: "", stderr: "" }; };
+export const spaces = () => [{ active: true, folder: "/real/repo", tabs: [] }], panes = () => H.panes ?? [], focused = () => null, layout = () => null;
+export const exec = async (...a) => { H.calls.push(["exec", ...a]); H.onExec?.(); return { code: 1, stdout: "", stderr: "" }; };
 export const knownAgents = async (...a) => { H.calls.push(["knownAgents", ...a]); return []; };
 export const watchFolder = () => new Promise(() => {}), readTextFile = log("readTextFile");
 export const theme = () => new Proxy({}, { get: () => "#000000" }), settings = () => ({ zoom: 1 }), updates = () => null, home = () => "/h", props = () => H.props ?? null;
@@ -37,6 +37,8 @@ const cx = { notify() {}, stop_propagation() {}, focus_handle: () => ({ focus() 
 const text = (n) => (typeof n === "string" ? n : Array.isArray(n?.kids) ? n.kids.map(text).join(" ") : "");
 const execs = () => H.calls.filter((c) => c[0] === "exec" || c[0] === "knownAgents");
 
+// Panes in other folders: the read-ahead has something to read.
+H.panes = [{ cwd: "/real/one", tab: "t" }, { cwd: "/real/two", tab: "t" }];
 const graph = new Graph();
 graph.init(cx);
 later.forEach((f) => f(cx)); // the read-ahead and the 15 s re-read
@@ -61,6 +63,7 @@ for (const commit of graph.commits.slice(0, 2)) {
   graph.render(cx);
 }
 graph.fetch(cx);
+assert.ok(!graph.fetching, "a demo fetch started");
 graph.checkout({ kind: "branch", name: "main" }, cx);
 graph.checkout({ kind: "remote", name: "origin/new" }, cx);
 graph.contextMenu(graph.commits[1].hash, {}, cx);
@@ -70,6 +73,11 @@ H.props = { overlay: "o", ctx: graph.ctx, target: { kind: "commit", commit: grap
 const menu = new Menu();
 menu.init(cx);
 for (let i = 0; i < menu.items.length; i++) menu.choose(i, cx);
+// A Manygit read or Fetch all that was under way when demo mode came on.
+await graph.readStatus("/w/a", null, () => false, cx);
+graph.workspace = { root: "/w", repos: [{ path: "/w/a" }] };
+graph.fetchEvery(cx);
+graph.workspace = null;
 assert.deepEqual(execs(), [], "demo mode ran a command");
 assert.deepEqual(H.calls.filter((c) => c[0] === "openOverlay" || c[0] === "run"), [], "demo mode opened something");
 
@@ -83,4 +91,11 @@ H.calls.length = 0;
 graph.render(cx);
 assert.equal(graph.root, top.root);
 assert.deepEqual(execs(), []);
+// Demo mode coming on in the middle of a read-ahead stops it at the folder being read.
+H.shared["hq.demo"] = false;
+H.calls.length = 0;
+H.onExec = () => { H.shared["hq.demo"] = true; };
+graph.warm(cx);
+await new Promise((r) => setImmediate(r));
+assert.deepEqual([...new Set(execs().map((c) => c[3].cwd))], ["/real/one"]);
 console.log("demo checks passed");

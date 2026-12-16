@@ -1,7 +1,7 @@
 // Popup under the PR and CI chips (role "pr"): the current branch's pull request, its checks and
 // recent runs, and one-shot gh actions on the shown space's machine. With no PR it offers
-// `gh pr create --fill --draft`. Merge and create ask first. "Send failure to agent" pastes the
-// failed job's log tail into the agent working on this branch (`hc send`). Demo mode and
+// `gh pr create --fill --draft`. Merge and create ask first, and so does "Send failure to agent",
+// which pastes the failed job's log tail into the agent working on this branch (`hc send`). Demo mode and
 // `herdr-app check` draw fixtures and run nothing.
 
 import { div } from "gpui-kit";
@@ -36,7 +36,8 @@ export class PrPop {
     this.p = popProps(props() ?? p);
     if (demo()) { this.pr = parsePr(FIXTURES["hq.demoPr"]); this.runs = parseRuns(FIXTURES["hq.demoRuns"]); }
     else { this.pr = this.p.pr ?? null; this.runs = this.p.runs ?? []; }
-    this.ask = null;     // "merge" | "create"
+    this.ask = null;     // "merge" | "create" | "rerun" | "ready" | "send"
+    this.pin = null;     // the run and agent the "send" confirm names
     this.methods = null; // merge methods the repo allows, once read
     this.busy = false; this.err = null; this.done = null; this.url = null;
   }
@@ -86,6 +87,9 @@ export class PrPop {
       return "sent";
     });
   }
+
+  // Demo shows the confirm step too; its Send is stopped by `act`.
+  askSend(cx, pin) { if (!this.busy) { this.ask = "send"; this.pin = pin; this.err = null; cx.notify(); } }
 
   askMerge(cx) {
     if (this.busy || demo()) return;
@@ -144,6 +148,10 @@ export class PrPop {
     if (!pr) return this.renderCreate();
     const ready = mergeReadiness(pr), agent = this.agent(), failId = failedRunId(pr, this.runs);
     const why = t(`pr.why.${ready.key}`, { detail: ready.detail });
+    const pin = failId && agent ? `${failId} ${agent.address}` : null;
+    // A confirm that no longer names the current failure and agent is dropped, not silently retargeted.
+    if (this.ask === "send" && pin !== this.pin) this.ask = null;
+    const runName = this.runs.find((r) => r.id === failId)?.name ?? pr.checks.find((c) => c.url?.includes(`/runs/${failId}/`))?.name ?? failId;
     const kv = (k, v) => h_flex().flex_none().gap(10).px(10).py(2).child(div().w(90).flex_none().text_color(P.dim).child(k))
       .child(typeof v === "string" ? div().flex_1().min_w(0).truncate().child(v) : v);
     const review = pr.review ? t(`pr.review.${pr.review}`) : t("pr.review.none");
@@ -155,7 +163,9 @@ export class PrPop {
         h_flex().gap(6).children((this.methods ?? []).map((m) => btn(`pr-merge-${m}`, t(`pr.method.${m}`), (cx) => this.merge(cx, m), { primary: true }))))
       : this.ask === "rerun" ? confirmBox("pr-rerun", t("pr.rerunAsk", { id: failId ?? "" }), (cx) => this.rerun(cx, failId), no)
         : this.ask === "ready" ? confirmBox("pr-ready", pr.state === "draft" ? t("pr.readyAsk") : t("pr.draftAsk"), (cx) => this.toggleReady(cx), no)
-          : null;
+          : this.ask === "send" ? confirmBox("pr-send", t("pr.sendAsk", { run: runName, agent: `${agent.app ?? "agent"} · ${agent.space_name ?? ""}/${agent.tab_name ?? ""}` }),
+            (cx) => { this.ask = null; cx.notify(); this.sendFailure(cx, failId, agent); }, no, null, t("pr.sendYes"))
+            : null;
     return frame(`PR #${pr.number} · ${t(`pr.state.${pr.state}`)}`,
       btn("pr-open", t("pr.openWeb"), () => { if (!demo() && pr.url) openUrl(pr.url); }, { disabled: !pr.url }),
       div().flex_none().px(10).py(8).font_semibold().child(pr.title),
@@ -183,8 +193,8 @@ export class PrPop {
       ...this.status(),
       div().flex_1(),
       footer(
-        btn("pr-send", t("pr.send"), (cx) => this.sendFailure(cx, failId, agent),
-          { primary: true, disabled: this.busy || !failId || !agent, tip: !agent ? t("pr.sendNoAgent") : !failId ? t("pr.sendNoFailure") : null }),
+        this.ask === "send" ? null : btn("pr-send", t("pr.send"), (cx) => this.askSend(cx, pin),
+          { primary: true, disabled: this.busy || !pin, tip:!agent ? t("pr.sendNoAgent") : !failId ? t("pr.sendNoFailure") : null }),
         btn("pr-rerun", t("pr.rerun"), (cx) => this.setAsk("rerun", cx), { disabled: this.busy || !failId, tip: !failId ? t("pr.sendNoFailure") : null }),
         open ? btn("pr-ready", pr.state === "draft" ? t("pr.ready") : t("pr.toDraft"), (cx) => this.setAsk("ready", cx), { disabled: this.busy }) : null,
         open ? btn("pr-merge", t("pr.mergeBtn"), (cx) => this.askMerge(cx), { warn: true, disabled: this.busy || pr.state === "draft" }) : null,

@@ -124,7 +124,7 @@ export default class Nav {
       cx.spawn(async (cx) => { try { await (st === "recording" ? voiceTick(cx) : reconcileVoice()); } finally { this.voiceBusy = false; } });
     });
     // Git: when the shown folder changes, else every 10 s. GitHub: when the branch changes, else every
-    // 60 s. Both at once after a popup's action stamps hq.gitReq. Never while hidden, never in demo mode.
+    // 60 s. Both at once after a popup's action stamps hq.gitReq. While hidden only the first read, never in demo mode.
     this.reqSeen = shared("hq.gitReq")?.at ?? 0;
     const tick = (cx) => {
       if (shared("hq.demo") === true) {
@@ -135,7 +135,8 @@ export default class Nav {
         }
         return;
       }
-      if (window()?.visible === false || this.busy) return;
+      // A hidden window stops refreshes, not the first read: a reload behind another window starts with no chips at all.
+      if (this.busy || (window()?.visible === false && this.git !== undefined)) return;
       const { cwd, machine, space } = shownFolder(), key = `${machine ?? ""}:${cwd ?? ""}`;
       const req = shared("hq.gitReq")?.at ?? 0, forced = req !== this.reqSeen;
       if (!forced && key === this.key && Date.now() - this.readAt < 10000) return;

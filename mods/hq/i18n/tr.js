@@ -124,6 +124,7 @@ export default {
     "pr.method.merge": "Merge commit", "pr.method.squash": "Squash", "pr.method.rebase": "Rebase",
     "pr.openWeb": "GitHub'da aç ↗", "pr.branch": "dal", "pr.size": "boyut", "pr.files": "· {n} dosya", "pr.reviewLabel": "inceleme", "pr.merge": "birleşme", "pr.agent": "ajan", "pr.noAgent": "bu dalda ajan yok",
     "pr.checks": "Kontroller", "pr.runs": "Son çalışmalar · bu dal", "pr.send": "Hatayı ajana gönder", "pr.sendNoAgent": "Bu dalda çalışan ajan yok", "pr.sendNoFailure": "Bu dalda başarısız çalışma yok",
+    "pr.sendAsk": "Başarısız “{run}” çalışmasının günlüğü {agent} ajanına gönderilsin mi?", "pr.sendYes": "Gönder",
     "pr.rerun": "Yeniden koş", "pr.ready": "İncelemeye hazır", "pr.toDraft": "Taslağa al", "pr.mergeBtn": "Birleştir…",
     "pr.done.ready": "İncelemeye hazır yapıldı.", "pr.done.draft": "Taslağa alındı.", "pr.done.rerun": "Başarısız işler yeniden koşuyor.", "pr.done.sent": "Hata ajana gönderildi.", "pr.done.merged": "Birleştirildi.", "pr.done.created": "Taslak PR açıldı: {url}",
     "spaceOps.terminal_closed": "Terminal kapalı",

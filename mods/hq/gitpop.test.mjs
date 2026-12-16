@@ -214,6 +214,7 @@ test("PR popup: the failure goes to this branch's agent as a log tail; no agent,
   H.exec = (cmd, args) => (cmd === "gh" && args[1] === "view" ? { code: 0, stdout: `\x1b[31mboom\x1b[0m\r\nlast line\n\n`, stderr: "" } : { code: 0, stdout: "{}", stderr: "" });
   const pr = new PrPop(); pr.init({ ...P, branch: "dev", pr: parsePr(raw), runs: [] });
   await click(pr, "pr-send");
+  await click(pr, "pr-send-yes");
   const ghView = H.calls.find((c) => c[0] === "exec" && c[1] === "gh");
   assert.deepEqual(ghView.slice(1), ["gh", ["run", "view", "4242", "--log-failed"], { cwd: "/r/acme", on: "pi", timeout: 120000 }]);
   const sent = H.calls.find((c) => c[0] === "hc");

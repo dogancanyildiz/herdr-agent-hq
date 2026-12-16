@@ -55,6 +55,7 @@ export default {
     "pr.method.merge": "Merge commit", "pr.method.squash": "Squash", "pr.method.rebase": "Rebase",
     "pr.openWeb": "Open on GitHub ↗", "pr.branch": "branch", "pr.size": "size", "pr.files": { one: "· 1 file", other: "· {n} files" }, "pr.reviewLabel": "review", "pr.merge": "merge", "pr.agent": "agent", "pr.noAgent": "no agent on this branch",
     "pr.checks": "Checks", "pr.runs": "Recent runs · this branch", "pr.send": "Send failure to agent", "pr.sendNoAgent": "No agent is working on this branch", "pr.sendNoFailure": "No failed run on this branch",
+    "pr.sendAsk": "Send the log of the failed run “{run}” to {agent}?", "pr.sendYes": "Send",
     "pr.rerun": "Re-run failed", "pr.ready": "Ready for review", "pr.toDraft": "Back to draft", "pr.mergeBtn": "Merge…",
     "pr.done.ready": "Marked ready for review.", "pr.done.draft": "Moved back to draft.", "pr.done.rerun": "Failed jobs re-run.", "pr.done.sent": "Failure sent to the agent.", "pr.done.merged": "Merged.", "pr.done.created": "Draft PR created: {url}",
     "spaceOps.terminal_closed": "Terminal is closed",

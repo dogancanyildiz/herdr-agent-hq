@@ -82,7 +82,7 @@ The collector does not write these values.
 
 Not published: the nav copy reads git (`git.js`, every 10 s or when the shown folder changes) and,
 for a github.com remote, `gh` (`gh.js`, every 60 s or when the branch changes), on the shown space's
-machine, never while hidden. Popups get the nav's last read as props (`root`, `machine`, `space`,
+machine; while hidden only the first read (so a reload there keeps the chips). Popups get the nav's last read as props (`root`, `machine`, `space`,
 `repo`, `branch`, `upstream`, `ahead`, `behind`, `changes`; the PR popup also `pr` and `runs` as
 parsed by `parsePr` / `parseRuns`). In demo mode and in `herdr-app check` they draw `hq.demoGit`,
 `hq.demoBranches`, `hq.demoWorktrees`, `hq.demoPr`, `hq.demoRuns` from `fixtures.js` (raw command

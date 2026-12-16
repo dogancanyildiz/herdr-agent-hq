@@ -175,6 +175,8 @@ export class PrPop {
       kv(t("pr.reviewLabel"), review),
       kv(t("pr.merge"), div().flex_1().min_w(0).truncate().text_color(ready.ok ? P.green : P.red).child(why)),
       kv(t("pr.agent"), agent ? agentBadge(agent) : div().text_color(P.dim).child(t("pr.noAgent"))),
+      // The lists take what is left and clip, so a confirm box and the footer always stay in view.
+      v_flex().flex_1().min_h(0).overflow_hidden().children([
       pr.checks.length ? cap(t("pr.checks")) : null,
       ...pr.checks.slice(0, 6).map((c, i) => {
         const d = duration(c.ms);
@@ -189,9 +191,9 @@ export class PrPop {
         .child(div().w(12).flex_none().text_color(TONE[r.state]).child("●"))
         .child(div().flex_1().min_w(0).truncate().text_color(P.mut).child(`${r.name} · ${r.event}`))
         .child(div().flex_none().text_size(10).text_color(P.dim).child(`${r.sha} · ${ageText(r.at)}`))),
+      ].filter(Boolean)),
       asking,
       ...this.status(),
-      div().flex_1(),
       footer(
         this.ask === "send" ? null : btn("pr-send", t("pr.send"), (cx) => this.askSend(cx, pin),
           { primary: true, disabled: this.busy || !pin, tip:!agent ? t("pr.sendNoAgent") : !failId ? t("pr.sendNoFailure") : null }),

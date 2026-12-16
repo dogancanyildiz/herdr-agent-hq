@@ -49,7 +49,8 @@ folder and runs programs.
 | `mkdir -p ~/Development/<name>` | sidebar | folder for a new department room | on click only |
 | `hc label <receiver> hq.msg.from=… hq.msg.at=…` then `hc send` | `bin/hq-send` (agents call it, not the mod) | conversation badges | when an agent uses `hq-send` |
 | `gh repo view`, `gh api user`, `gh issue list` (open up to 300, last 100 closed; then `--search updated:>=…`) | Issues panel (`mods/hq-issues`) | the focused terminal's repository and its issues | full every 6 h, changes every 30 s, only while Issues is the shown side panel |
-| `hc read <focused terminal> --lines 300` (local terminals only; only `#123` and issue/pull links are kept, in memory) | Issues panel | "In this terminal" mentions; unknown numbers looked up once with `gh issue view` | every 3 s, only while Issues is the shown side panel |
+| `hc get <focused terminal>`, then `hc read <focused terminal> --lines 300` (local terminals only; only `#123` and issue/pull links are kept, in memory) | Issues panel | "In this terminal" mentions; unknown numbers looked up once with `gh issue view` | `hc get` every 3 s while Issues is the shown side panel and the window is visible; `hc read` only when the focused terminal, the repository, or the terminal's turn, agent state or title changed since the last read |
+| `gh repo view <repo> --json isPrivate` | Issues panel | whether a repository's issues may be cached on disk | once per repository per run |
 | `gh issue view`, `gh api --paginate --slurp repos/<r>/issues/<n>/timeline`, `gh label list` | issue dialog (`mods/hq-issues`) | read one issue, its timeline and labels | on open |
 | `gh issue comment / close / reopen / edit (labels, assignee)` | issue dialog | change the issue on GitHub | on click only |
 | `curl -sfL --max-time 10/30` (avatars; body images only from `github.com`, `*.githubusercontent.com`, `github-production-user-asset-*.s3.amazonaws.com`; `gh auth token` piped to `curl -H @-` only for `https://github.com/` attachments) | Issues panel and dialog | avatars and issue images; an image on any other host stays a link and is not fetched | once per avatar or image |
@@ -68,7 +69,7 @@ folder and runs programs.
 | `<Herdr home>/mods/hq/install.json` | `update.py` (written by `install.sh`) | installed version and the clone path the chip updates | read on each update check (at most every 6 h) |
 | `~/.cache/whisper/ggml-large-v3-turbo.bin` | `voice.js` | the speech model |
 | `<Herdr home>/hq-org.json` (`~/.config/herdr-app/hq-org.json`) | `org.js` via `readTextFile` | optional department rules |
-| `<Herdr home>/data/hq-issues/` (read **and written**: `repo-<owner>__<name>.json` with full issue bodies and comments in plain text, `icons/`, `avatars/`, `images/`) | `mods/hq-issues` | issue cache, icons, downloaded avatars and images |
+| `<Herdr home>/data/hq-issues/` (read **and written**: `repo-<owner>__<name>.json` with full issue bodies and comments in plain text, **public repositories only**: a private repository's issues stay in memory, and its old file is removed on start; `icons/`, `avatars/` (public profile pictures), `images/` for public repositories, `private-images/` for the rest, emptied on every start) | `mods/hq-issues` | issue cache, icons, downloaded avatars and images |
 
 **Network.** The only network call the mod itself starts is `git ls-remote --tags origin` on the
 install's own clone, at most every 6 h (a check younger than that is skipped, including when the window

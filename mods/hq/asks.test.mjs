@@ -313,6 +313,12 @@ test("draftOf finds text left in the ruled input box, and nothing in an empty bo
   assert.equal(draftOf("────────\n> quoted under a rule\none\ntwo\nthree\nfour\nfive"), null, "too far from the bottom for the input box");
   assert.equal(draftOf(CLAUDE_MENU), null);
   assert.equal(draftOf(null), null);
+  const rule = "─".repeat(40);
+  assert.equal(draftOf(`${rule}\n❯ Try "create a util logging.py that…"\n${rule}\n  Haiku 5.5 · 0% context`), null, "Claude's grey suggestion");
+  assert.equal(draftOf(`${rule}\n❯ Try this instead\n${rule}`), "Try this instead", "typed text that starts like it");
+  assert.equal(draftOf("Which file?\n\n› fix the login bug\n\n  ⏎ send   ⌃J newline   ⌃C quit"), "fix the login bug", "Codex draft, no rule");
+  assert.equal(draftOf("Which file?\n\n› Ask Codex to do anything\n\n  ⏎ send   ⌃J newline   ⌃C quit"), null, "Codex's empty box");
+  assert.equal(draftOf("Which?\n› 1. Yes\n  2. No\none\ntwo\nthree\nfour\nfive"), null, "a highlight far from the bottom");
 });
 
 test("free text is refused while a person's draft shows in the input box: hc send would wait on it", async () => {

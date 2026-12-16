@@ -3,7 +3,7 @@
 // again only when its key changes.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cacheName, repoOfCache, persist, forgetPrivate, empty, emptyOnce, readKey, pictureDir, PRIVATE_IMAGES, PUBLIC_IMAGES } from "../cache.js";
+import { cacheName, repoOfCache, persist, forgetPrivate, empty, emptyOnce, readKey, needsRead, STALE_MS, pictureDir, PRIVATE_IMAGES, PUBLIC_IMAGES } from "../cache.js";
 
 // The few fs/promises calls the mod uses, in memory.
 function memoryFs(files = {}) {
@@ -103,4 +103,13 @@ test("images/ from before the split is emptied once, then kept", async () => {
   fs.files[`${dir}/c.png`] = "public";
   assert.equal(await emptyOnce(fs, dir), false);
   assert.ok(`${dir}/c.png` in fs.files);
+});
+
+test("a long turn is read again after STALE_MS even with the same key", () => {
+  const key = readKey("t1", "o/r", { turn: 3, status: { state: "working" } });
+  assert.equal(needsRead(key, null, 0), true);
+  const last = { key, at: 1000 };
+  assert.equal(needsRead(key, last, 1000 + STALE_MS - 1), false);
+  assert.equal(needsRead(key, last, 1000 + STALE_MS), true);
+  assert.equal(needsRead("other", last, 1001), true);
 });

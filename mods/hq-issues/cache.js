@@ -59,3 +59,8 @@ export async function emptyOnce(fs, folder, stamp = ".private-split") {
 export function readKey(terminal, repo, info) {
   return JSON.stringify([terminal, repo, info?.turn ?? null, info?.status?.state ?? null, info?.title ?? null]);
 }
+
+// A read is due when the key changed, or the last one is older than STALE_MS: an agent can stay
+// in one turn, working, for many minutes while it prints issue numbers.
+export const STALE_MS = 30000;
+export const needsRead = (key, last, now) => !last || key !== last.key || now - last.at >= STALE_MS;

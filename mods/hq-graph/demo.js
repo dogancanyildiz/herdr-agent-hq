@@ -6,8 +6,8 @@ export const isDemo = () => shared("hq.demo") === true;
 
 const HOUR = 3600, DAY = 24 * HOUR;
 const BRANCH = "feat/remote-project", ROOT = "/demo/acme-api";
-const hash = (n) => n.toString(16).padStart(2, "0").repeat(20);
-const id = (i) => hash([0, 0xa3, 0x7f, 0xc1, 0x5e, 0xd9, 0x42, 0x8b, 0x16, 0xe4, 0x3a, 0x9c, 0x61][i]);
+const IDS = ["3f9a1c7e", "b07d52e4", "81c4f9a0", "5e2ab716", "d94061fc", "42f8c35b", "8b1e7d29", "16a5e0c8", "e4730b9d", "3ac6182f", "9c05da63", "61be4f17"];
+const id = (i) => IDS[i - 1].repeat(5);
 const branch = (name, head = false) => ({ kind: "branch", name, head });
 const remote = (name) => ({ kind: "remote", name: `origin/${name}` });
 // [parents, author, age in seconds, subject, refs, files as [status, path, added, removed]]

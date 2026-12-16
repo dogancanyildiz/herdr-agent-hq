@@ -2,8 +2,9 @@
 // agent, oldest wait first: program · space · role · wait, the cleaned tail of its terminal (`hc read`,
 // on open and every 5 s while the window is visible), Go / Peek, and a reply field. A reply goes out only
 // while the agent is still blocked on the question the card shows: to a numbered menu only an option number,
-// pressed with `hc keys` (Enter only if the menu then highlights it); to a menu without numbers nothing (use
-// Go); otherwise the typed text plus Enter (`hc send`). No model calls and no buttons that answer by
+// pressed with `hc keys` (option 10 and up: arrows from the highlight; Enter only if the menu then highlights
+// it); to a menu without numbers nothing (use Go); otherwise the typed text plus Enter (`hc send`), unless a
+// person's draft shows in the agent's input box. No model calls and no buttons that answer by
 // themselves. Demo mode and `herdr-app check` draw fixtures and read or send nothing.
 
 import { div } from "gpui-kit";
@@ -107,15 +108,37 @@ export function menuOf(raw) {
 
 /** How a reply goes out. Pasted text and Enter would confirm a menu's highlighted option (usually "Yes"), so
  *  a numbered menu takes only one of its numbers, as a key press ({ key }); a menu without numbers takes
- *  nothing here (answer it in the terminal). Free text ({ text }) only when no menu shows. */
+ *  nothing here (answer it in the terminal). Free text ({ text }) only when no menu shows. Option 10 and up is
+ *  no single key (`hc keys` refuses "10"): the highlight is moved there with arrows ({ key, press }), which
+ *  needs a highlight to count from. */
 export function replyPlan({ demo, text, status, menu }) {
   const why = sendBlock({ demo, text, status });
   if (why) return { block: why };
   if (!menu) return { text };
   if (!menu.numbered) return { block: "menu" };
   const n = String(text).trim();
-  return menu.options.includes(n) ? { key: n } : { block: "choice", options: menu.options };
+  if (!menu.options.includes(n)) return { block: "choice", options: menu.options };
+  if (n.length === 1) return { key: n };
+  if (!menu.selected) return { block: "far" };
+  const d = Number(n) - Number(menu.selected);
+  return { key: n, press: Array(Math.abs(d)).fill(d > 0 ? "down" : "up") };
 }
+
+/** Text a person left in the agent's input box (a prompt marker with text right under a ruled line, near the
+ *  bottom), or null. `hc send` holds a reply while such a draft is unsent, up to a minute, and hc shows no
+ *  draft state, so this screen is the only sign of it. */
+export function draftOf(raw) {
+  const src = String(raw ?? "").replace(ANSI, "").replace(/\r/g, "").split("\n").filter((l) => !l.startsWith("[hc]"));
+  for (let i = src.length - 1; i > 0; i -= 1) {
+    const m = /^\s*[❯>]\s+(\S.*)$/.exec(src[i].replace(BOX, " ").trimEnd());
+    const ruled = src[i - 1].trim() !== "" && !src[i - 1].replace(BOX, "").trim();
+    if (m && ruled && src.slice(i + 1).filter((l) => l.trim()).length <= 4) return m[1];
+  }
+  return null;
+}
+
+// The same menu with the same highlight: what the user saw is what a key press or an arrow count starts from.
+export const sameMenu = (a, b) => (a?.numbered ?? null) === (b?.numbered ?? null) && String(a?.options) === String(b?.options) && (a?.selected ?? null) === (b?.selected ?? null);
 
 // Lines without a menu's highlight marker, so moving the highlight is not a different question.
 export const unmark = (lines) => Array.isArray(lines) ? lines.map((l) => l.replace(/^\s*[❯>›]?\s*/, "")) : lines;
@@ -188,7 +211,7 @@ export class Asks {
   // One read: the card's lines and the menu judged on the whole tail; null when the read failed.
   async tail(address) {
     const r = await hc(["read", address, "--lines", "40"]).catch(() => null);
-    return r?.code === 0 ? { lines: cleanAsk(r.stdout), menu: menuOf(r.stdout) } : null;
+    return r?.code === 0 ? { lines: cleanAsk(r.stdout), menu: menuOf(r.stdout), draft: draftOf(r.stdout) } : null;
   }
 
   keep(address, read) { this.text[address] = read?.lines ?? null; this.menus[address] = read?.menu ?? null; }
@@ -202,7 +225,7 @@ export class Asks {
     const plan = replyPlan({ demo: demo(), text, status: live()?.status, menu: this.menus[address] });
     if (plan.block === "empty") return;
     if (plan.block) { this.notes[address] = { key: plan.block, detail: (plan.options ?? []).join(", ") }; cx.notify(); return; }
-    const shown = this.text[address], since = this.since[address] ?? null;
+    const shown = this.text[address], shownMenu = this.menus[address], since = this.since[address] ?? null;
     this.notes[address] = { key: "sending" };
     cx.notify();
     cx.spawn(async (cx) => {
@@ -216,9 +239,14 @@ export class Asks {
       if (!unchanged(now?.lines, a)) { this.keep(address, now); this.since[address] = a.since ?? null; return note("changed"); }
       // The menu judged on this fresh read: free text never goes into a menu, even one the card missed.
       if (plan.text != null && now.menu) { this.keep(address, now); return note(now.menu.numbered ? "choice" : "menu", (now.menu.options ?? []).join(", ")); }
+      if (plan.text != null && now.draft) { this.keep(address, now); return note("draft"); }
+      // A moved highlight is a different screen too: the key (or the arrow count) was chosen against the old one.
+      // shortcut: one hc round trip between this read and the key stays unchecked; hc has no compare-and-press.
+      if (plan.key && !sameMenu(now.menu, shownMenu)) { this.keep(address, now); return note("changed"); }
+      const pressed = plan.press?.length ? `${plan.press[0] === "up" ? "↑" : "↓"}×${plan.press.length}` : plan.key;
       if (plan.key) {
-        // A key press: no paste and no Enter, and no wait for a draft.
-        const r = await hc(["keys", "--", address, plan.key]).catch(caught);
+        // A key press: no paste and no Enter, and no wait for a draft. Already on the option: nothing to press.
+        const r = plan.press && !plan.press.length ? { code: 0 } : await hc(["keys", "--", address, ...(plan.press ?? [plan.key])]).catch(caught);
         if (r?.code !== 0) return failed(r);
         // Claude Code picks the option on the digit; Copilot CLI only moves the highlight there. Enter only
         // when the same menu still shows with that option highlighted.
@@ -230,14 +258,14 @@ export class Asks {
         } else {
           // Not confirmed here. Only a menu that closed on the key counts as answered.
           s.set_value("");
-          if (same) return note("pressed", plan.key);
+          if (same) return note("pressed", pressed);
           if (after && !after.menu) return note("sent");
-          return note("check", plan.key);
+          return note("check", pressed);
         }
       } else {
         // --force: hc refuses to type into a blocked program otherwise; `--` keeps a reply like "-1" a reply.
-        // hc waits (draft_wait, no per-call switch) while a person's draft sits in that terminal: say so
-        // when the send was slow, since the screen may have moved on meanwhile.
+        // hc waits (draft_wait, no per-call switch) while a person's draft sits in that terminal. A visible draft
+        // was refused above; for one the screen did not show, say so when the send was slow.
         const started = Date.now();
         const r = await hc(["send", "--force", "--", address, text]).catch(caught);
         if (r?.code !== 0) return failed(r);

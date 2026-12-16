@@ -150,6 +150,7 @@ export default {
     "asks.send": "Send", "asks.go": "Go",
     "asks.note.demo": "Demo mode: nothing is sent.", "asks.note.notBlocked": "It is no longer waiting; nothing was sent.",
     "asks.note.sending": "Sending…", "asks.note.sent": "Sent.", "asks.note.failed": "Not sent: {detail}",
+    "asks.note.draft": "Unsent text sits in its input box; send or clear it in the terminal (Go). Nothing was sent.", "asks.note.far": "No highlighted option to move from; pick it in the terminal (Go). Nothing was sent.",
     "floor.description": "Departments are columns: the first in the middle, the others left and right; drag a project card onto another department's column to move it.",
     "org.waitingCount": "WAITING FOR YOU · {n}",
     "org.need": "{space} · {role} ({who}) needs permission",

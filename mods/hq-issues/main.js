@@ -4,7 +4,7 @@ import { spaces, panes, focused, exec, hc, run, layout, theme, openOverlay, clos
 import * as fs from "fs/promises";
 import { Viewer, FIELDS, copyMenu } from "./viewer.js";
 import { icons, icon } from "./icons.js";
-import { cacheName, persist, forgetPrivate, empty, emptyOnce, readKey, PRIVATE_IMAGES, PUBLIC_IMAGES } from "./cache.js";
+import { cacheName, persist, forgetPrivate, empty, emptyOnce, readKey, needsRead, PRIVATE_IMAGES, PUBLIC_IMAGES } from "./cache.js";
 import { t as tr } from "./i18n.js";
 
 // Where the focused pane is, as the Changes panel finds it. A focused mod pane
@@ -267,15 +267,15 @@ export default class Issues extends View {
     this.scanning = true;
     cx.spawn(async (cx) => {
       try {
-        // Its screen is read again only after something happened there (a new turn, a
-        // new agent state or title), or for another terminal or repo.
+        // Its screen is read again after something happened there (a new turn, a new agent
+        // state or title), for another terminal or repo, or every 30 s during a long turn.
         const got = await hc(["get", terminal]);
         if (got.code !== 0) return;
         const key = readKey(terminal, repo, JSON.parse(got.stdout));
-        if (key === this.readKey) return;
+        if (!needsRead(key, this.lastRead, Date.now())) return;
         const r = await hc(["read", terminal, "--lines", "300"]);
         if (r.code !== 0 || repo !== this.repo) return;
-        this.readKey = key;
+        this.lastRead = { key, at: Date.now() };
         const numbers = mentions(r.stdout, repo).filter((n) => store.known[n] !== null);
         for (const n of numbers.slice(0, MENTIONS)) {
           if (n in store.known) continue;

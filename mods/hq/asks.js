@@ -124,15 +124,21 @@ export function replyPlan({ demo, text, status, menu }) {
   return { key: n, press: Array(Math.abs(d)).fill(d > 0 ? "down" : "up") };
 }
 
-/** Text a person left in the agent's input box (a prompt marker with text right under a ruled line, near the
- *  bottom), or null. `hc send` holds a reply while such a draft is unsent, up to a minute, and hc shows no
- *  draft state, so this screen is the only sign of it. */
+// What an empty input box shows in grey (hc read drops the colour): Claude Code's `Try "…"` and Codex's own line.
+const PLACEHOLDER = /^(?:Try ".*"|Ask Codex to do anything)$/;
+/** Text a person left in the agent's input box, or null: Claude Code's `❯`/`>` line right under a ruled line, or
+ *  Codex's `›` line (no rule above it), near the bottom. `hc send` holds a reply while such a draft is unsent, up to
+ *  a minute, and hc shows no draft state, so this screen is the only sign of it.
+ *  shortcut: the Codex form is taken from its binary's placeholder text, not a live screen (no Codex plan here);
+ *  check it on a real Codex screen when one is available. */
 export function draftOf(raw) {
   const src = String(raw ?? "").replace(ANSI, "").replace(/\r/g, "").split("\n").filter((l) => !l.startsWith("[hc]"));
   for (let i = src.length - 1; i > 0; i -= 1) {
-    const m = /^\s*[❯>]\s+(\S.*)$/.exec(src[i].replace(BOX, " ").trimEnd());
+    const m = /^\s*([❯>›])\s+(\S.*)$/.exec(src[i].replace(BOX, " ").trimEnd());
     const ruled = src[i - 1].trim() !== "" && !src[i - 1].replace(BOX, "").trim();
-    if (m && ruled && src.slice(i + 1).filter((l) => l.trim()).length <= 4) return m[1];
+    if (m && (ruled || m[1] === "›") && src.slice(i + 1).filter((l) => l.trim()).length <= 4) {
+      return PLACEHOLDER.test(m[2].trim()) ? null : m[2];
+    }
   }
   return null;
 }

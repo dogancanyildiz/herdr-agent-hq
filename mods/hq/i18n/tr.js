@@ -218,6 +218,7 @@ export default {
     "asks.send": "Gönder", "asks.go": "Git",
     "asks.note.demo": "Demo kipi: hiçbir şey gönderilmez.", "asks.note.notBlocked": "Artık beklemiyor; hiçbir şey gönderilmedi.",
     "asks.note.sending": "Gönderiliyor…", "asks.note.sent": "Gönderildi.", "asks.note.failed": "Gönderilemedi: {detail}",
+    "asks.note.draft": "Giriş kutusunda gönderilmemiş metin var; terminalde gönder ya da sil (Git). Hiçbir şey gönderilmedi.", "asks.note.far": "Seçili bir seçenek görünmüyor, oradan ilerlenemez; terminalde seç (Git). Hiçbir şey gönderilmedi.",
     "floor.description": "Bölümler sütun: ilki ortada, diğerleri sağda ve solda; bir projeyi taşımak için kartını başka bir bölümün sütununa sürükle.",
     "org.waitingCount": "SENİ BEKLEYEN {n}",
     "org.need": "{space} · {role} ({who}) izin istiyor",

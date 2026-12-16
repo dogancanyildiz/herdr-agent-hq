@@ -7,7 +7,7 @@ import { registerHooks } from "node:module";
 const stubs = { herdr: "herdr.mjs", "gpui-kit": "gpui.mjs", "gpui-base": "gpui.mjs" };
 registerHooks({ resolve: (spec, ctx, next) => stubs[spec] ? { url: new URL(`./test-stubs/${stubs[spec]}`, import.meta.url).href, shortCircuit: true } : next(spec, ctx) });
 const H = (globalThis.__herdr = { shared: {}, spaces: [], agents: [], terminals: [], settings: { zoom: 1 }, calls: [] });
-const { cleanAsk, askCards, sendBlock, choiceOptions, looksLikeMenu, menuOf, replyPlan, Asks } = await import("./asks.js");
+const { cleanAsk, askCards, sendBlock, choiceOptions, looksLikeMenu, menuOf, replyPlan, draftOf, Asks } = await import("./asks.js");
 const { Status } = await import("./chrome.js");
 const { FIXTURES } = await import("./fixtures.js");
 const { walk } = await import("./test-stubs/gpui.mjs");
@@ -250,6 +250,77 @@ test("Send refuses when the screen no longer shows the question the card showed,
   assert.equal(sends().length + keyCalls().length, 0);
   assert.equal(v.notes[address].key, "changed");
   assert.ok(v.text[address].some((l) => l.includes("rm -rf build")), "the card now shows the new question");
+});
+
+test("Send refuses when the highlight moved since the card's read: same text, another selection", async () => {
+  const { v, address } = await popup({ screen: (n) => (n < 1 ? CLAUDE_MENU : highlighted(2)), reply: "4" });
+  v.send(cx(), address);
+  await flush();
+  assert.equal(sends().length + keyCalls().length, 0);
+  assert.equal(v.notes[address].key, "changed");
+});
+
+// A 12-option arrow menu like the fake one checked live (`hc keys -- t 10` is refused: "unknown key").
+const BIG = (sel) => ["Pick an option:", ...Array.from({ length: 12 }, (_, i) => ` ${i + 1 === sel ? "❯" : " "} ${i + 1}. Option ${i + 1}`), " ↑/↓ to navigate · enter to select"].join("\n");
+const downs = (n) => Array(n).fill("down");
+
+test("replyPlan: option 10 and up moves the highlight with arrows from the current one, or is refused without one", () => {
+  const plan = (text, sel) => replyPlan({ demo: false, text, status: "blocked", menu: menuOf(BIG(sel)) });
+  assert.deepEqual(plan("11", 1), { key: "11", press: downs(10) });
+  assert.deepEqual(plan("10", 12), { key: "10", press: ["up", "up"] });
+  assert.deepEqual(plan("10", 10), { key: "10", press: [] });
+  assert.deepEqual(plan("3", 1), { key: "3" }, "one digit stays a key press");
+  assert.deepEqual(plan("11", 0), { block: "far" });
+});
+
+test("option 11 of 12: arrows, then Enter only once the screen shows 11 selected", async () => {
+  const { v, address } = await popup({ screen: (n) => (n < 2 ? BIG(1) : BIG(11)), reply: "11" });
+  v.send(cx(), address);
+  await flush();
+  assert.deepEqual(keyCalls(), [["keys", "--", address, ...downs(10)], ["keys", "--", address, "enter"]]);
+  assert.equal(v.notes[address].key, "sent");
+});
+
+test("option 11 of 12: no Enter when the highlight did not land on 11", async () => {
+  const { v, address } = await popup({ screen: (n) => (n < 2 ? BIG(1) : BIG(9)), reply: "11" });
+  v.send(cx(), address);
+  await flush();
+  assert.deepEqual(keyCalls(), [["keys", "--", address, ...downs(10)]]);
+  assert.deepEqual(v.notes[address], { key: "pressed", detail: "↓×10" });
+});
+
+test("option 10 of 12 already highlighted: no arrow, only the Enter", async () => {
+  const { v, address } = await popup({ screen: BIG(10), reply: "10" });
+  v.send(cx(), address);
+  await flush();
+  assert.deepEqual(keyCalls(), [["keys", "--", address, "enter"]]);
+});
+
+test("option 11 of 12 without a highlight: nothing is pressed", async () => {
+  const { v, address } = await popup({ screen: BIG(0), reply: "11" });
+  v.send(cx(), address);
+  await flush();
+  assert.equal(sends().length + keyCalls().length, 0);
+  assert.equal(v.notes[address].key, "far");
+});
+
+const DRAFT = "Which page?\n────────\n❯ my half-typed note\n────────\n  ? for shortcuts";
+
+test("draftOf finds text left in the ruled input box, and nothing in an empty box or a question", () => {
+  assert.equal(draftOf(DRAFT), "my half-typed note");
+  assert.equal(draftOf(FIXTURES["hq.demoAsks"]["demo:cursor:demo-web-shop"]), null, "Claude's empty input box");
+  assert.equal(draftOf("Reply to the quote below?\n> keep this\nend"), null, "a quote without a rule above");
+  assert.equal(draftOf("────────\n> quoted under a rule\none\ntwo\nthree\nfour\nfive"), null, "too far from the bottom for the input box");
+  assert.equal(draftOf(CLAUDE_MENU), null);
+  assert.equal(draftOf(null), null);
+});
+
+test("free text is refused while a person's draft shows in the input box: hc send would wait on it", async () => {
+  const { v, address } = await popup({ screen: DRAFT, reply: "the new one" });
+  v.send(cx(), address);
+  await flush();
+  assert.equal(sends().length + keyCalls().length, 0);
+  assert.equal(v.notes[address].key, "draft");
 });
 
 test("Send refuses when the agent blocked again (a new since) on identical text", async () => {

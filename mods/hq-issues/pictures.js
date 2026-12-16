@@ -1,6 +1,7 @@
 import * as fs from "fs/promises";
 import { appHome, exec, window } from "herdr";
 import { githubImage } from "./links.js";
+import { pictureDir } from "./cache.js";
 
 // Windows has no sh on PATH; Git for Windows ships one, with sed and curl.
 const SH = () => (window()?.platform === "windows" ? "C:/Program Files/Git/bin/sh.exe" : "sh");
@@ -70,15 +71,16 @@ export const failed = (url) => pictures[url] === "missing";
 
 // Starts the download the first time a URL is asked for: a promise that
 // resolves once it's ready or failed.
-export function loadPicture(url) {
+export function loadPicture(url, isPublic = false) {
   if (pictures[url] !== undefined) return null;
   if (!githubImage(url)) { pictures[url] = "missing"; return null; }
   pictures[url] = "loading";
   return (async () => {
-    const path = `data/hq-issues/images/${hash(url)}.png`, file = `${appHome()}/${path}`;
+    const dir = pictureDir(isPublic);
+    const path = `${dir}/${hash(url)}.png`, file = `${appHome()}/${path}`;
     try {
       if (!await fs.exists(file)) {
-        await fs.mkdir(`${appHome()}/data/hq-issues/images`, { recursive: true });
+        await fs.mkdir(`${appHome()}/${dir}`, { recursive: true });
         // Attachments of private repositories need the gh token. It goes only to
         // github.com, through stdin so it's never on a command line, and curl
         // drops it when GitHub redirects to its storage host.

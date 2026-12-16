@@ -1,9 +1,11 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { spaces, panes, focused, exec, hc, run, layout, theme, openOverlay, closeOverlay, notify, props, appHome, shared, setShared } from "herdr";
+import { spaces, panes, focused, exec, hc, run, layout, theme, openOverlay, closeOverlay, notify, props, appHome, shared, setShared, window } from "herdr";
 import * as fs from "fs/promises";
 import { Viewer, FIELDS, copyMenu } from "./viewer.js";
 import { icons, icon } from "./icons.js";
+import { cacheName, persist, forgetPrivate, empty, emptyOnce, readKey, PRIVATE_IMAGES, PUBLIC_IMAGES } from "./cache.js";
+import { t as tr } from "./i18n.js";
 
 // Where the focused pane is, as the Changes panel finds it. A focused mod pane
 // (this one, as a split) has no folder of its own: it keeps the last one.
@@ -22,15 +24,15 @@ const RESYNC = 6 * 3600 * 1000;   // a full fetch now and then catches what sear
 const MENTIONS = 8;
 const VERSION = 2;                // a cache from another version starts with a full fetch
 const folder = () => `${appHome()}/data/hq-issues`;
-const file = (repo) => `${folder()}/repo-${repo.replace("/", "__")}.json`;
+const file = (repo) => `${folder()}/${cacheName(repo)}`;
 
-// GitHub's own sort orders.
+// GitHub's own sort orders; their labels are `sort.<key>` (menu) and `sortShort.<key>` (button).
 const SORTS = {
-  newest: { label: "Newest", by: (a, b) => b.number - a.number },
-  oldest: { label: "Oldest", by: (a, b) => a.number - b.number },
-  updated: { label: "Recently updated", by: (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt) },
-  stale: { label: "Least recently updated", by: (a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt) },
-  comments: { label: "Most commented", by: (a, b) => b.comments.length - a.comments.length || b.number - a.number },
+  newest: { by: (a, b) => b.number - a.number },
+  oldest: { by: (a, b) => a.number - b.number },
+  updated: { by: (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt) },
+  stale: { by: (a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt) },
+  comments: { by: (a, b) => b.comments.length - a.comments.length || b.number - a.number },
 };
 const sort = () => SORTS[shared("hq-issues.sort")] ? shared("hq-issues.sort") : "newest";
 
@@ -73,11 +75,6 @@ function upsert(store, issues) {
   for (const i of issues) store.known[i.number] = { number: i.number, title: i.title, state: i.state };
 }
 
-async function save(repo, store) {
-  await fs.mkdir(folder(), { recursive: true });
-  await fs.writeFile(file(repo), JSON.stringify(store));
-}
-
 // The panel; its Issues button beside the tab bar's Files and Changes (props
 // { button: true }); or one issue, the sort menu or the copy menu, as an overlay of the panel.
 export default class Issues extends View {
@@ -94,16 +91,22 @@ export default class Issues extends View {
     }
     // Per repo: its open and recently closed issues in full, what other numbers are, and when they were synced.
     this.stores = {}; this.repos = remembered("repos"); this.logins = remembered("logins");
-    this.spaceRepos = remembered("spaces"); this.repo = null;
+    this.spaceRepos = remembered("spaces"); this.repo = null; this.visibility = {};
     this.query = ""; this.state = "OPEN"; this.mine = false; this.mentioned = []; this.changedAt = shared("hq-issues.changed")?.at;
-    this.input = InputState.new({ placeholder: "Filter issues" });
+    this.input = InputState.new({ placeholder: tr("filter") });
     this.input.on("change", (_e, cx) => { this.query = this.input.value(); cx.notify(); });
     this.input.on("focus", (_e, cx) => { this.typing = true; cx.notify(); });
     this.input.on("blur", (_e, cx) => { this.typing = false; cx.notify(); });
     cx.spawn(async (cx) => { await icons(); this.icons = true; cx.notify(); });
+    // Private repositories' issues and images from an older run (or an older version) leave the disk.
+    cx.spawn(async () => {
+      await empty(fs, `${appHome()}/${PRIVATE_IMAGES}`);
+      await emptyOnce(fs, `${appHome()}/${PUBLIC_IMAGES}`);
+      await forgetPrivate(fs, folder(), (repo) => this.isPublic(repo, null));
+    });
     this.refresh(cx);
     cx.timer.every(SYNC, (cx) => { if (!hidden()) this.refresh(cx); });
-    cx.timer.every(3000, (cx) => { if (!hidden()) this.scan(cx); });
+    cx.timer.every(3000, (cx) => { if (!hidden() && window()?.visible !== false) this.scan(cx); });
   }
 
   toolbar(t) {
@@ -116,7 +119,7 @@ export default class Issues extends View {
           if (on) run("layout.hide", { id: "panel" });
           else { run("layout.select", { stack: "panel-body", child: "issues" }); run("layout.show", { id: "panel" }); }
         })
-        .child(div().size(14).when(this.icons, (e) => e.child(svg(icon("issue")).size(14)))).child("Issues"));
+        .child(div().size(14).when(this.icons, (e) => e.child(svg(icon("issue")).size(14)))).child(tr("issues")));
   }
 
   where() { return (this.last = location(this.last)); }
@@ -140,6 +143,22 @@ export default class Issues extends View {
       if (r.code === 0) { this.logins[id] = r.stdout.trim(); localStorage.setItem("logins", JSON.stringify(this.logins)); }
     }
     return this.logins[id];
+  }
+
+  // true for a public repository, false for a private one, null while gh can't tell
+  // (offline, no access). Asked once a run: a repository can change visibility.
+  async isPublic(repo, on) {
+    if (typeof this.visibility[repo] !== "boolean") {
+      const r = await exec("gh", ["repo", "view", repo, "--json", "isPrivate", "-q", ".isPrivate"], { on }).catch(() => null);
+      const out = r?.code === 0 ? r.stdout.trim() : "";
+      if (out === "true" || out === "false") this.visibility[repo] = out === "false";
+    }
+    return this.visibility[repo] ?? null;
+  }
+
+  // Only a public repository's issues are written to disk; a private one's stay in memory.
+  async save(repo, store, on) {
+    await persist(fs, folder(), repo, store, await this.isPublic(repo, on));
   }
 
   async store(repo) {
@@ -169,7 +188,7 @@ export default class Issues extends View {
     }
     upsert(store, got);
     store.synced = started;
-    await save(repo, store);
+    await this.save(repo, store, on);
     return full || got.length > 0;
   }
 
@@ -229,7 +248,7 @@ export default class Issues extends View {
       const r = await exec("gh", ["issue", "view", String(number), "-R", repo, "--json", FIELDS], { on }).catch(() => null);
       if (r?.code !== 0) return;
       upsert(store, [JSON.parse(r.stdout)]);
-      await save(repo, store).catch(() => null);
+      await this.save(repo, store, on).catch(() => null);
       cx.notify();
     });
   }
@@ -248,8 +267,15 @@ export default class Issues extends View {
     this.scanning = true;
     cx.spawn(async (cx) => {
       try {
+        // Its screen is read again only after something happened there (a new turn, a
+        // new agent state or title), or for another terminal or repo.
+        const got = await hc(["get", terminal]);
+        if (got.code !== 0) return;
+        const key = readKey(terminal, repo, JSON.parse(got.stdout));
+        if (key === this.readKey) return;
         const r = await hc(["read", terminal, "--lines", "300"]);
         if (r.code !== 0 || repo !== this.repo) return;
+        this.readKey = key;
         const numbers = mentions(r.stdout, repo).filter((n) => store.known[n] !== null);
         for (const n of numbers.slice(0, MENTIONS)) {
           if (n in store.known) continue;
@@ -269,7 +295,7 @@ export default class Issues extends View {
   // The dialog gets the issue in full when the list has it, so it shows at once.
   open(number) {
     const data = this.issues().find((i) => i.number === number) ?? null;
-    openOverlay({ mod: "hq-issues", kind: "dialog", width: 0.86, height: 0.9, props: { issue: { repo: this.repo, number, on: this.repoOn ?? null, data, me: this.me } } });
+    openOverlay({ mod: "hq-issues", kind: "dialog", width: 0.86, height: 0.9, props: { issue: { repo: this.repo, number, on: this.repoOn ?? null, data, me: this.me, public: this.visibility[this.repo] === true } } });
   }
 
   shown() {
@@ -301,18 +327,18 @@ export default class Issues extends View {
   sortMenu(t) {
     const current = sort();
     return v_flex().id("issues-sort").size_full().p(6).gap(1).bg(t.popover).text_color(t.foreground).text_size(12)
-      .child(div().px(8).pt(4).pb(6).text_size(11).font_semibold().text_color(t.dim).child("Sort by"))
-      .children(Object.entries(SORTS).map(([key, s]) => h_flex().id(`sort-${key}`).h(28).px(8).gap(8).items_center().rounded(6).cursor_pointer()
+      .child(div().px(8).pt(4).pb(6).text_size(11).font_semibold().text_color(t.dim).child(tr("sortBy")))
+      .children(Object.keys(SORTS).map((key) => h_flex().id(`sort-${key}`).h(28).px(8).gap(8).items_center().rounded(6).cursor_pointer()
         .hover((e) => e.bg(t.hover)).on_click(() => { setShared("hq-issues.sort", key); closeOverlay(this.menu); })
-        .child(div().w(14).text_color(t.accent).child(key === current ? "✓" : "")).child(s.label)));
+        .child(div().w(14).text_color(t.accent).child(key === current ? "✓" : "")).child(tr(`sort.${key}`))));
   }
 
   copyMenu(t) {
     const { url, ref, number, title, overlay } = this.copying;
-    const items = [["Copy link", url], ["Copy reference", ref], ["Copy number", number], ["Copy number and title", title]].filter(([, text]) => text);
+    const items = [[tr("copy.link"), url], [tr("copy.ref"), ref], [tr("copy.number"), number], [tr("copy.title"), title]].filter(([, text]) => text);
     return v_flex().id("issues-copy").size_full().p(6).gap(1).bg(t.popover).text_color(t.foreground).text_size(12)
       .children(items.map(([label, text], n) => v_flex().id(`copy-${n}`).px(8).py(6).rounded(6).cursor_pointer().hover((e) => e.bg(t.hover))
-        .on_click((_e, cx) => { cx.write_to_clipboard(text); notify({ title: "Copied", body: text, level: "success", timeout: 2500 }); closeOverlay(overlay); })
+        .on_click((_e, cx) => { cx.write_to_clipboard(text); notify({ title: tr("copied"), body: text, level: "success", timeout: 2500 }); closeOverlay(overlay); })
         .child(div().font_semibold().child(label))
         .child(div().text_size(11).text_color(t.muted).truncate().child(text))));
   }
@@ -332,27 +358,28 @@ export default class Issues extends View {
 
     const all = this.issues(), list = this.shown(), cached = Boolean(this.stores[this.repo]?.synced);
     const open = all.filter((i) => i.state === "OPEN").length, closed = all.length - open;
-    const empty = this.error || (!cached ? "Loading issues…"
-      : this.query.trim() ? "No issues match"
-      : this.mine ? `No ${this.state === "OPEN" ? "open" : "closed"} issues assigned to you`
-      : `No ${this.state === "OPEN" ? "open" : "closed"} issues`);
+    const opened = this.state === "OPEN";
+    const none = this.error || (!cached ? tr("loadingIssues")
+      : this.query.trim() ? tr("noMatch")
+      : this.mine ? tr(opened ? "noOpenMine" : "noClosedMine")
+      : tr(opened ? "noOpen" : "noClosed"));
     const panel = v_flex().id("issues").size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(13);
     // Nothing to show until a terminal in a GitHub repo has had focus once.
     if (!this.repo) return panel.child(v_flex().flex_1().items_center().justify_center().gap(10).px(36)
       .child(div().size(28).when(this.icons, (e) => e.child(svg(icon("issue")).size(28).text_color(t.dim))))
-      .child(div().font_semibold().text_color(t.muted).child(this.syncing ? "Looking for a repository…" : "No repository yet"))
-      .child(div().text_size(12).text_color(t.dim).text_center().child("Focus a terminal inside a GitHub repository and its issues show up here.")));
+      .child(div().font_semibold().text_color(t.muted).child(tr(this.syncing ? "lookingRepo" : "noRepo")))
+      .child(div().text_size(12).text_color(t.dim).text_center().child(tr("noRepoHint"))));
     return panel
       .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
         .child(div().size(14).flex_none().when(this.icons, (e) => e.child(svg(icon("issue")).size(14).text_color(t.ansi2))))
-        .child(div().font_semibold().child("Issues"))
+        .child(div().font_semibold().child(tr("issues")))
         .child(div().flex_1().min_w(0).text_size(11).text_color(t.dim).text_right().truncate().child(this.repo ?? ""))
         .child(h_flex().id("issues-refresh").h(26).px(8).gap(5).flex_none().items_center().rounded(7).border_1().border_color(t.border).text_size(12).text_color(t.muted)
           .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => { this.refresh(cx); cx.notify(); })
           .child(this.syncing
             ? svg("mods/workspace-chrome/spinner.svg").size(12).text_color(t.working).spin(900)
             : div().size(12).when(this.icons, (e) => e.child(svg(icon("refresh")).size(12))))
-          .child(this.syncing ? "Syncing" : "Refresh")))
+          .child(tr(this.syncing ? "syncing" : "refresh"))))
       .child(v_flex().flex_none().p(8).gap(6).border_b(1).border_color(t.border)
         .child(h_flex().gap(6).items_center()
           .child(div().id("issues-filter").flex_1().min_w(0).h(28).px(9).flex().items_center().rounded(7).border_1().border_color(this.typing ? t.accent : t.border).cursor_text()
@@ -360,21 +387,21 @@ export default class Issues extends View {
           .child(h_flex().id("issues-sort-button").h(28).px(9).gap(4).flex_none().items_center().rounded(7).border_1().border_color(t.border).text_size(12).text_color(t.muted)
             .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
             .on_click(() => openOverlay({ mod: "hq-issues", kind: "popup", width: 210, height: 196, props: { sortMenu: true } }))
-            .child(SORTS[sort()].label.replace(/ updated$/, "")).child(div().text_size(9).child("▼"))))
+            .child(tr(`sortShort.${sort()}`)).child(div().text_size(9).child("▼"))))
         .child(h_flex().gap(6).items_center()
           .child(h_flex().flex_none().p(2).gap(2).rounded(8).border_1().border_color(t.border)
-            .child(this.segment("state-open", cached ? `Open ${open >= FULL ? `${FULL}+` : open}` : "Open", this.state === "OPEN", t, (_e, cx) => { this.state = "OPEN"; cx.notify(); }))
-            .child(this.segment("state-closed", cached ? `Closed ${closed}` : "Closed", this.state === "CLOSED", t, (_e, cx) => { this.state = "CLOSED"; cx.notify(); })))
+            .child(this.segment("state-open", cached ? tr("openCount", { n: open >= FULL ? `${FULL}+` : open }) : tr("open"), this.state === "OPEN", t, (_e, cx) => { this.state = "OPEN"; cx.notify(); }))
+            .child(this.segment("state-closed", cached ? tr("closedCount", { n: closed }) : tr("closed"), this.state === "CLOSED", t, (_e, cx) => { this.state = "CLOSED"; cx.notify(); })))
           .child(div().flex_1())
           .child(h_flex().flex_none().p(2).gap(2).rounded(8).border_1().border_color(t.border)
-            .child(this.segment("filter-all", "All", !this.mine, t, (_e, cx) => { this.mine = false; cx.notify(); }))
-            .child(this.segment("filter-mine", "Mine", this.mine, t, (_e, cx) => { this.mine = true; cx.notify(); })))))
+            .child(this.segment("filter-all", tr("all"), !this.mine, t, (_e, cx) => { this.mine = false; cx.notify(); }))
+            .child(this.segment("filter-mine", tr("mine"), this.mine, t, (_e, cx) => { this.mine = true; cx.notify(); })))))
       .child(v_flex().id("issues-list").flex_1().min_h(0).overflow_y_scrollbar().p(6).gap(1)
         .when(Boolean(this.error) && list.length > 0, (e) => e.child(div().px(10).py(4).text_size(11).text_color(t.ansi1).child(this.error)))
-        .when(this.mentioned.length > 0, (e) => e.child(this.heading("In this terminal", t))
+        .when(this.mentioned.length > 0, (e) => e.child(this.heading(tr("inTerminal"), t))
           .children(this.mentioned.map((i) => this.row(i, t, "mentioned")))
-          .child(this.heading(`${this.state === "OPEN" ? "Open" : "Closed"} issues${this.mine ? " assigned to you" : ""}`, t)))
+          .child(this.heading(tr(this.mine ? (opened ? "openMine" : "closedMine") : (opened ? "openIssues" : "closedIssues")), t)))
         .children(list.map((i) => this.row(i, t)))
-        .when(!list.length, (e) => e.child(div().px(16).py(28).text_size(12).text_center().text_color(this.error ? t.ansi1 : t.dim).child(empty))));
+        .when(!list.length, (e) => e.child(div().px(16).py(28).text_size(12).text_center().text_color(this.error ? t.ansi1 : t.dim).child(none))));
   }
 }

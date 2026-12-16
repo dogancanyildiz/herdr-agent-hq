@@ -267,7 +267,8 @@ function card(zone, rect, deptName, peers, waits, target) {
     .child(zone.id === "meeting"
       // Thin strip: long whiteboard on the wall, long table with chairs, a small plant at each end.
       ? div().absolute().left(4).top(4).child(meetingRoom(w - 16, h - 16, t("floor.meetingHeading"), t("floor.meetingSubheading")))
-      : h_flex().absolute().left(12).top(CARD_TOP - 4).w(rect.perRow && zone.kind === "project" ? rect.perRow * 116 - 12 : w - 32).flex_wrap().gap_y(14).gap_x(12).items_end()
+      // 4 px slack: at fractional zoom (0.7) rounding made an exact-width row wrap its last desk out of the room.
+      : h_flex().absolute().left(12).top(CARD_TOP - 4).w(rect.perRow && zone.kind === "project" ? rect.perRow * 116 - 8 : w - 32).flex_wrap().gap_y(14).gap_x(12).items_end()
         .children(stations.filter(Boolean))
         .when(!stations.length, (el) => el.child(div().text_size(10).text_color(P.dim).child(t("org.empty")))));
 }

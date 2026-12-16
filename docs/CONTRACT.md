@@ -82,7 +82,7 @@ The collector does not write these values.
 
 Not published: the nav copy reads git (`git.js`, every 10 s or when the shown folder changes) and,
 for a github.com remote, `gh` (`gh.js`, every 60 s or when the branch changes), on the shown space's
-machine, never while hidden. Popups get the nav's last read as props (`root`, `machine`, `space`,
+machine; while hidden only the first read (so a reload there keeps the chips). Popups get the nav's last read as props (`root`, `machine`, `space`,
 `repo`, `branch`, `upstream`, `ahead`, `behind`, `changes`; the PR popup also `pr` and `runs` as
 parsed by `parsePr` / `parseRuns`). In demo mode and in `herdr-app check` they draw `hq.demoGit`,
 `hq.demoBranches`, `hq.demoWorktrees`, `hq.demoPr`, `hq.demoRuns` from `fixtures.js` (raw command
@@ -97,10 +97,13 @@ oldest first. It reads each terminal's tail itself with `hc read <address> --lin
 only when the text is not blank, `agents()` still reports that agent `blocked` with the `since` of the last
 read, and a fresh read still shows the lines the card showed (`replyPlan`). The menu is
 judged on the whole 40-line tail (`menuOf`). For a numbered menu (`choiceOptions`), the reply must be one of
-its numbers. It goes out as `hc keys -- <address> <n>`, plus `enter` only if the same menu then highlights
-n. The card says "Sent." only when that Enter went out or the menu closed on the key. For a menu without
+its numbers, and the fresh read must show the same menu with the same highlighted line (`sameMenu`). Options 1-9
+go out as `hc keys -- <address> <n>`; option 10 and up as up/down presses from the highlighted line (a menu with no
+visible highlight is refused). Either way `enter` follows only if the same menu then highlights n. One hc round
+trip between that read and the key stays unchecked: hc has no conditional key. The card says "Sent." only when that Enter went out or the menu closed on the key. For a menu without
 numbers (`looksLikeMenu`: a highlighted option line with sibling lines, Yes/No lines, or a footer hint such
 as enter to select, ↑/↓, esc to cancel, (y/n)), no reply goes out and the card points to Go. Only when the
-tail shows no menu at all does the reply go out as `hc send --force -- <address> <text>`. In demo mode and in `herdr-app check` it draws the blocked agents of `hq.demoOrg` with
+tail shows no menu at all does the reply go out as `hc send --force -- <address> <text>`, and not while the
+fresh read shows unsent text in the agent's input box (`draftOf`). In demo mode and in `herdr-app check` it draws the blocked agents of `hq.demoOrg` with
 the terminal text in `hq.demoAsks` (raw, with ANSI and box lines, so the real cleaner runs), and reads and
 sends nothing.

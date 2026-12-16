@@ -7,6 +7,8 @@
 
 const EXACT = {
   // header, toolbar, columns
+  "Demo mode: nothing is run or changed.": "Demo modu: hiçbir komut çalışmaz, hiçbir şey değişmez.",
+  "Demo data: there is no diff to show.": "Demo verisi: gösterilecek fark yok.",
   "Back to repositories": "Depolara dön", "Switch repository": "Depo değiştir",
   "Fetch from remote": "Uzaktan fetch et", "Fetching…": "Fetch ediliyor…",
   "Fetch all repositories": "Tüm depoları fetch et", "Fetch all": "Tümünü fetch et",

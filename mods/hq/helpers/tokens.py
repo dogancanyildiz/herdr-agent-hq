@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sys
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -17,6 +18,10 @@ from _common import emit, ensure_dir, fail, home, now_ms, to_epoch_ms
 PRICES = {
     # model substring -> (input, output, cache_read, cache_write)
     # Gemini: AI Studio paid-tier list prices (ai.google.dev/gemini-api/docs/pricing), ≤200k tier.
+    # Gemini 4 standard tier, no prompt-length tiers (checked 2026-12-16).
+    "gemini-4-neon": (3.0, 15.0, 0.15, 0.0),
+    "gemini-4-carbon": (4.0, 20.0, 0.20, 0.0),
+    "gemini-4-hydrogen": (1.5, 7.5, 0.075, 0.0),
     "gemini-2.5-pro": (1.25, 10.0, 0.125, 0.0),
     "gemini-2.5-flash": (0.30, 2.50, 0.03, 0.0),
     "gemini-pro": (1.25, 10.0, 0.125, 0.0),
@@ -50,6 +55,8 @@ _git_root_cache: dict[str, str | None] = {}
 
 def price_of(model: str | None) -> tuple[float, float, float, float] | None:
     m = (model or "").lower()
+    if "orchestrator" in m:  # no list price; "gemini-pro" would match it
+        return None
     for key, p in PRICES.items():
         if key != "default" and key in m:
             return p
@@ -556,16 +563,45 @@ def collect_agy(pending_offsets: dict[str, int], meta: dict) -> list[dict]:
                 ts = to_epoch_ms(obj.get("created_at")) or now_ms()
                 step = obj.get("step_index")
                 key = f"agy|{brain_id}|{step}|{obj.get('created_at')}"
-                # Transcripts have no model name — do not invent a Gemini price.
+                # Older rows have no model name: they stay "agy", unpriced. The effort suffix does not change the price.
+                model = re.sub(r"-(none|low|medium|high|xhigh|max)$", "", str(obj.get("model") or "agy"))
                 events.append({
                     "t": ts, "provider": "agy", "cwd": cwd,
-                    "model": "agy",
+                    "model": model,
                     "input": inp, "output": out_t, "cache_read": cr, "cache_write": 0,
                     "tokens": inp + out_t + cr,
-                    "cost": NO_PRICE,
+                    "cost": NO_PRICE if model == "agy" else cost_usd(model, inp, out_t, cr, 0),
                     "k": key,
                 })
     return events
+
+
+def forget_agy_offsets() -> None:
+    root = os.path.join(home(), ".gemini", "antigravity-cli", "brain")
+    if not os.path.isdir(root):
+        return
+    for brain_id in os.listdir(root):
+        for path in _agy_transcript_paths(os.path.join(root, brain_id, ".system_generated", "logs")):
+            try:
+                os.remove(cache_path(path))
+            except OSError:
+                pass
+
+
+def drop_events(keys: set[str]) -> bool:
+    """Remove the cached events that are about to be appended again."""
+    if not keys or not os.path.isfile(state_path()):
+        return True
+    try:
+        tmp = state_path() + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            for e in load_events(None):
+                if e.get("k") not in keys:
+                    f.write(json.dumps(e, ensure_ascii=False) + "\n")
+        os.replace(tmp, state_path())
+        return True
+    except OSError:
+        return False
 
 
 def top_projects(events: list[dict], n: int = 5) -> list[str]:
@@ -641,16 +677,27 @@ def build(range_key: str, spaces: list[dict], weekly_windows: dict) -> dict:
     pending_offsets: dict[str, int] = {}
     seen = load_seen()
     meta = load_meta()
-    fresh = (
-        collect_claude(pending_offsets, seen)
-        + collect_codex(pending_offsets, meta)
-        + collect_agy(pending_offsets, meta)
-    )
-    if append_events(fresh):
+    # Once: agy rows cached before model names were read get re-read. Events whose log is gone are kept.
+    agy_stamp = os.path.join(cache_dir(), "agy_models")
+    reread = not os.path.exists(agy_stamp)
+    if reread:
+        forget_agy_offsets()
+    agy = collect_agy(pending_offsets, meta)
+    if reread:  # rows the 90-day prune already removed stay removed
+        agy = [e for e in agy if e["t"] >= now - PRUNE_AFTER_MS]
+    fresh = collect_claude(pending_offsets, seen) + collect_codex(pending_offsets, meta) + agy
+    ready = drop_events({e["k"] for e in agy}) if reread else True
+    if ready and append_events(fresh):
         for path, off in pending_offsets.items():
             write_offset(path, off)
         save_seen(seen, now)
         save_meta(meta)
+        # Last: a crash before this only repeats the re-read, which drops its own rows first.
+        if reread:
+            try:
+                open(agy_stamp, "w").close()
+            except OSError:
+                pass
 
     events_all = load_events(load_since)
     for e in events_all:

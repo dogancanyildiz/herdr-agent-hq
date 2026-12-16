@@ -5,7 +5,8 @@ import { v_flex, h_flex } from "gpui-base";
 import { props, closeOverlay, notify, theme, run, exec } from "herdr";
 import { menuFor } from "./git.js";
 import { readCommitMessage } from "./copy-message.js";
-import { perform, openDialog, showChanges } from "./act.js";
+import { perform, openDialog, showChanges, demoNotice } from "./act.js";
+import { isDemo } from "./demo.js";
 import { t as tr } from "./i18n.js";
 
 // A glyph of this mod, or another mod's icon by its path (Herdr's own Changes icon).
@@ -24,6 +25,7 @@ export class Menu {
     const it = this.items[i], { overlay, ctx } = props();
     if (!it || it.separator || this.busy) return;
     const a = it.action;
+    if (isDemo()) { closeOverlay(overlay); demoNotice(); return; }
     if (a.type === "newTab") {
       // As Herdr's + menu: a tab in the selected space, here in the repository.
       closeOverlay(overlay);

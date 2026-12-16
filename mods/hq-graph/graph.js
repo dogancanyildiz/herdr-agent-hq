@@ -7,7 +7,8 @@ import { spaces, panes, focused, layout, exec, watchFolder, readTextFile, theme,
 import { layoutLanes } from "./lanes.js";
 import { READ, STATUS, UNCOMMITTED, LABEL, logArgs, parseLog, parseStatus, withUncommitted, labelsOf, hitLabel,
   menuFor, menuHeight, fileArgs, joinFiles, diffArgs, diffRows } from "./git.js";
-import { perform, openDialog, showChanges } from "./act.js";
+import { perform, openDialog, showChanges, demoNotice } from "./act.js";
+import { isDemo, demoFolder, demoDetails } from "./demo.js";
 import { icon } from "./menu.js";
 import { t as tr } from "./i18n.js";
 import { depthOf, unsearched, findArgs, parseFound, REPO_STATUS, LATEST_TAG, FETCH, REMOTES, fetchable, parseRepoStatus, parseRemotes, webUrl, syncOf } from "./repos.js";
@@ -172,7 +173,7 @@ export class Graph {
     cx.timer.every(15000, (cx) => { if (!this.watching || this.state === "workspace") this.refresh(cx, true, true); this.warm(cx); });
   }
 
-  key() { return JSON.stringify(location(this.folder)); }
+  key() { return isDemo() ? "demo" : JSON.stringify(location(this.folder)); }
 
   reset() {
     Object.assign(this, folderState());
@@ -210,6 +211,7 @@ export class Graph {
     cx.spawn(async () => {
       try {
         for (const [key, { cwd, on }] of order) {
+          if (isDemo()) break;
           const scope = scopeOf(this);
           const read = await readFolder(cwd, on, { all: this.all, remotes: this.remotes, limit: PAGE, status: false }).catch(() => null);
           if (read && key !== this.context && !this.seen.has(key) && scope === scopeOf(this)) {
@@ -226,6 +228,7 @@ export class Graph {
   refresh(cx, full = true, timer = false) {
     const { cwd, on } = location(this.folder), context = this.key();
     if (context !== this.context) { this.enter(context); full = true; }
+    if (isDemo()) { Object.assign(this, demoFolder(this)); this.build(); return; }
     if (!cwd) { this.state = "nofolder"; return; }
     // A repository opened from the Manygit list loads in place of the folder.
     const { all, remotes, limit } = this, opened = this.opened;
@@ -290,7 +293,7 @@ export class Graph {
 
   // on: the machine the list was read on, never whatever the panel shows by the time it runs.
   async readStatus(path, on, stale, cx) {
-    if (stale()) return;
+    if (stale() || isDemo()) return;
     const st = await readRepo(path, on, tagsShown()).catch((e) => ({ error: String(e?.message ?? e) }));
     if (stale() || !this.workspace) return;
     if (JSON.stringify(st) !== JSON.stringify(this.statuses.get(path))) { this.statuses.set(path, st); cx.notify(); }
@@ -327,6 +330,7 @@ export class Graph {
     const stale = () => this.workspace?.root !== run.root;
     cx.spawn(async (cx) => {
       await pool(repos, 8, async (r) => {
+        if (isDemo()) return;
         const out = await exec("env", FETCH, { cwd: r.path, on }).catch((e) => ({ code: 1, stderr: String(e?.message ?? e) }));
         if (out.code === 0) this.fetchErrors.delete(r.path);
         else { run.failed++; this.fetchErrors.set(r.path, (out.stderr || "git fetch failed").trim().split("\n").pop()); }
@@ -425,6 +429,7 @@ export class Graph {
   setRemotes(cx) { this.remotes = !this.remotes; this.refresh(cx); cx.notify(); }
 
   fetch(cx) {
+    if (isDemo()) return demoNotice();
     if (this.fetching || !this.ctx) return;
     this.fetching = true;
     const ctx = this.ctx;
@@ -522,6 +527,7 @@ export class Graph {
   }
 
   checkout(part, cx) {
+    if (isDemo()) return demoNotice();
     const ctx = this.ctx;
     if (part.kind === "branch" && part.name !== ctx.current) cx.spawn(async () => { await perform({ type: "checkout", name: part.name }, {}, ctx); });
     else if (part.kind === "remote") {
@@ -534,6 +540,7 @@ export class Graph {
   contextMenu(key, e, cx) {
     const commit = this.commits[this.index.get(key)];
     if (!commit || !this.ctx) return;
+    if (isDemo()) return demoNotice();
     if (e.bounds?.height) this.scale = e.bounds.height / this.rowH();
     const x = (e.local_position?.x ?? 0) / this.unit();
     const hit = commit.uncommitted ? null : hitLabel(this.labels.get(key), x, this.graphWidth(), this.labelLimit());
@@ -553,6 +560,7 @@ export class Graph {
   }
 
   loadDetails(commit, cx) {
+    if (isDemo()) { this.details = demoDetails(commit); return; }
     const hash = commit.hash, git = (args) => exec("git", [...READ, ...args], { cwd: this.root, on: this.on });
     const key = `${this.on}\0${this.root}\0${hash}`, known = !commit.uncommitted && this.commitDetails.get(key);
     if (known) { this.details = known; return; }
@@ -581,6 +589,7 @@ export class Graph {
   openDiff(commit, file, cx) {
     this.diff = { path: file.path, rows: null, width: 300 };
     const hash = commit.hash;
+    if (isDemo()) { this.diff.rows = [{ kind: "", text: tr("Demo data: there is no diff to show.") }]; cx.notify(); return; }
     cx.spawn(async (cx) => {
       let rows;
       try {

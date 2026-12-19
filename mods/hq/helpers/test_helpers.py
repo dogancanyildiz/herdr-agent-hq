@@ -1198,7 +1198,7 @@ class CtxModeTests(unittest.TestCase):
     EVENTS = """CREATE TABLE events (seq INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL,
         worktree TEXT NOT NULL, agent TEXT NOT NULL, kind TEXT NOT NULL, tool TEXT, turn INTEGER NOT NULL,
         sandbox_bytes INTEGER NOT NULL DEFAULT 0, returned_bytes INTEGER NOT NULL DEFAULT 0,
-        created_at INTEGER NOT NULL, accessed_at INTEGER NOT NULL)"""
+        created_at INTEGER NOT NULL, accessed_at INTEGER NOT NULL, subagent TEXT)"""
 
     def _db(self, path, rows):
         import sqlite3
@@ -1214,11 +1214,11 @@ class CtxModeTests(unittest.TestCase):
 
     def test_summarize_matches_ctx_stats_rules(self):
         rows = [
-            ("2026-12-18", "Bash", 3, 1000, 400),
-            ("2026-12-19", "Bash", 1, 500, 100),
-            ("2026-12-19", "ctx_index", 1, 2000, 0),
-            ("2026-12-19", "ctx_search", 2, 0, 1500),  # search returns indexed text: merged with index
-            ("2026-12-19", "ctx_execute", 1, 50, 300),  # returned more than made: clamps to 0, not listed
+            ("2026-12-18", "Bash", "s1", 3, 1000, 400),
+            ("2026-12-19", "Bash", "s1", 1, 500, 100),
+            ("2026-12-19", "ctx_index", "s1", 1, 2000, 0),
+            ("2026-12-19", "ctx_search", "s1", 2, 0, 1500),  # search returns indexed text: merged with index
+            ("2026-12-19", "ctx_execute", "s1", 1, 50, 300),  # returned more than made: tool clamps to 0, not listed
         ]
         got = ctxmode_mod.summarize(rows)
         self.assertEqual(got["summary"], {"calls": 8, "produced": 3550, "returned": 2300, "saved": 1250, "pct": 35.2})
@@ -1228,9 +1228,18 @@ class CtxModeTests(unittest.TestCase):
         self.assertEqual(got["tools"][1]["count"], 3)
         self.assertEqual(ctxmode_mod.summarize([])["summary"]["pct"], 0.0)
 
+    def test_search_only_session_does_not_cancel_other_savings(self):
+        rows = [
+            ("2026-12-19", "Bash", "s1", 1, 9000, 0),
+            ("2026-12-19", "ctx_search", "s2", 1, 0, 12000),
+        ]
+        got = ctxmode_mod.summarize(rows)
+        self.assertEqual(got["summary"]["saved"], 9000)
+        self.assertEqual(got["daily"], [{"date": "2026-12-19", "saved": 9000}])
+
     def test_summarize_keeps_last_days_and_top_tools(self):
-        rows = [(f"2026-11-{d:02d}", f"t{d}", 1, 100 + d, 0) for d in range(1, 31)]
-        rows += [(f"2026-10-{d:02d}", "old", 1, 10, 0) for d in range(1, 6)]
+        rows = [(f"2026-11-{d:02d}", f"t{d}", "s", 1, 100 + d, 0) for d in range(1, 31)]
+        rows += [(f"2026-10-{d:02d}", "old", "s", 1, 10, 0) for d in range(1, 6)]
         got = ctxmode_mod.summarize(rows, days=30, limit=8)
         self.assertEqual(len(got["daily"]), 30)
         self.assertEqual(got["daily"][0]["date"], "2026-11-01")
@@ -1238,7 +1247,8 @@ class CtxModeTests(unittest.TestCase):
         self.assertEqual(got["tools"][0]["tool"], "t30")
 
     def test_main_reads_every_project_read_only_and_skips_bad_db(self):
-        day_ms = int(datetime.datetime(2026, 12, 19, 12).timestamp() * 1000)
+        # 00:30 local: a UTC date would be the day before on this machine (UTC+3)
+        day_ms = int(datetime.datetime(2026, 12, 19, 0, 30).timestamp() * 1000)
         with tempfile.TemporaryDirectory() as home:
             root = os.path.join(home, ".context-mode", "projects")
             for name in ("a", "b", "bad"):
@@ -1262,6 +1272,18 @@ class CtxModeTests(unittest.TestCase):
             "calls": 2, "produced": 1900, "returned": 100, "saved": 1800, "pct": 94.7, "projects": 2, "skipped": 1})
         self.assertEqual(data["daily"], [{"date": "2026-12-19", "saved": 1800}])
         self.assertEqual(before, after)
+
+    def test_main_errors_when_every_db_is_unreadable(self):
+        with tempfile.TemporaryDirectory() as home:
+            path = os.path.join(home, ".context-mode", "projects", "a")
+            os.makedirs(path)
+            with open(os.path.join(path, "context.db"), "w") as f:
+                f.write("not sqlite")
+            out = io.StringIO()
+            with mock.patch.object(ctxmode_mod, "home", return_value=home), mock.patch("sys.stdout", out), \
+                 self.assertRaises(SystemExit):
+                ctxmode_mod.main()
+        self.assertEqual(json.loads(out.getvalue()), {"error": "context-mode data unreadable"})
 
     def test_main_without_context_mode_fails_cleanly(self):
         out = io.StringIO()

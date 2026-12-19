@@ -13,6 +13,7 @@ const JOBS = [
   { key: "quota", script: "quota.py", every: 5 * 60e3, timeout: 120000 },
   { key: "tokens", script: "tokens.py", every: 5 * 60e3, timeout: 180000 },
   { key: "rtk", script: "rtk.py", every: 2 * 60e3, timeout: 90000 },
+  { key: "ctx", script: "ctxmode.py", every: 2 * 60e3, timeout: 30000 },
   { key: "skills", script: "skills.py", every: 60e3, timeout: 180000 },
   { key: "ops", script: "ops.py", every: 30e3, timeout: 60000 },
   { key: "update", script: "update.py", every: 6 * 3600e3, timeout: 30000 },

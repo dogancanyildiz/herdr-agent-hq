@@ -2,6 +2,7 @@
 """Unit tests for parse/calc helpers — no real CLI calls, no real ~/.cache/hq."""
 from __future__ import annotations
 
+import io
 import json
 import datetime
 import os
@@ -21,6 +22,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import _common  # noqa: E402
+import ctxmode as ctxmode_mod  # noqa: E402
 import ops as ops_mod  # noqa: E402
 import rtk as rtk_mod  # noqa: E402
 import tokens as tokens_mod  # noqa: E402
@@ -1190,6 +1192,101 @@ class OpsImportTests(unittest.TestCase):
         data = json.loads(p.stdout.strip().splitlines()[-1])
         for k in ("cpu", "mem", "disk", "load", "uptime_s", "os"):
             self.assertIn(k, data)
+
+
+class CtxModeTests(unittest.TestCase):
+    EVENTS = """CREATE TABLE events (seq INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL,
+        worktree TEXT NOT NULL, agent TEXT NOT NULL, kind TEXT NOT NULL, tool TEXT, turn INTEGER NOT NULL,
+        sandbox_bytes INTEGER NOT NULL DEFAULT 0, returned_bytes INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL, accessed_at INTEGER NOT NULL)"""
+
+    def _db(self, path, rows):
+        import sqlite3
+        conn = sqlite3.connect(path)
+        conn.execute(self.EVENTS)
+        conn.executemany(
+            "INSERT INTO events (session_id, worktree, agent, kind, tool, turn, sandbox_bytes, returned_bytes,"
+            " created_at, accessed_at) VALUES ('s', '/w', 'claude-code', ?, ?, 0, ?, ?, ?, ?)",
+            [(k, t, p, r, at, at) for k, t, p, r, at in rows],
+        )
+        conn.commit()
+        conn.close()
+
+    def test_summarize_matches_ctx_stats_rules(self):
+        rows = [
+            ("2026-12-18", "Bash", 3, 1000, 400),
+            ("2026-12-19", "Bash", 1, 500, 100),
+            ("2026-12-19", "ctx_index", 1, 2000, 0),
+            ("2026-12-19", "ctx_search", 2, 0, 1500),  # search returns indexed text: merged with index
+            ("2026-12-19", "ctx_execute", 1, 50, 300),  # returned more than made: clamps to 0, not listed
+        ]
+        got = ctxmode_mod.summarize(rows)
+        self.assertEqual(got["summary"], {"calls": 8, "produced": 3550, "returned": 2300, "saved": 1250, "pct": 35.2})
+        self.assertEqual(got["daily"], [{"date": "2026-12-18", "saved": 600}, {"date": "2026-12-19", "saved": 650}])
+        self.assertEqual([t["tool"] for t in got["tools"]], ["Bash", "ctx_index + search"])
+        self.assertEqual(got["tools"][0], {"tool": "Bash", "count": 4, "saved": 1000, "pct": 66.7})
+        self.assertEqual(got["tools"][1]["count"], 3)
+        self.assertEqual(ctxmode_mod.summarize([])["summary"]["pct"], 0.0)
+
+    def test_summarize_keeps_last_days_and_top_tools(self):
+        rows = [(f"2026-11-{d:02d}", f"t{d}", 1, 100 + d, 0) for d in range(1, 31)]
+        rows += [(f"2026-10-{d:02d}", "old", 1, 10, 0) for d in range(1, 6)]
+        got = ctxmode_mod.summarize(rows, days=30, limit=8)
+        self.assertEqual(len(got["daily"]), 30)
+        self.assertEqual(got["daily"][0]["date"], "2026-11-01")
+        self.assertEqual(len(got["tools"]), 8)
+        self.assertEqual(got["tools"][0]["tool"], "t30")
+
+    def test_main_reads_every_project_read_only_and_skips_bad_db(self):
+        day_ms = int(datetime.datetime(2026, 12, 19, 12).timestamp() * 1000)
+        with tempfile.TemporaryDirectory() as home:
+            root = os.path.join(home, ".context-mode", "projects")
+            for name in ("a", "b", "bad"):
+                os.makedirs(os.path.join(root, name))
+            self._db(os.path.join(root, "a", "context.db"), [
+                ("cmd", "Bash", 900, 100, day_ms),
+                ("cmd", "ctx_stats", 0, 2000, day_ms),  # ctx_stats itself is not counted
+                ("cost", "Bash", 5000, 0, day_ms),  # cost rows are not calls
+                ("prompt", None, 7000, 0, day_ms),  # no tool: not a call
+            ])
+            self._db(os.path.join(root, "b", "context.db"), [("index", "Read", 1000, 0, day_ms)])
+            with open(os.path.join(root, "bad", "context.db"), "w") as f:
+                f.write("not sqlite")
+            before = {p: os.path.getmtime(os.path.join(root, p, "context.db")) for p in ("a", "b")}
+            out = io.StringIO()
+            with mock.patch.object(ctxmode_mod, "home", return_value=home), mock.patch("sys.stdout", out):
+                ctxmode_mod.main()
+            after = {p: os.path.getmtime(os.path.join(root, p, "context.db")) for p in ("a", "b")}
+        data = json.loads(out.getvalue())
+        self.assertEqual(data["summary"], {
+            "calls": 2, "produced": 1900, "returned": 100, "saved": 1800, "pct": 94.7, "projects": 2, "skipped": 1})
+        self.assertEqual(data["daily"], [{"date": "2026-12-19", "saved": 1800}])
+        self.assertEqual(before, after)
+
+    def test_main_without_context_mode_fails_cleanly(self):
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as home, \
+             mock.patch.object(ctxmode_mod, "home", return_value=home), mock.patch("sys.stdout", out), \
+             self.assertRaises(SystemExit):
+            ctxmode_mod.main()
+        self.assertEqual(json.loads(out.getvalue()), {"error": "context-mode not installed"})
+
+    def test_rtk_coverage_has_context_mode_column(self):
+        def targets(name):
+            return ({"claude", "antigravity-cli"} if name == "context-mode" else {"codex"}), None
+        with tempfile.TemporaryDirectory() as home:
+            os.makedirs(os.path.join(home, ".cursor"))
+            with open(os.path.join(home, ".cursor", "hooks.json"), "w") as f:
+                f.write("ponytail")  # Cursor ponytail hint must not leak into the context-mode column
+            with mock.patch.object(rtk_mod, "home", return_value=home), \
+                 mock.patch.object(rtk_mod, "plugin_targets", side_effect=targets):
+                rows = {r["agent"]: r for r in rtk_mod.build_coverage()}
+        self.assertEqual(rows["Claude Code"]["ctx"], "full")
+        self.assertEqual(rows["Antigravity"]["ctx"], "full")
+        self.assertEqual(rows["Codex"]["ctx"], "none")
+        self.assertEqual(rows["Cursor"]["ctx"], "none")
+        self.assertEqual(rows["Cursor"]["ponytail"], "partial")
+        self.assertEqual(rows["Codex"]["ponytail"], "full")
 
 
 if __name__ == "__main__":

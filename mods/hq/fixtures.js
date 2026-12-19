@@ -136,9 +136,20 @@ export const FIXTURES = {
     ],
     daily: Array.from({ length: 30 }, (_, i) => ({ date: `2026-11-${String(i + 1).padStart(2, "0")}`, saved: Math.round(1e3 * Math.max(2, 30 + 45 * Math.abs(Math.sin(i * 0.55)) + 18 * Math.sin(i * 1.9) + (i % 7 > 4 ? -25 : 0))) })),
     coverage: [
-      { agent: "Claude Code", rtk: "full", ponytail: "full" }, { agent: "Codex", rtk: "full", ponytail: "full" },
-      { agent: "Copilot CLI", rtk: "full", ponytail: "full" }, { agent: "Cursor", rtk: "full", ponytail: "partial" },
-      { agent: "Antigravity", rtk: "full", ponytail: "partial" }, { agent: "opencode", rtk: "none", ponytail: "none" },
+      { agent: "Claude Code", rtk: "full", ponytail: "full", ctx: "full" }, { agent: "Codex", rtk: "full", ponytail: "full", ctx: "full" },
+      { agent: "Copilot CLI", rtk: "full", ponytail: "full", ctx: "full" }, { agent: "Cursor", rtk: "full", ponytail: "partial", ctx: "none" },
+      { agent: "Antigravity", rtk: "full", ponytail: "partial", ctx: "full" }, { agent: "opencode", rtk: "none", ponytail: "none", ctx: "none" },
+    ],
+  },
+
+  "hq.ctx": {
+    at: now,
+    summary: { calls: 2140, produced: 48.6e6, returned: 6.9e6, saved: 41.7e6, pct: 85.8, projects: 7, skipped: 0 },
+    daily: Array.from({ length: 30 }, (_, i) => ({ date: `2026-11-${String(i + 1).padStart(2, "0")}`, saved: Math.round(1e4 * Math.max(5, 120 + 90 * Math.abs(Math.cos(i * 0.4)) + (i % 7 > 4 ? -80 : 0))) })),
+    tools: [
+      { tool: "ctx_execute", count: 610, saved: 18.2e6, pct: 96.1 }, { tool: "Bash", count: 1180, saved: 9.4e6, pct: 61.3 },
+      { tool: "mcp:orbit:get_doc", count: 42, saved: 6.1e6, pct: 98.3 }, { tool: "Read", count: 260, saved: 5.3e6, pct: 88.4 },
+      { tool: "ctx_index + search", count: 48, saved: 2.7e6, pct: 54.0 },
     ],
   },
 

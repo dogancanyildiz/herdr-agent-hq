@@ -1,4 +1,4 @@
-// TASARRUF: rtk savings totals, daily curve, command rates, agent coverage.
+// TASARRUF: rtk savings totals, daily curve, command rates, agent coverage; context-mode bytes kept out.
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import {
@@ -15,8 +15,13 @@ export default class Save {
 
   render() {
     const rtk = data("hq.rtk");
-    if (!rtk || rtk.error) return page(empty(rtk?.error || t("save.noData")));
+    const ctx = data("hq.ctx");
+    if ((!rtk || rtk.error) && (!ctx || ctx.error)) return page(empty(rtk?.error || t("save.noData")));
+    return page(...this.rtkSection(rtk), ...this.ctxSection(ctx));
+  }
 
+  rtkSection(rtk) {
+    if (!rtk || rtk.error) return [card("rtk", null, div().h(60).child(empty(rtk?.error || t("save.noData"))))];
     const s = rtk.summary || {};
     const cmds = rtk.commands || [];
     const head1 = headline(
@@ -26,16 +31,31 @@ export default class Save {
     );
     const head2 = headline(P.blue, t("save.topTwo"), topTwoCommandsLine(cmds, t));
 
-    return page(
+    return [
       h_flex().gap(16).children([head1, head2]),
       this.stackCard(s),
       h_flex().gap(12).items_start()
-        .child(div().flex_1().min_w(0).child(this.dailyCard(rtk)))
+        .child(div().flex_1().min_w(0).child(this.dailyCard(rtk.daily || [], P.green)))
         .child(div().flex_1().min_w(0).child(this.ratesCard(cmds))),
       h_flex().gap(12).items_start()
-        .child(div().flex_1().min_w(0).child(this.cmdsCard(cmds)))
+        .child(div().flex_1().min_w(0).child(this.cmdsCard(cmds, t("save.topCommands"), t("save.token"), num)))
         .child(div().flex_1().min_w(0).child(this.coverageCard(rtk.coverage || []))),
-    );
+    ];
+  }
+
+  // context-mode: bytes kept out of agent context (sandboxed runs, indexed reads).
+  ctxSection(ctx) {
+    if (!ctx || ctx.error) return [card("context-mode", null, div().h(60).child(empty(ctx?.error || t("save.ctxNoData"))))];
+    const s = ctx.summary || {};
+    const tools = (ctx.tools || []).map((x) => ({ cmd: x.tool, saved: x.saved, pct: x.pct }));
+    return [
+      headline(P.mauve,
+        t("save.ctxSaved", { amount: bytes(s.saved) }),
+        t("save.ctxSub", { count: formatCount(s.calls), pct: pct(s.pct, 1), sent: bytes(s.returned) })),
+      h_flex().gap(12).items_start()
+        .child(div().flex_1().min_w(0).child(this.dailyCard(ctx.daily || [], P.mauve, t("save.ctxDaily"))))
+        .child(div().flex_1().min_w(0).child(this.cmdsCard(tools, t("save.ctxTopTools"), t("save.bytes"), bytes, P.mauve))),
+    ];
   }
 
   stackCard(s) {
@@ -59,17 +79,16 @@ export default class Save {
     );
   }
 
-  dailyCard(rtk) {
-    const daily = rtk.daily || [];
-    if (!daily.length) return card(t("save.dailySavings"), null, empty(t("save.noDailySeries")));
+  dailyCard(daily, color, title = t("save.dailySavings")) {
+    if (!daily.length) return card(title, null, empty(t("save.noDailySeries")));
     const vals = daily.map((d) => d.saved || 0);
     const max = Math.max(...vals, 1);
     const pts = vals.map((v, i) => [vals.length > 1 ? i / (vals.length - 1) : 0, v / max]);
-    return card(t("save.dailySavings"), t("save.lastDays", { n: daily.length }),
+    return card(title, t("save.lastDays", { n: daily.length }),
       plot(200,
         ...grid([0, 0.5, 1]),
-        area(pts, P.green, { opacity: 0.28 }),
-        line(pts, P.green, { width: 2 }),
+        area(pts, color, { opacity: 0.28 }),
+        line(pts, color, { width: 2 }),
       ),
     );
   }
@@ -95,8 +114,8 @@ export default class Save {
     );
   }
 
-  cmdsCard(cmds) {
-    if (!cmds.length) return card(t("save.topCommands"), t("save.token"), empty(t("save.noCommands")));
+  cmdsCard(cmds, title, unit, fmt, color = P.green) {
+    if (!cmds.length) return card(title, unit, empty(t("save.noCommands")));
     const max = Math.max(...cmds.map((c) => c.saved || 0), 1);
     const rows = cmds.map((c) => {
       const w = (100 * (c.saved || 0)) / max;
@@ -104,12 +123,12 @@ export default class Save {
         .child(div().w(150).overflow_hidden().text_ellipsis().child(c.cmd))
         .child(
           div().flex_1().h(14).bg(P.bg).border(1).border_color(P.line)
-            .child(div().h_full().w(`${w}%`).bg(P.green)),
+            .child(div().h_full().w(`${w}%`).bg(color)),
         )
-        .child(div().w(64).text_right().font_semibold().child(num(c.saved)))
+        .child(div().w(64).text_right().font_semibold().child(fmt(c.saved)))
         .child(div().w(54).text_right().text_color(P.mut).child(pct(c.pct, 1)));
     });
-    return card(t("save.topCommands"), t("save.token"), ...rows);
+    return card(title, unit, ...rows);
   }
 
   coverageCard(coverage) {
@@ -117,7 +136,8 @@ export default class Save {
     const gridHead = h_flex().gap(8).mb(6).items_center()
       .child(div().flex_1())
       .child(div().flex_1().flex().justify_center().child(cap("rtk")))
-      .child(div().flex_1().flex().justify_center().child(cap("ponytail")));
+      .child(div().flex_1().flex().justify_center().child(cap("ponytail")))
+      .child(div().flex_1().flex().justify_center().child(cap("context-mode")));
 
     const cell = (v) => {
       const label = coverageLabel(v, t);
@@ -133,7 +153,8 @@ export default class Save {
       h_flex().gap(8).items_center().mb(6)
         .child(div().flex_1().child(r.agent))
         .child(cell(r.rtk))
-        .child(cell(r.ponytail)),
+        .child(cell(r.ponytail))
+        .child(cell(r.ctx)),
     );
 
     return card(t("save.agentCoverage"), null,
@@ -151,6 +172,9 @@ function formatMillions(n) {
   return num(n);
 }
 
+
+// shortcut: decimal K/M/B suffix on bytes ("204.5KB"), switch to KiB units if exact sizes matter.
+const bytes = (n) => (n == null ? "—" : `${num(n)}B`);
 
 function formatCount(n) {
   if (n == null) return "—";

@@ -49,9 +49,9 @@ export default class Save {
     const s = ctx.summary || {};
     const tools = (ctx.tools || []).map((x) => ({ cmd: x.tool, saved: x.saved, pct: x.pct }));
     return [
-      headline(P.mauve,
+      h_flex().mt(8).child(headline(P.mauve,
         t("save.ctxSaved", { amount: bytes(s.saved) }),
-        t("save.ctxSub", { count: formatCount(s.calls), pct: pct(s.pct, 1), sent: bytes(s.returned) })),
+        t("save.ctxSub", { count: formatCount(s.calls), pct: pct(s.pct, 1), sent: bytes(s.returned) }))),
       h_flex().gap(12).items_start()
         .child(div().flex_1().min_w(0).child(this.dailyCard(ctx.daily || [], P.mauve, t("save.ctxDaily"))))
         .child(div().flex_1().min_w(0).child(this.cmdsCard(tools, t("save.ctxTopTools"), t("save.bytes"), bytes, P.mauve))),

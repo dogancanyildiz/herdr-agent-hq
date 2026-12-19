@@ -168,7 +168,9 @@ def build_coverage() -> list[dict]:
     # cursor hooks may also mention ponytail
     cursor_pony = file_has(os.path.join(h, ".cursor", "hooks.json"), "ponytail")
 
-    def pony(agent_key: str, label: str) -> str:
+    ctx_set, _ = plugin_targets("context-mode")
+
+    def pony(agent_key: str, label: str, targets: set[str] = pony_set, cursor_hint: bool = cursor_pony) -> str:
         keys = {agent_key, label.lower().replace(" ", "")}
         if label == "Claude Code":
             keys |= {"claude"}
@@ -176,11 +178,11 @@ def build_coverage() -> list[dict]:
             keys |= {"copilot"}
         if label == "Antigravity":
             keys |= {"antigravity", "antigravity-cli"}
-        if any(k in pony_set for k in keys):
+        if any(k in targets for k in keys):
             return "full"
-        if label == "Cursor" and cursor_pony:
+        if label == "Cursor" and cursor_hint:
             return "partial"
-        if label == "Antigravity" and ("antigravity-cli" in pony_set):
+        if label == "Antigravity" and ("antigravity-cli" in targets):
             return "partial"
         return "none"
 
@@ -198,6 +200,7 @@ def build_coverage() -> list[dict]:
             "agent": name,
             "rtk": coverage_level(rtk[name]),
             "ponytail": pony(keys[name], name),
+            "ctx": pony(keys[name], name, ctx_set, False),
         }
         for name in order
     ]

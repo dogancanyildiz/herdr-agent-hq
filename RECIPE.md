@@ -4,7 +4,7 @@ A dark Ayu-coloured window for running many coding agents at once. A 232px sideb
 departments, projects and agents with a status dot each. On the right, a row of six screen buttons
 (WORK, FLOOR, USAGE, SAVINGS, SKILLSHARE, OPS) switches the big stage: the normal Herdr terminals with
 role-aware pane headers, a pixel-art office where every agent is a small animal at a desk, quota and
-token boards, rtk savings, Skillshare distribution and machine health. A status bar along the bottom
+token boards, rtk and context-mode savings, Skillshare distribution and machine health. A status bar along the bottom
 counts working, blocked, done and idle agents, and holds a voice button and a Spotify strip. The
 interface is in English by default, with Turkish available.
 
@@ -19,7 +19,7 @@ folder and runs programs.
 
 | Program | Where | Why | When |
 |---|---|---|---|
-| `python3 -I helpers/{quota,tokens,rtk,skills,ops}.py` | `data.js` | fill the boards | every 5 min / 5 min / 2 min / 1 min / 30 s, only while the window is visible |
+| `python3 -I helpers/{quota,tokens,rtk,ctxmode,skills,ops}.py` | `data.js` | fill the boards | every 5 min / 5 min / 2 min / 2 min / 1 min / 30 s, only while the window is visible |
 | `python3 -I helpers/ops.py jobs` | `data.js` | local scheduled jobs | every 5 min, only while the window is visible |
 | `python3 -I -c <ops.py text>` on each connected machine (`exec(..., {on: machine})`) | `data.js` | remote CPU/memory/disk | every 30 s |
 | `claude -p --safe-mode --no-session-persistence --input-format stream-json ... --setting-sources ""` (a `get_usage` control request on stdin) | `quota.py` | Claude quota | 5 min |
@@ -63,7 +63,8 @@ folder and runs programs.
 | `~/.claude/projects/**/*.jsonl` | `tokens.py` | Claude token usage (`message.usage`, `message.model`) |
 | `~/.codex/sessions/**/rollout-*.jsonl` | `tokens.py`, `quota.py` (fallback `rate_limits`) | Codex tokens and quota |
 | `~/.gemini/antigravity-cli/` (`brain/**/.system_generated/logs/`, conversation history) | `tokens.py` | Antigravity tokens and working folder |
-| `~/.local/state/skillshare/plugins/*/state.json` | `skills.py`, `rtk.py` | ponytail applied targets and version (undocumented internal file; `plugin list -g` is the fallback) |
+| `~/.local/state/skillshare/plugins/*/state.json` | `skills.py`, `rtk.py` | ponytail and context-mode applied targets and version (undocumented internal file; `plugin list -g` is the fallback) |
+| `~/.context-mode/projects/*/context.db` (SQLite, opened read-only; `events` table, undocumented schema) | `ctxmode.py` | bytes context-mode kept out of agent context, per day and tool |
 | `~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.cursor/hooks.json`, `~/.copilot/hooks/rtk-rewrite.json`, `~/.gemini/config/plugins/rtk`, `~/.config/opencode/{plugins/,opencode.json,config.json}` | `rtk.py`, `skills.py` | only whether the text `rtk` / `ponytail` appears (coverage) |
 | `~/.cache/hq/` (read **and written**: offsets, `tokens_events.jsonl`, `claude_seen.json`, `session_meta.json`, `voice/*.wav`, `update.log`, `update.status`) | `tokens.py`, `voice.js`, status bar | incremental log offsets; temporary recordings; installer log and exit code |
 | `<Herdr home>/mods/hq/install.json` | `update.py` (written by `install.sh`) | installed version and the clone path the chip updates | read on each update check (at most every 6 h) |
@@ -71,12 +72,14 @@ folder and runs programs.
 | `<Herdr home>/hq-org.json` (`~/.config/herdr-app/hq-org.json`) | `org.js` via `readTextFile` | optional department rules |
 | `<Herdr home>/data/hq-issues/` (read **and written**: `repo-<owner>__<name>.json` with full issue bodies and comments in plain text, **public repositories only**: a private repository's issues stay in memory, and its old file is removed on start; `icons/`, `avatars/` (public profile pictures), `images/` for public repositories (emptied once, on the first start of this version, since it used to hold every repository's), `private-images/` for the rest, emptied on every start) | `mods/hq-issues` | issue cache, icons, downloaded avatars and images |
 
-**Network.** The only network call the mod itself starts is `git ls-remote --tags origin` on the
-install's own clone, at most every 6 h (a check younger than that is skipped, including when the window
-is shown or the mod reloads; a failed check retries about 20 min later). The chip appears only after `./install.sh` from a tagged git clone.
+**Network.** The mod reaches the network only through the programs listed above: `git ls-remote --tags origin`
+on the install's own clone, at most every 6 h (a check younger than that is skipped, including when the window
+is shown or the mod reloads; a failed check retries about 20 min later); `gh` for the nav's PR and CI chips
+on a github.com remote; `git fetch/pull/push` and `gh` actions from the git and PR popups, on click; and the
+Issues panel (`mods/hq-issues`), through `gh` and `curl`, only while it is the shown side panel or its dialog
+is open. The update chip appears only after `./install.sh` from a tagged git clone.
 Clicking it runs `git pull --ff-only` and then the `install.sh` just pulled from origin; the tag is not
-signed or otherwise verified. The Issues panel (`mods/hq-issues`) reaches GitHub through `gh` and `curl` as
-listed above, only while it is the shown side panel or its dialog is open. The Python helpers import no network module (no `urllib`, `socket`, `http`) and make no
+signed or otherwise verified. The Python helpers import no network module (no `urllib`, `socket`, `http`) and make no
 requests themselves. The CLIs they start (`claude`, `codex`, `agy`, `gh`, `skillshare`) do their own
 networking to fetch quota or sync skills; that is their behaviour, not the mod's. No credential, keychain
 or OAuth token is read (`gh` keeps the Copilot token); the Cursor quota is deliberately off (`reason: "off"`).
@@ -104,7 +107,7 @@ The six screens (all boards use a 16px-padded `#10141c` page with 1px `#1b1f29` 
 | WORK | `workview` | 42px tab strip (`hq-tabs`), then the active tab's panes (8px gap, `#10141c`, 1px `#1b1f29` border, `#e6b450` when focused, 16×14 terminal padding) and a hidden 368px Files / Changes / history panel (min 280, max 900); the history child `graph` is `hq-graph`, a renamed copy of [herdr-git-graph](https://github.com/rabeeh-ta/herdr-git-graph) (MIT) without its update check, in HQ's language; the issues child `issues` is `hq-issues`, a renamed copy of [herdr-issues](https://github.com/jankeesvw/herdr-issues) (MIT) that opens links with the platform's opener and fetches body images only from GitHub's hosts. Each pane has a 36px header (`hq` role `pane`) |
 | FLOOR (default) | `floor` | pixel office: a 128px wall (`#141821`, 8px `#2d3640` skirting) with three night-city windows, a "TODAY" whiteboard (working / blocked / done·idle counts), a clock, Claude·week and Codex·week bars, a "SHIP IT" poster, an rtk whiteboard; below, department columns of boxed cards as wide as the stage: a thin meeting strip on top, the first sidebar department's column in the middle (2× wide) with the others alternating left / right, each a room card with its themed decor over its project cards, a thin lounge strip at the bottom |
 | USAGE | `usage` | per provider: big forecast headline (22px semibold, green/yellow/red bar), a 30px weekly bar split by project colour with a yellow hatched forecast tail and a 2px elapsed tick, weekday labels; cumulative burn charts; a breakdown card with a 24h / 7d / 30d / all range switch, tokens and API list-price cost, per-project sparkline rows, daily stacked bars, per-model bars, unavailable providers |
-| SAVINGS | `save` | rtk: total saved headline, top-two commands, a 34px output-vs-trimmed bar, daily savings area chart, trim rate per command (dots on a 0–100% line), top commands bars, rtk / ponytail coverage per agent |
+| SAVINGS | `save` | rtk: total saved headline, top-two commands, a 34px output-vs-trimmed bar, daily savings area chart, trim rate per command (dots on a 0–100% line), top commands bars; context-mode (`hq.ctx`): bytes kept out of context headline, daily curve, top tools; rtk / ponytail / context-mode coverage per agent |
 | SKILLSHARE | `skills` | distribution flow map (source box with curves to each target, green synced / yellow not), Dashboard and Sync buttons, agent × (skill, ponytail, rtk, hook) matrix with ■ ◧ ·, context cost bars, library, today's log |
 | OPS | `ops` | machines online and alert headlines; per machine: last-hour CPU area chart and three 70px rings (CPU, memory, disk; green ≤65, yellow ≤85, red above); last 24 hours strips (48 cells of 30 min: ok green, warn yellow, down red, gap grey); duty list (agents in the space named "Ops"); scheduled jobs |
 
@@ -275,6 +278,9 @@ layouts/agent-hq.json   layouts/agent-hq.png (preview, 640×401)   themes/agent-
 mods/hq/        mod.json {"place":"none","title":"HQ"}; main.js routes props.role; helpers/ops.py reads machine metrics and local schedules
 mods/hq-tabs/   mod.json {"place":"none","title":"Sekmeler"}; main.js, palette.js
 mods/hq-toast/  mod.json {"place":"none","overlay":{"frame":"none"}}; main.js, palette.js
+mods/hq-graph/  mod.json {"place":"none"}; git history panel (copy of herdr-git-graph, see THIRD_PARTY_NOTICES.md)
+mods/hq-issues/ mod.json {"place":"none"}; Issues panel (copy of herdr-issues, see THIRD_PARTY_NOTICES.md)
+keys.json       opt-in key binding (ctrl-shift-m → hq.voice), merged by ./install.sh --keys
 bin/hq-send     installed to ~/.local/bin/hq-send
 ```
 
@@ -308,7 +314,7 @@ root row (padding 8, gap 8, divider 0)
 
 **`hq` roles** (`main.js`): `nav`, `tree`, `floor`, `usage`, `save`, `skills`, `ops`, `brand`
 (+`footer`), `status`, `pane` (any props with `pane`), `data`, and overlay roles `hire`, `move`,
-`agent`, `brandmenu`, `lang`. Each role is a plain class with `init(props, cx)` / `render(cx)`. With no
+`agent`, `brandmenu`, `lang`, `branches`, `sync`, `pr`, `asks`. Each role is a plain class with `init(props, cx)` / `render(cx)`. With no
 role during `herdr-app check`, `main.js` builds every role except `pane` and renders each at 1200×800
 with fixtures.
 
@@ -318,7 +324,7 @@ with fixtures.
 **herdr API:** `layout`, `run`, `shared`, `setShared`, `notify`, `checking`, `spaces`, `panes`,
 `agents`, `terminals`, `focused`, `machines`, `knownAgents`, `exec`, `hc`, `window`, `settings`,
 `openOverlay`, `closeOverlay`, `props`, `nextCommand`, `setAgentOrder`, `setBadge`, `keys`, `updates`,
-`home`, `appHome`, `readTextFile`, `localStorage`.
+`home`, `appHome`, `readTextFile`, `pickFolder`, `localStorage`.
 
 **Commands run:** `layout.select/show/hide/resize`, `space.select`, `space.new`, `agent.focus`,
 `terminal.peek`, `terminal.park`, `terminal.keep`, `terminal.paste`, `pane.focus/rename/split/zoom/close`,
@@ -329,8 +335,10 @@ with fixtures.
 
 | Key | Writer | Contents |
 |---|---|---|
-| `hq.quota`, `hq.tokens`, `hq.rtk`, `hq.skills`, `hq.ops` | `data` role only | `{at, ...}` or `{at, error}`; shapes in `docs/CONTRACT.md` and `fixtures.js` |
-| `hq.org` | sidebar, move popup, floor drop | `{departments, assign, order?}`; `order` (department ids) is written by dragging sidebar headers |
+| `hq.quota`, `hq.tokens`, `hq.rtk`, `hq.ctx`, `hq.skills`, `hq.ops`, `hq.update` | `data` role only | `{at, ...}` or `{at, error}`; shapes in `docs/CONTRACT.md` and `fixtures.js` |
+| `hq.org` | sidebar, move popup, floor drop | `{departments, assign, order?, projectOrder?}`; `order` (department ids) is written by dragging sidebar headers, `projectOrder` by dropping a project on another of its department |
+| `hq.updateAt` | `data` role; the update chip clears it after an install | epoch ms of the last update check |
+| `hq.updateRun`, `hq.gitReq` | status bar update chip; git, sync and PR popups | install in progress; "read git again" stamp |
 | `hq.brand`, `hq.range`, `hq.lang`, `hq.langPromptDismissed`, `hq.demo` | UI | person's choices |
 | `hq.voice` | voice | `{terminal, started, wav, pid, status}` |
 | `hq.voiceReq`, `hq.demoReq`, `hq.move` | any copy | stamped requests `{..., at}` run by the nav copy |
@@ -350,7 +358,7 @@ long work ends. So every copy listens with `nextCommand()` and writes a stamped 
 `hq.move` directly. The `nav` copy polls these every 200ms, runs each new one once, and drops requests
 older than 5s.
 
-**i18n.** `mods/hq/i18n/{en,tr}.js` (170 flat dotted keys each, plural objects `{one, other}`, `fmt`
+**i18n.** `mods/hq/i18n/{en,tr}.js` (the same flat dotted keys in each, plural objects `{one, other}`, `fmt`
 helpers for Turkish suffixes), `locales.js` lists them, `index.js` exports `t`, `lang`, `setLang`,
 `languages`. Missing keys fall back to English. See `docs/TRANSLATING.md`.
 
@@ -388,15 +396,16 @@ Palette: Ayu Dark (`kit.js` `P`).
   tab; remote terminals and the Lounge get labels only.
 - **Costs** are API list-price estimates, not bills; events without a known price count as unpriced.
 - **`hq-send`** must be on PATH for conversation badges; plain `hc send` draws none.
-- The layout names `hq-tabs` and `hq-toast` as separate mods; install all three folders or the tab strip
-  and toasts fall back / go missing. No `keys.json` ships: bind `hq.voice` / `hq.demo` yourself if wanted.
+- The layout names `hq-tabs`, `hq-toast`, `hq-graph` and `hq-issues` as separate mods; install all five
+  folders or the tab strip, toasts and side panels fall back or go missing. Key bindings are opt-in:
+  `./install.sh --keys` adds `ctrl-shift-m` → `hq.voice` for this layout only and never replaces a key in use;
+  bind `hq.demo` yourself if wanted.
 
 ## Done when
 
 - `herdr-app check mods/hq`, `herdr-app check mods/hq-tabs` and `herdr-app check mods/hq-toast` each
   print `check passed`.
-- `node --test 'mods/**/*.test.mjs'` passes (130 tests) and `(cd mods/hq/helpers && python3 -I -m unittest)` passes
-  (61 tests).
+- `node --test 'mods/**/*.test.mjs'` and `(cd mods/hq/helpers && python3 -I -m unittest)` pass.
 - `herdr-app do layout.switch '{"name":"agent-hq"}'` shows the sidebar, nav, FLOOR screen and status bar;
   each of the six nav buttons shows its screen and highlights in amber.
 - With no `hq.lang` set, the language dialog opens once; choosing Türkçe turns the nav into
@@ -406,7 +415,7 @@ Palette: Ayu Dark (`kit.js` `P`).
 - An agent that turns blocked shows a blinking "!" on its desk, the waiting banner, a yellow status-bar
   count and a Dock badge.
 - Within a few minutes of a visible window, USAGE shows each installed provider's weekly bar, SAVINGS
-  shows rtk totals (if rtk is installed) and OPS shows "this computer" with CPU, memory and disk rings.
+  shows rtk totals (if rtk is installed) and context-mode totals (if context-mode is installed), and OPS shows "this computer" with CPU, memory and disk rings.
 - Clicking a desk switches to WORK and focuses that agent; clicking an empty desk lists installed agents.
 - Renaming a pane role in its header adds `org.role` to the terminal (`hc get <t>` shows it) and the
   desk's plate changes.

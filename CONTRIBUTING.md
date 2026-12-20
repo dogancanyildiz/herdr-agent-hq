@@ -29,15 +29,6 @@ Every pull request runs the same unit tests and syntax checks in GitHub Actions 
 
 Do not read, store, or expose credentials, keychain entries, session tokens, or other secrets. Do not call undocumented endpoints. Keep sample data anonymous and use neutral project and machine names.
 
-## Pull requests
+## Pull requests and bug reports
 
-Before submitting, confirm:
-
-- [ ] The three checks above pass.
-- [ ] User-facing text uses `t()` and relevant translations are included.
-- [ ] No credentials, personal paths, or private project names were added.
-- [ ] The change description explains the behavior and any known limitation.
-
-## Bug reports
-
-Use the bug report template. Include the Herdr and OS versions, steps to reproduce, expected and actual behavior, and relevant logs with secrets removed. Attach a screenshot when it helps explain a UI issue.
+Fill in the pull request template's checklist and describe the behavior and any known limitation. For bugs, use the bug report template; attach a screenshot when it helps explain a UI issue.

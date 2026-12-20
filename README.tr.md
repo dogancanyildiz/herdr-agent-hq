@@ -12,8 +12,8 @@ Herdr Agent HQ, kodlama ajanlarını piksel sanatlı bir ofiste gösteren; kota,
 |---|---|
 | Çalışma | Herdr terminalleri, sekmeleri, panoları, dosyaları ve değişiklikleri; pano başlıklarında ajan rolü ve durumu. Yan panelde git geçmişi (commit grafiği, dal ve etiket kartları, sağ tık işlemleri) ve deponun GitHub issue'ları da var. |
 | Şirket | Bölüm sütunları: ilk bölüm ortada, diğerleri sağında ve solunda; her sütunda üstte kendi dekoruyla bölüm odası kartı, altında proje kartları. En üstte toplantı şeridi, en altta mola alanı; ajan terminalleri masalardır. Bir proje kartını başka bir bölümün sütununa sürükleyip bırakarak taşıyabilir, kendi bölümündeki başka bir kartın üzerine bırakarak sıralayabilirsiniz; kenar çubuğu aynı sırayı gösterir. |
-| Kullanım | Claude, Codex ve Antigravity kota pencereleri ve tahminleri; ayrıca proje, gün ve modele göre token ve tahmini API liste fiyatı maliyetleri. |
-| Tasarruf | [rtk](https://github.com/rtk-ai/rtk) ile komut ve ajan bazında kurtarılan tokenlar. |
+| Kullanım | Claude, Codex, Antigravity ve Copilot kota pencereleri ve tahminleri; ayrıca proje, gün ve modele göre token ve tahmini API liste fiyatı maliyetleri. |
+| Tasarruf | [rtk](https://github.com/rtk-ai/rtk) ile komut ve ajan bazında kurtarılan tokenlar; [context-mode](https://github.com/mksglu/context-mode)'un ajan bağlamı dışında tuttuğu baytlar, gün ve araç bazında; ajan başına rtk, ponytail ve context-mode kapsamı. |
 | Skillshare | Beceri dağıtımı, ajanlarda kurulu beceriler ve bağlam maliyetleri. |
 | Ops | Bağlı makinelerde CPU, bellek, disk ve ajanlar; ayrıca 24 saat içinde çalışacak yerel zamanlanmış işler. |
 
@@ -30,7 +30,7 @@ cd herdr-agent-hq
 herdr-app do layout.switch --name agent-hq
 ```
 
-Kurucu modu, yerleşimi, temayı ve `hq-send` yardımcısını Herdr yapılandırma klasörüne kopyalar. Herdr değişen dosyaları otomatik yeniler. Yerleşimler arasında `ctrl-shift-l` ile geçebilirsiniz. Uygulamadaki demo seçeneği örnek veriyi gösterir.
+Kurucu modları (`hq`, `hq-tabs`, `hq-toast`, `hq-graph`, `hq-issues`), yerleşimi ve temayı Herdr yapılandırma klasörüne, `hq-send` yardımcısını `~/.local/bin` klasörüne kopyalar. Herdr değişen dosyaları otomatik yeniler. Yerleşimler arasında `ctrl-shift-l` ile geçebilirsiniz. `herdr-app do hq.demo` örnek veriyi açıp kapatır.
 
 Etiketli bir git klonundan `./install.sh` çalıştırıldıktan sonra daha yeni bir etiket durum çubuğunda çip olarak görünür (`v0.2.0 → v0.3.0`); güncellemek için ona tıklayın. Etiketi olmayan bir klonda (describe yalnız bir commit hash'i döner) çip hiç çıkmaz.
 
@@ -39,7 +39,7 @@ Etiketli bir git klonundan `./install.sh` çalıştırıldıktan sonra daha yeni
 ### Kısayollar (isteğe bağlı)
 
 `./install.sh --keys`, yalnız bu yerleşimde geçerli `ctrl-shift-m` (sesle istem) kısayolunu ekler. Zaten
-kullandığın bir tuşu hiçbir zaman değiştirmez. İsteğe bağlıdır, çünkü Herdr düzenlenmiş bir `keys.json`'a kendi yeni
+kullandığınız bir tuşu hiçbir zaman değiştirmez. İsteğe bağlıdır, çünkü Herdr düzenlenmiş bir `keys.json`'a kendi yeni
 varsayılan kısayollarını artık eklemez.
 
 ### Platform desteği
@@ -64,12 +64,15 @@ Toplayıcı aşağıdaki yerel kaynakları okur ve yalnızca pencere görünürk
 | Claude kotası | Claude CLI kullanım sorgusu |
 | Codex kotası | `codex app-server` oran sınırları |
 | Antigravity kotası | `agy -p /usage` |
-| Token ve maliyet | Yerel Claude ve Codex oturum kayıtları |
+| Copilot kotası | `gh api /copilot_internal/user` |
+| Token ve maliyet | Yerel Claude, Codex ve Antigravity oturum kayıtları |
 | rtk | `rtk gain` ve hook dosyalarının varlığı |
+| context-mode | Kendi yerel `~/.context-mode/projects/*/context.db` dosyaları, salt okunur açılır |
 | Skillshare | `skillshare status`, `list`, `plugin list` ve `trash list` |
 | Makine ölçümleri | Yerel ve bağlı makinelerde kısa ölçüm betikleri |
+| Güncelleme denetimi | Kurulumun klonunda `git ls-remote --tags`, en çok 6 saatte bir |
 
-Yardımcı betikler kimlik bilgisi okumaz ve ağ isteği yapmaz; bu yerel komut satırı araçlarını çalıştırır. Cursor ve Copilot kotası kapalıdır; bunları almak oturum belirteçlerini okumayı ve belgelenmemiş uç noktalara bağlanmayı gerektirirdi. Token maliyetleri abonelik ücreti değil, API liste fiyatına göre tahmindir.
+Yardımcı betikler kimlik bilgisi okumaz ve kendileri ağ bağlantısı açmaz; çalıştırdıkları komut satırı araçları (`claude`, `codex`, `agy`, `gh`, `skillshare`, `git`) kendi ağ işlerini yapar. Copilot uç noktası belgelenmemiştir ve yalnızca belirteci saklayan `gh` üzerinden çağrılır. Cursor kotası kapalıdır. Token maliyetleri abonelik ücreti değil, API liste fiyatına göre tahmindir. Üst çubuk, git geçmişi paneli ve Issue'lar paneli de gösterilen depoda `git` ve `gh` çalıştırır.
 
 Sesle istem isteğe bağlıdır ve macOS'ta yerel `ffmpeg` ile `whisper.cpp` içindeki `whisper-cli`'ı kullanır. İki aracı da kurduktan sonra modeli beklenen konuma indirin:
 

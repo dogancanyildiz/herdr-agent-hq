@@ -7,7 +7,7 @@ sample data is in `mods/hq/fixtures.js`.
 ## Read first
 
 1. Herdr's `AGENTS.md` for mod language rules (no HTML/CSS; use gpui-kit).
-2. Herdr's `herdr.d.ts` and, when needed, `gpui-kit.d.ts` (search the 22,000-line files).
+2. Herdr's `herdr.d.ts` and, when needed, `gpui-kit.d.ts` (about 22,000 lines: search it, do not read it whole).
 3. `mods/hq/kit.js`, `mods/hq/charts.js`, and `mods/hq/nav.js` for shared patterns.
 4. `docs/CONTRACT.md`.
 
@@ -23,7 +23,7 @@ sample data is in `mods/hq/fixtures.js`.
 - Change only files named in the task. Coordinate ownership of shared files before editing them.
 - Do not write under `~/.config/herdr-app`, run `install.sh`, or use `herdr-app do` to change the running window.
 - Agents commit on their own branch and may push it and open a pull request; the orchestrator verifies and merges.
-- After changes, `herdr-app check mods/hq` must pass. It draws each role once with sample data; do not finish without seeing “check passed”.
+- After changes, `herdr-app check mods/hq` must pass. It draws each role once with sample data; do not finish without seeing “check passed”. If it prints “interrupted” (a busy machine), run it again. It may rewrite `mods/hq/gpui-kit.d.ts`; restore that file and do not commit it.
 - Python scripts use only the standard library, run with `python3 -I`, write one JSON object to stdout, and return `{"error": "..."}` on failure.
 
 ## Herdr language traps

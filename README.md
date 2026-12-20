@@ -12,8 +12,8 @@ Herdr Agent HQ is a Herdr desktop app mod and layout for seeing coding agents as
 |---|---|
 | Work | Herdr terminals, tabs, panels, files, and changes, with agent role and status in pane headers. The side panel also holds a git history (commit graph, branch and tag labels, right-click actions) and the repository's GitHub issues. |
 | Company | Department columns: the first department in the middle, the others to its left and right; each column is the department's room card with its own decor, then its project cards. A meeting strip runs across the top, the lounge across the bottom; agent terminals are desks. Drag a project card onto another department's column to move it, or onto another card of its own department to reorder; the sidebar shows the same order. |
-| Usage | Claude, Codex, and Antigravity quota windows and forecasts, plus tokens and estimated API list-price costs by project, day, and model. |
-| Savings | Tokens saved by [rtk](https://github.com/rtk-ai/rtk), by command and agent. |
+| Usage | Claude, Codex, Antigravity, and Copilot quota windows and forecasts, plus tokens and estimated API list-price costs by project, day, and model. |
+| Savings | Tokens saved by [rtk](https://github.com/rtk-ai/rtk), by command and agent; bytes [context-mode](https://github.com/mksglu/context-mode) kept out of agent context, by day and tool; rtk, ponytail, and context-mode coverage per agent. |
 | Skillshare | Skill distribution, installed skills by agent, and their context cost. |
 | Ops | CPU, memory, disk and agents on connected machines, plus local scheduled jobs due in 24 hours. |
 
@@ -30,7 +30,7 @@ cd herdr-agent-hq
 herdr-app do layout.switch --name agent-hq
 ```
 
-The installer copies the mod, layout, theme, and `hq-send` helper to the Herdr config directory. Herdr reloads changed files automatically. Use `ctrl-shift-l` to cycle layouts. The demo toggle in the app displays sample data.
+The installer copies the mods (`hq`, `hq-tabs`, `hq-toast`, `hq-graph`, `hq-issues`), layout, and theme to the Herdr config directory, and the `hq-send` helper to `~/.local/bin`. Herdr reloads changed files automatically. Use `ctrl-shift-l` to cycle layouts. `herdr-app do hq.demo` switches sample data on and off.
 
 After `./install.sh` from a tagged git clone, a newer tag shows a status-bar chip (`v0.2.0 → v0.3.0`); click it to update. A clone with no tag (describe is only a commit hash) never shows the chip.
 
@@ -63,12 +63,15 @@ A collector reads these local sources and runs only while the window is visible:
 | Claude quota | Claude CLI usage query |
 | Codex quota | `codex app-server` rate limits |
 | Antigravity quota | `agy -p /usage` |
-| Tokens and costs | Local Claude and Codex session logs |
+| Copilot quota | `gh api /copilot_internal/user` |
+| Tokens and costs | Local Claude, Codex, and Antigravity session logs |
 | rtk | `rtk gain` and hook-file presence |
+| context-mode | Its local `~/.context-mode/projects/*/context.db` files, opened read-only |
 | Skillshare | `skillshare status`, `list`, `plugin list`, and `trash list` |
 | Machine metrics | Short local and connected-machine probes |
+| Update check | `git ls-remote --tags` on the install's clone, at most every 6 hours |
 
-Helpers do not read credentials or make network requests; they invoke these local command line tools. Cursor and Copilot quotas are disabled because fetching them would require reading session tokens and calling undocumented endpoints. Token costs are estimates at API list prices, not subscription charges.
+Helpers read no credentials and open no network connections themselves; the command line tools they run (`claude`, `codex`, `agy`, `gh`, `skillshare`, `git`) do their own networking. The Copilot endpoint is undocumented and is reached only through `gh`, which keeps the token. The Cursor quota is off. Token costs are estimates at API list prices, not subscription charges. The top bar, the git history panel, and the Issues panel also run `git` and `gh` in the shown repository.
 
 Voice prompting is optional and runs locally on macOS with `ffmpeg` and `whisper.cpp`'s `whisper-cli`. Install both tools, then download the `ggml-large-v3-turbo.bin` model to the path the mod expects:
 

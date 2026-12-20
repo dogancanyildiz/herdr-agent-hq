@@ -5,4 +5,4 @@
 - [ ] `(cd mods/hq/helpers && python3 -I -m unittest)`
 - [ ] `herdr-app check mods/hq`
 - [ ] UI text uses `t()` and translations are updated
-- [ ] No secrets or private project and machine names included
+- [ ] No secrets, personal paths, or private project and machine names included

@@ -75,7 +75,10 @@ The collector does not write these values.
 | `hq.org` | Custom departments, project assignments, department order and project order | Sidebar (`tree.js`, `orgstore.js`) |
 | `hq.brand` | The two top-left brand lines (`{ top?, name? }`) | Brand header (`chrome.js`) |
 | `hq.range` | Usage range: `24h`, `7d`, `30d`, or `all` | Usage view |
-| `hq.demo` | Draw sample data without collector writes | `herdr-app do hq.demo` |
+| `hq.lang`, `hq.langPromptDismissed` | UI language code; the first-run language dialog was shown | Language dialog (`chrome.js`); nav |
+| `hq.demo` | Draw sample data without collector writes | Nav, on `herdr-app do hq.demo` |
+| `hq.voice` | Voice recording state `{ terminal, started, wav, pid?, status, since? }` | `voice.js` |
+| `hq.voiceReq`, `hq.move`, `hq.demoReq` | Stamped requests `{ ..., at }`; the nav copy runs each once | Buttons, agent menu, and `main.js` for key commands |
 | `hq.updateRun` | Epoch ms while an install is in progress; ignored after 5 min. Cleared with no notification when `update.status` is `0`. | Status bar update chip |
 | `hq.gitReq` | `{ at }`: a git or gh command just ran; the nav reads git and GitHub again on its next 2 s tick | Branch, sync and PR popups |
 

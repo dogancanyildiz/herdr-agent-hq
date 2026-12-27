@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { addDepartment, removeDepartment, moveSpace, slug, emptyStore, reorderDepartments, departmentOrder, reorderProjects, projectsInOrder } from "./orgstore.js";
 import { buildOrg, mergeConfig } from "./org.js";
 import { departmentZones } from "./treehelpers.js";
-import { layoutFloor } from "./floorlayout.js";
+import { canvasModel } from "./canvasmodel.js";
 
 test("adding a department gives it a slug id and ignores blanks, duplicates and built-in names", () => {
   let s = addDepartment(emptyStore(), "  Müşteri İşleri ");
@@ -169,7 +169,7 @@ test("moving a project to another department drops it from the old list and appe
   assert.equal(moveSpace({ assign: {} }, "a", "ops", "development").projectOrder, undefined, "legacy store stays legacy");
 });
 
-test("the sidebar and the floor list a department's projects in the same saved order", () => {
+test("the sidebar and the canvas list a department's projects in the same saved order", () => {
   const spaces = ["p1", "p2", "p3"].map((n) => space(`s${n}`, n));
   const agents = spaces.map((s, i) => agent(`a${i}`, s));
   const terminals = agents.map((a) => ({ address: a.address, labels: {} }));
@@ -178,10 +178,9 @@ test("the sidebar and the floor list a department's projects in the same saved o
   const config = reorderProjects({}, "development", "sp3", "sp1", "before", projects(plain));
   const m = buildOrg({ spaces, agents, terminals, config });
   const tree = departmentZones(m.zones, "development").filter((z) => z.kind === "project").map((z) => z.space);
-  const room = { id: "dept:development", kind: "dept", dept: "development", name: "Development", seats: [], racks: [] }; // floor.js adds empty rooms
-  const floor = layoutFloor({ zones: [...m.zones, room] }, ["development", "ops"], 1200).zones.filter((r) => r.kind === "project").map((r) => r.space);
+  const canvas = canvasModel(m, { spaces, agents, terminals }).frames.map((f) => f.space).filter((id) => tree.includes(id));
   assert.deepEqual(tree, ["sp3", "sp1", "sp2"]);
-  assert.deepEqual(floor, tree);
+  assert.deepEqual(canvas, tree);
   assert.deepEqual(projects(plain), ["sp1", "sp2", "sp3"], "legacy: today's order");
 });
 

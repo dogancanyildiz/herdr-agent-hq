@@ -38,13 +38,13 @@ export function alertValue(a) {
   return m ? Number(m[1].replace(",", ".")) : 0;
 }
 
-/** Prefer down over warn; same level → highest numeric value. */
+/** Prefer down or unreachable over warn; same level → highest numeric value. */
 export function pickAlert(alerts) {
   const list = alerts ?? [];
   if (!list.length) return null;
-  const rank = (l) => (l === "down" ? 2 : l === "warn" ? 1 : 0);
+  const rank = (a) => (a.level === "down" || a.code === "machineUnreachable" ? 2 : a.level === "warn" ? 1 : 0);
   return list.reduce((best, a) => {
-    const d = rank(a.level) - rank(best.level);
+    const d = rank(a) - rank(best);
     if (d > 0) return a;
     if (d < 0) return best;
     return alertValue(a) > alertValue(best) ? a : best;

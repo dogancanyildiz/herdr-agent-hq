@@ -1,20 +1,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alertMessage, cpuSegments, metricValue, scheduledJobsEmpty, scheduledJobsLoading } from "./opsview.js";
+import { alertMessage, dayVerdict, jobWhen, scheduledJobsEmpty, scheduledJobsLoading } from "./opsview.js";
 
-test("unknown metrics remain unknown while numeric metrics are clamped", () => {
-  assert.equal(metricValue(null), null);
-  assert.equal(metricValue(undefined), null);
-  assert.equal(metricValue(0), 0);
-  assert.equal(metricValue(130), 100);
+test("a day is as bad as its worst mark; unmeasured time is not called healthy", () => {
+  assert.equal(dayVerdict(["ok", "warn", "down", "gap"]), "outage");
+  assert.equal(dayVerdict(["ok", "gap", "warn"]), "warning");
+  assert.equal(dayVerdict(["ok", "gap"]), "gap");
+  assert.equal(dayVerdict(["ok"]), "ok");
+  assert.deepEqual([dayVerdict([]), dayVerdict(undefined)], [null, null]);
 });
 
-test("CPU chart leaves gaps for null samples without moving later points", () => {
-  assert.deepEqual(cpuSegments([20, null, 40, 60]), [
-    [[0, 0.2]],
-    [[2 / 3, 0.4], [1, 0.6]],
-  ]);
-  assert.deepEqual(cpuSegments([null, null]), []);
+test("a job says when it runs, or how often when the next run is unknown", () => {
+  assert.deepEqual(jobWhen({ in_hours: 3.25 }), ["ops.inHours", 3]);
+  assert.deepEqual(jobWhen({ in_hours: 0.5 }), ["ops.inMinutes", 30]);
+  assert.deepEqual(jobWhen({ in_hours: 0.999 }), ["ops.inHours", 1]);
+  assert.deepEqual(jobWhen({ interval_hours: 6 }), ["ops.everyHours", 6]);
+  assert.deepEqual(jobWhen({ interval_hours: 0.25 }), ["ops.everyMinutes", 15]);
 });
 
 test("legacy disk alert text becomes a locale key; coded alerts keep parameters", () => {

@@ -180,21 +180,21 @@ export function resetLabel(resetsAt, now, t) {
   return t("boards.resetAt", { weekday: t(`boards.weekday.${DAY_IDS[d.getDay()]}`), time: `${hh}:${mm}` });
 }
 
-export function topTwoCommandsLine(commands, t) {
-  const top = [...(commands || [])].sort((a, b) => (b.saved || 0) - (a.saved || 0)).slice(0, 2);
-  const names = top.map((c) => String(c.cmd || "").replace(/^rtk\s+/i, "").split(/\s+/)[0]);
-  if (!names.length) return t("boards.noCommandSavings");
-  return t(names.length === 1 ? "boards.topCommandOne" : "boards.topCommandTwo", { first: names[0], second: names[1] });
+/** One value per calendar day up to the day of `at`; a day the source left out is a zero. At most `n` days, from the first known one. */
+export function dailySeries(daily, at, n = 30) {
+  const saved = new Map((daily ?? []).map((d) => [d.date, Number(d.saved) || 0]));
+  const first = [...saved.keys()].sort()[0], end = new Date(at), out = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const day = new Date(end.getFullYear(), end.getMonth(), end.getDate() - i);
+    const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+    if (key >= first) out.push({ day, saved: saved.get(key) ?? 0 });
+  }
+  return out;
 }
 
-export function rateTone(pct) {
-  if (pct > 80) return "green";
-  if (pct > 30) return "yellow";
-  return "peach";
-}
-
-export function coverageLabel(v, t) {
-  return ({ full: "boards.coverageFull", partial: "boards.coveragePartial", none: "boards.coverageNone" })[v]
-    ? t(({ full: "boards.coverageFull", partial: "boards.coveragePartial", none: "boards.coverageNone" })[v])
-    : v || "—";
+/** Agents whose setup is incomplete: [{ agent, missing: [[tool, level]] }]. One with none of the tools is not set up at all, so it is left out. */
+export function setupGaps(coverage) {
+  return (coverage ?? []).filter(({ agent, ...tools }) => Object.values(tools).some((level) => level !== "none"))
+    .map(({ agent, ...tools }) => ({ agent, missing: Object.entries(tools).filter(([, level]) => level === "none" || level === "partial") }))
+    .filter((r) => r.missing.length);
 }

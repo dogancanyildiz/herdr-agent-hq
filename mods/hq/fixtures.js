@@ -3,7 +3,8 @@
 // drawn and compared with design/index.html before the fetcher exists.
 
 const HOUR = 3600e3, DAY = 24 * HOUR;
-const now = 1796070000000; // fixed, so the fixtures never change between renders
+import { dayKey } from "./waits.js";
+const now = 1796070000000, today = dayKey(now); // fixed, so the fixtures never change between renders
 
 const wave = (n, seed, base = 1) => Array.from({ length: n }, (_, i) => Math.max(0, base * (0.6 + 0.4 * Math.sin(i * seed) + (i % 8 < 3 ? -0.5 : 0))));
 // 56 buckets spanning the provider window; tokens per project index; empty after `upto`.
@@ -21,6 +22,7 @@ const demoAgents = [
 // What each blocked demo agent's terminal shows (`hc read` text, ANSI and box lines included), for the asks popup.
 const ESC = "\x1b";
 const demoAsks = {
+  "demo:antigravity:demo-docs-site": "⏺ The 1.4 release notes are ready and CI is green.\n\n  Should I cut the tag?\n\n✻ Baked for 2m 3s",
   "demo:claude-code:demo-mobile-app": [
     `${ESC}[1m⏺${ESC}[0m Bash(npm install --save-dev detox)`,
     "╭──────────────────────────────────────────────────────────────╮",
@@ -75,6 +77,22 @@ export const FIXTURES = {
     terminals: demoTerminals,
   },
   "hq.demoAsks": demoAsks,
+  "hq.today": {
+    at: 1796070000000,
+    repos: [
+      { id: "p1", name: "web-shop", url: "https://github.com/acme/web-shop", ci: { state: "fail", check: "test" }, ready: 0, merged: 3, releases: 0 },
+      { id: "p2", name: "acme-api", url: "https://github.com/acme/acme-api", ci: { state: "ok", check: null }, ready: 1, merged: 4, releases: 2 },
+      { id: "p3", name: "docs-site", url: "https://github.com/acme/docs-site", ci: { state: "run", check: null }, ready: 0, merged: 0, releases: 0 },
+    ],
+    runners: [{ repo: "acme-api", list: [{ name: "runner-1", state: "idle" }, { name: "runner-2", state: "busy" }], queued: 0, queued_since: null },
+      { repo: "web-shop", list: [{ name: "runner-3", state: "off" }], queued: 2, queued_since: 1796070000000 - 12 * 60e3 }],
+  },
+  "hq.orbit": { at: 1796070000000, tasks: [{ id: "SOC-12", title: "Post the launch story", due: today, url: "https://example.com" }] },
+  "hq.facts": [
+    { name: "Mail backup", kind: "backup", ok: true, at: 1796070000000 - 3 * 3600e3, expires: null, note: null, fresh_h: 26 },
+    { name: "Shop database backup", kind: "backup", ok: true, at: 1796070000000 - 50 * 3600e3, expires: null, note: null, fresh_h: 26 },
+    { name: "acme.example", kind: "cert", ok: true, at: 1796070000000 - 3600e3, expires: 1796070000000 + 41 * 864e5, note: null, fresh_h: 26 },
+  ],
   "hq.quota": {
     at: now,
     providers: [
@@ -224,7 +242,7 @@ export const FIXTURES = {
   },
   "hq.waits": {
     at: now, open: {},
-    days: { "2026-12-01": {
+    days: { [today]: {
       "web-shop": { working: 6.6 * HOUR, blocked: 6.3 * HOUR, longest: 1.8 * HOUR }, "acme-api": { working: 14.8 * HOUR, blocked: 4.2 * HOUR, longest: 35 * 60e3 },
       "docs-site": { working: 3 * HOUR, blocked: 25 * 60e3, longest: 9 * 60e3 },
     } },

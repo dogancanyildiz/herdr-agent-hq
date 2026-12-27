@@ -10,6 +10,7 @@ Herdr Agent HQ, kodlama ajanlarını piksel sanatlı bir ofiste gösteren; kota,
 
 | Ekran | Gösterdikleri |
 |---|---|
+| Bugün | Açılış ekranı: seni bekleyen ajanlar (sonunda soru sorup bitenler de) ve korumalı yanıt, proje başına CI, birleşmeye hazır PR ve yayınlanmamış commit, kendi koşucuların, günü gelen Orbit görevleri. |
 | Çalışma | Herdr terminalleri, sekmeleri, panoları, dosyaları ve değişiklikleri; pano başlıklarında ajan rolü ve durumu. Yan panelde git geçmişi (commit grafiği, dal ve etiket kartları, sağ tık işlemleri) ve deponun GitHub issue'ları da var. |
 | Şirket | Bölüm sütunları: ilk bölüm ortada, diğerleri sağında ve solunda; her sütunda üstte kendi dekoruyla bölüm odası kartı, altında proje kartları. En üstte toplantı şeridi, en altta mola alanı; ajan terminalleri masalardır. Bir proje kartını başka bir bölümün sütununa sürükleyip bırakarak taşıyabilir, kendi bölümündeki başka bir kartın üzerine bırakarak sıralayabilirsiniz; kenar çubuğu aynı sırayı gösterir. |
 | Kullanım | Claude, Codex, Antigravity ve Copilot kota pencereleri ve tahminleri; ayrıca proje, gün ve modele göre token ve tahmini API liste fiyatı maliyetleri. |
@@ -52,6 +53,16 @@ varsayılan kısayollarını artık eklemez.
 | Sesle istem (ffmpeg `avfoundation` + whisper.cpp) | var | gizli |
 | Spotify şeridi (AppleScript) | var | gizli |
 | Bekleyen ajan için Dock rozeti | var | Herdr'ın desteklediği yerde |
+
+### Orbit görevleri (isteğe bağlı, macOS)
+
+Orbit'te salt okunur bir anahtar (`tasks:read`) oluşturup anahtarlığa kaydedin; komut anahtarı kendisi sorar, kabuk geçmişine yazılmaz:
+
+```sh
+security add-generic-password -s hq-orbit -a https://<orbit-adresi>/mcp -w
+```
+
+Agent HQ anahtarı yalnız bu adrese gönderir ve yalnız görev listesini okur. Bağlantıyı kesmek için: `security delete-generic-password -s hq-orbit`.
 
 ## Organizasyon modeli
 

@@ -1,5 +1,10 @@
 // Test double for "gpui-kit" / "gpui-base": every builder call is recorded on a plain node, so a test can
 // find elements by id and call the handlers floor.js attached (on_mouse_down, on_window_mouse_up, ...).
+const placed = new WeakSet(); // gpui takes an element once and refuses it a second time
+const place = (el) => {
+  if (el && typeof el === "object") { if (placed.has(el)) throw new Error("element was already added to a parent"); placed.add(el); }
+  return el;
+};
 const make = (tag) => {
   const node = { tag, props: {}, handlers: {}, kids: [] };
   const proxy = new Proxy(node, {
@@ -7,8 +12,8 @@ const make = (tag) => {
       if (key in t) return t[key];
       if (key === "then") return undefined;
       return (...args) => {
-        if (key === "child") { if (args[0] != null) t.kids.push(args[0]); }
-        else if (key === "children") t.kids.push(...(args[0] ?? []).filter((c) => c != null));
+        if (key === "child") { if (args[0] != null) t.kids.push(place(args[0])); }
+        else if (key === "children") t.kids.push(...(args[0] ?? []).filter((c) => c != null).map(place));
         else if (key === "when") { if (args[0]) return args[1](proxy); }
         else if (key.startsWith("on_")) (t.handlers[key] ??= []).push(args.at(-1));
         else t.props[key] = args.length > 1 ? args : args[0];

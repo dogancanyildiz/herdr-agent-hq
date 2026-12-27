@@ -21,20 +21,16 @@ import { t } from "./i18n/index.js";
 // <pure>
 const ANSI = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-_]/g;
 const BOX = /[─-▟]/g;
-const PROMPT = /^\s*[❯>]\s*$/;
 const FOOTER = /^\s*(?:\? for shortcuts|⏵⏵)|\b(?:esc to (?:cancel|interrupt)|shift\+tab|enter to select|ctrl\+[a-z] to)\b/i;
 
 /** The question in a terminal tail: no ANSI, box drawing, `[hc]` notes, input box or footer; blank runs
  *  collapsed; the last `max` non-blank lines, common indent removed. */
 export function cleanAsk(raw, max = 12) {
-  const src = String(raw ?? "").replace(ANSI, "").replace(/\r/g, "").split("\n").filter((l) => !l.startsWith("[hc]"));
-  const rule = src.map((l) => l.trim() !== "" && !l.replace(BOX, "").trim());
+  let src = screenLines(raw);
+  // An empty input box and the status lines under it are not the question.
+  const box = inputBox(src);
+  if (box && box.text == null) src = src.slice(0, box.top);
   let lines = src.map((l) => l.replace(BOX, " ").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "").trimEnd());
-  // The input box near the bottom (an empty prompt line right under a ruled line): it and the status lines
-  // under it are not the question. A lone ">" in the question itself has no rule above it and stays.
-  let p = lines.length - 1;
-  while (p >= 0 && !(PROMPT.test(lines[p]) && rule[p - 1])) p -= 1;
-  if (p >= 0 && lines.slice(p + 1).filter((l) => l.trim()).length <= 4) lines = lines.slice(0, p);
   while (lines.length && (!lines[lines.length - 1].trim() || FOOTER.test(lines[lines.length - 1]))) lines.pop();
   lines = lines.filter((l, i) => l.trim() || (i > 0 && lines[i - 1].trim()));
   let start = lines.length;
@@ -73,11 +69,13 @@ export function choiceOptions(lines) {
   return best;
 }
 
+// "blocked" while a question holds the agent, "rest" once it finished; a reply waits for the state its card shows.
+export const stateOf = (status) => (status === "idle" || status === "done" ? "rest" : status);
 /** Why a reply must not go out ("demo", "empty", "notBlocked"), or null when it may. */
-export function sendBlock({ demo, text, status }) {
+export function sendBlock({ demo, text, status, want = "blocked" }) {
   if (demo) return "demo";
   if (!String(text ?? "").trim()) return "empty";
-  if (status !== "blocked") return "notBlocked";
+  if (stateOf(status) !== want) return "notBlocked";
   return null;
 }
 
@@ -111,8 +109,8 @@ export function menuOf(raw) {
  *  nothing here (answer it in the terminal). Free text ({ text }) only when no menu shows. Option 10 and up is
  *  no single key (`hc keys` refuses "10"): the highlight is moved there with arrows ({ key, press }), which
  *  needs a highlight to count from. */
-export function replyPlan({ demo, text, status, menu }) {
-  const why = sendBlock({ demo, text, status });
+export function replyPlan({ demo, text, status, menu, want }) {
+  const why = sendBlock({ demo, text, status, want });
   if (why) return { block: why };
   if (!menu) return { text };
   if (!menu.numbered) return { block: "menu" };
@@ -132,13 +130,21 @@ const PLACEHOLDER = /^(?:Try ".*"|Ask Codex to do anything)$/;
  *  shortcut: the Codex form is taken from its binary's placeholder text, not a live screen (no Codex plan here);
  *  check it on a real Codex screen when one is available. */
 export function draftOf(raw) {
-  const src = String(raw ?? "").replace(ANSI, "").replace(/\r/g, "").split("\n").filter((l) => !l.startsWith("[hc]"));
+  const text = inputBox(screenLines(raw))?.text;
+  return !text || PLACEHOLDER.test(text.trim()) ? null : text;
+}
+export const screenLines = (raw) => String(raw ?? "").replace(ANSI, "").replace(/\r/g, "").split("\n").filter((l) => !l.startsWith("[hc]"));
+const ruleAt = (l) => Boolean(l?.trim()) && !l.replace(BOX, "").trim();
+// The box's upper rule can carry the session's name: "──────── Ops ─".
+const topRule = (l) => ruleAt(l) || /^\s*[─━╭].*[─━╮]\s*$/.test(l ?? "");
+/** The agent's input box in screenLines(): { top: its first line, text: what stands in it or null }, or null. Between two
+ *  rules it is the box whatever status lines and helpers are listed below; without the lower rule only near the end. */
+export function inputBox(src) {
   for (let i = src.length - 1; i > 0; i -= 1) {
-    const m = /^\s*([❯>›])\s+(\S.*)$/.exec(src[i].replace(BOX, " ").trimEnd());
-    const ruled = src[i - 1].trim() !== "" && !src[i - 1].replace(BOX, "").trim();
-    if (m && (ruled || m[1] === "›") && src.slice(i + 1).filter((l) => l.trim()).length <= 4) {
-      return PLACEHOLDER.test(m[2].trim()) ? null : m[2];
-    }
+    const m = /^\s*([❯>›])(?:\s+(\S.*))?$/.exec(src[i].replace(BOX, " ").trimEnd()), ruled = topRule(src[i - 1]);
+    if (!m || !(ruled || (m[1] === "›" && m[2]))) continue;
+    const below = src.slice(i + 1), close = ruled ? below.findIndex(ruleAt) : -1;
+    if (below.slice(close + 1).filter((l) => l.trim()).length <= (close < 0 ? 4 : 30)) return { top: ruled ? i - 1 : i, text: m[2] ?? null };
   }
   return null;
 }
@@ -151,6 +157,7 @@ export const unmark = (lines) => Array.isArray(lines) ? lines.map((l) => l.repla
 export const sameLines = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((l, i) => l === b[i]);
 // </pure>
 
+const readTail = (raw) => ({ raw, lines: cleanAsk(raw), menu: menuOf(raw), draft: draftOf(raw) });
 let demoCards = null;
 
 export function openAsks() {
@@ -166,11 +173,14 @@ export class Asks {
     this.notes = {};         // address -> { key, detail? }
     this.since = {};         // address -> the agent's `since` when its text was read
     this.seen = new Map();   // address -> first read here, the wait for agents without `since`
+    this.drawn = {};         // address -> snap() at the last draw: what the person answers
     this.reading = false;
     this.read(cx);
     cx.timer.every(5000, (cx) => this.read(cx));
   }
 
+  wants() { return "blocked"; } // the state a card's agent must still be in when a reply goes out
+  overDraft() { return false; } // whether a reply may go out although the input box shows text
   close() { if (this.p.overlay) closeOverlay(this.p.overlay); }
 
   cards() {
@@ -185,7 +195,7 @@ export class Asks {
   read(cx) {
     for (const c of this.cards()) { this.input(c.address); if (!this.seen.has(c.address)) this.seen.set(c.address, Date.now()); }
     if (demo()) {
-      for (const [address, raw] of Object.entries(FIXTURES["hq.demoAsks"])) if (!(address in this.text)) this.keep(address, { lines: cleanAsk(raw), menu: menuOf(raw) });
+      for (const [address, raw] of Object.entries(FIXTURES["hq.demoAsks"])) if (!(address in this.text)) this.keep(address, readTail(raw));
       return;
     }
     if (this.reading || window()?.visible === false) return;
@@ -217,21 +227,26 @@ export class Asks {
   // One read: the card's lines and the menu judged on the whole tail; null when the read failed.
   async tail(address) {
     const r = await hc(["read", address, "--lines", "40"]).catch(() => null);
-    return r?.code === 0 ? { lines: cleanAsk(r.stdout), menu: menuOf(r.stdout), draft: draftOf(r.stdout) } : null;
+    return r?.code === 0 ? readTail(r.stdout) : null;
   }
 
   keep(address, read) { this.text[address] = read?.lines ?? null; this.menus[address] = read?.menu ?? null; }
 
+  // What a card shows. A read can bring a new question before the next draw; a press then still means the drawn one.
+  snap(address) { return { lines: this.text[address], menu: this.menus[address], since: this.since[address] ?? null, want: this.wants(address) }; }
+
   // Answers only the question the card shows, only while the agent is still blocked on it. A menu gets an
   // option number as a key press; anything else is refused there (see replyPlan).
-  send(cx, address) {
+  // `given` is a button's answer; without it the reply field is sent, and only then emptied.
+  send(cx, address, given = null) {
     if (this.notes[address]?.key === "sending") return;
-    const s = this.inputs.get(address), text = s?.value() ?? "";
+    const s = this.inputs.get(address), text = given ?? s?.value() ?? "", drawn = this.drawn[address] ?? this.snap(address), want = drawn.want;
+    const clear = () => { if (given == null) s?.set_value(""); };
     const live = () => agents().find((a) => a.address === address);
-    const plan = replyPlan({ demo: demo(), text, status: live()?.status, menu: this.menus[address] });
+    const plan = replyPlan({ demo: demo(), text, status: live()?.status, want, menu: drawn.menu });
     if (plan.block === "empty") return;
     if (plan.block) { this.notes[address] = { key: plan.block, detail: (plan.options ?? []).join(", ") }; cx.notify(); return; }
-    const shown = this.text[address], shownMenu = this.menus[address], since = this.since[address] ?? null;
+    const { lines: shown, menu: shownMenu, since } = drawn;
     this.notes[address] = { key: "sending" };
     cx.notify();
     cx.spawn(async (cx) => {
@@ -239,13 +254,13 @@ export class Asks {
       const failed = (r) => note("failed", errText(r, t("pr.hcFailed")));
       const caught = (e) => ({ code: -1, stderr: String(e?.message ?? e) });
       // Same agent, same question: the screen must still show what the card showed.
-      const unchanged = (lines, a) => a?.status === "blocked" && (a.since ?? null) === since && sameLines(unmark(lines), unmark(shown));
+      const unchanged = (lines, a) => stateOf(a?.status) === want && (a.since ?? null) === since && sameLines(unmark(lines), unmark(shown));
       const now = await this.tail(address), a = live();
-      if (a?.status !== "blocked") return note("notBlocked");
+      if (stateOf(a?.status) !== want) return note("notBlocked");
       if (!unchanged(now?.lines, a)) { this.keep(address, now); this.since[address] = a.since ?? null; return note("changed"); }
       // The menu judged on this fresh read: free text never goes into a menu, even one the card missed.
       if (plan.text != null && now.menu) { this.keep(address, now); return note(now.menu.numbered ? "choice" : "menu", (now.menu.options ?? []).join(", ")); }
-      if (plan.text != null && now.draft) { this.keep(address, now); return note("draft"); }
+      if (plan.text != null && now.draft && !this.overDraft(want, JSON.stringify([address, since, text, now.draft]))) { this.keep(address, now); return note(want === "rest" ? "draftAgain" : "draft", now.draft.slice(0, 80)); }
       // A moved highlight is a different screen too: the key (or the arrow count) was chosen against the old one.
       // shortcut: one hc round trip between this read and the key stays unchecked; hc has no compare-and-press.
       if (plan.key && !sameMenu(now.menu, shownMenu)) { this.keep(address, now); return note("changed"); }
@@ -263,7 +278,7 @@ export class Asks {
           if (e?.code !== 0) return failed(e);
         } else {
           // Not confirmed here. Only a menu that closed on the key counts as answered.
-          s.set_value("");
+          clear();
           if (same) return note("pressed", pressed);
           if (after && !after.menu) return note("sent");
           return note("check", pressed);
@@ -273,16 +288,17 @@ export class Asks {
         // hc waits (draft_wait, no per-call switch) while a person's draft sits in that terminal. A visible draft
         // was refused above; for one the screen did not show, say so when the send was slow.
         const started = Date.now();
-        const r = await hc(["send", "--force", "--", address, text]).catch(caught);
+        const r = await hc(["send", ...(want === "blocked" ? ["--force"] : []), "--", address, text]).catch(caught);
         if (r?.code !== 0) return failed(r);
-        if (Date.now() - started > 3000) { s.set_value(""); return note("late"); }
+        if (Date.now() - started > 3000) { clear(); return note("late"); }
       }
-      s.set_value("");
+      clear();
       note("sent");
     });
   }
 
   card(c, i, now) {
+    this.drawn[c.address] = this.snap(c.address);
     const lines = this.text[c.address], n = this.notes[c.address], field = this.inputs.get(c.address);
     const tone = n?.key === "sent" ? P.green : n?.key === "failed" ? P.red : P.yellow, menu = this.menus[c.address];
     const hint = !menu ? null : menu.numbered ? t("asks.choiceHint", { options: menu.options.join(", ") }) : t("asks.menuHint");

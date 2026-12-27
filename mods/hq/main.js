@@ -35,6 +35,7 @@ import Tree, { Move } from "./tree.js";
 import Canvas from "./canvas.js";
 import { Hire } from "./hire.js";
 import { TermBar } from "./termwin.js";
+import Today from "./today.js";
 import Usage from "./usage.js";
 import Projects from "./projects.js";
 import Save from "./save.js";
@@ -48,7 +49,7 @@ import { PrPop } from "./prpop.js";
 import { Asks } from "./asks.js";
 import { ThemeMenu } from "./thememenu.js";
 
-const ROLES = { nav: Nav, tree: Tree, canvas: Canvas, termbar: TermBar, usage: Usage, projects: Projects, save: Save, skills: Skills, ops: Ops, data: Data, hire: Hire, move: Move, agent: AgentMenu, brand: Brand, status: Status, pane: Pane, brandmenu: BrandMenu, lang: LangPicker, branches: Branches, sync: Sync, pr: PrPop, asks: Asks, theme: ThemeMenu };
+const ROLES = { nav: Nav, tree: Tree, today: Today, canvas: Canvas, termbar: TermBar, usage: Usage, projects: Projects, save: Save, skills: Skills, ops: Ops, data: Data, hire: Hire, move: Move, agent: AgentMenu, brand: Brand, status: Status, pane: Pane, brandmenu: BrandMenu, lang: LangPicker, branches: Branches, sync: Sync, pr: PrPop, asks: Asks, theme: ThemeMenu };
 
 // Herdr hands a key-bound `hq.<command>` to just one copy of this mod, not necessarily the nav that does the
 // work. So every copy listens and turns the command into a stamped shared request; nav runs it. A second

@@ -200,5 +200,18 @@ export default {
     "credits.kind.session": "5 hours", "credits.kind.weekly": "week", "credits.kind.model": "model", "credits.kind.full": "all",
     "resets.title": "Reset history", "resets.span": "last 60 days", "resets.none": "No early reset seen yet.", "resets.early": "{names} reset early, {from} → {to}", "resets.used": { one: "{n} reset used", other: "{n} resets used" }, "resets.expired": { one: "{n} reset expired", other: "{n} resets expired" }, "resets.wasted": "not used", "resets.by.me": "you used it", "resets.by.all": "for everyone", "resets.ask.me": "I did it", "resets.ask.all": "Everyone's",
     "usage.burnNone": "Nothing in the last hour.", "usage.perDay": "Spending by day", "usage.token": "tokens", "usage.where": "Where it went",
+    "nav.today": "TODAY", "today.waiting": "{n} waiting for you, the oldest is {name} ({time}).", "today.onlyOrbit": "{n} due in Orbit.", "today.noAgents": "No agent waits for you; Orbit could not be read.", "today.none": "Nothing waits for you.",
+    "today.red": "CI is red: {names}.", "today.green": "Every CI is green or running.", "today.yours": "Waiting for you", "today.oldest": "oldest first",
+    "today.many": "{n} questions, read them in the tab", "today.finished": "finished with a question", "today.blocked": "waiting for an answer", "asks.note.draftAgain": "The input box shows “{detail}”. If that is only a suggestion, press again to send.", "today.write": "Write",
+    "today.open": "Open ↗", "today.late": "overdue", "today.dueToday": "due today", "today.orbitAuth": "Orbit refused the key. Create a new read-only one.",
+    "today.orbitFailed": "Orbit could not be read ({why}).", "today.pipeline": "On the way out", "today.pipelineNote": "only what differs is coloured", "today.loading": "Reading GitHub…",
+    "today.failed": "GitHub could not be read ({why}).", "today.noRepos": "No open project is on GitHub.", "today.project": "Project", "today.ready": "PR ready",
+    "today.live": "Released", "today.unread": "could not be read", "today.ci.ok": "green", "today.ci.fail": "red",
+    "today.ci.run": "running", "today.noRelease": "no release yet", "today.behind": "{n} commits behind", "today.current": "up to date",
+    "today.runners": "Runners", "today.runner.idle": "idle", "today.runner.busy": "working", "today.runner.off": "off",
+    "today.queue": "{n} queued for {time}", "today.queueOff": "{n} queued for {time}, the runner is off", "today.queueStuck": "{n} queued for {time}, a free runner does not take it", "today.since": "Since yesterday",
+    "today.day": "last 24 hours", "today.merged": "PRs merged", "today.releases": "Releases", "today.waited": "Waited for you, today",
+    "measured.now": "just read", "measured.ago": "{time} ago", "measured.stale": "stale, {time} old", "facts.title": "Backups and certificates",
+    "facts.backupOk": "the last job ended without an error", "facts.ok": "fine", "facts.bad": "failed", "facts.days": "{n} days left",
   }
 };

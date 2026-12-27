@@ -195,6 +195,28 @@ export const FIXTURES = {
     jobs: [{ name: "daily-backup", in_hours: 3.25, source: "launchagent" }, { name: "workspace-cleanup", in_hours: 9, source: "cron" }, { name: "system-maintenance.timer", in_hours: 14.5, source: "systemd" }],
   },
 
+  // PROJECTS: raw numbers; projectscore.js turns them into corners. The last one has corners nobody could measure.
+  "hq.projects": {
+    at: now, skipped: 0,
+    projects: [
+      { id: "p1", name: "web-shop", spaces: ["web-shop"], why: {}, ci: { ok: 21, done: 31 }, speed_h: 9, merged: { total: 21, fixed: 4 }, weeks: [5, 7, 6, 9, 8, 6, 4, 3],
+        tokens: { week: 154e6, average: 110e6, span: 386e6, per_pr: 18.4e6 }, order: { branches: 2, prs: 1, unreleased: 23, dirty: false }, released_at: now - 12 * DAY },
+      { id: "p2", name: "acme-api", spaces: ["acme-api"], why: {}, ci: { ok: 62, done: 64 }, speed_h: 3, merged: { total: 38, fixed: 3 }, weeks: [8, 11, 9, 14, 12, 15, 13, 9],
+        tokens: { week: 210e6, average: 175e6, span: 372e6, per_pr: 9.8e6 }, order: { branches: 1, prs: 0, unreleased: 4, dirty: false }, released_at: now - 3 * DAY },
+      { id: "p3", name: "docs-site", spaces: ["docs-site"], why: {}, ci: { ok: 12, done: 12 }, speed_h: 1, merged: { total: 9, fixed: 0 }, weeks: [2, 3, 1, 4, 3, 2, 5, 3],
+        tokens: { week: 14e6, average: 14e6, span: 28e6, per_pr: 3.1e6 }, order: { branches: 4, prs: 0, unreleased: 11, dirty: false }, released_at: now - 41 * DAY },
+      { id: "p4", name: "notes", spaces: ["notes"], why: { ci: "noGithub", prs: "noGithub" }, ci: null, speed_h: null, merged: null, weeks: null,
+        tokens: { week: 3e6, average: null, span: 3e6 }, order: { branches: 0, prs: null, unreleased: null, dirty: true }, released_at: null },
+    ],
+  },
+  "hq.waits": {
+    at: now, open: {},
+    days: { "2026-12-01": {
+      "web-shop": { working: 6.6 * HOUR, blocked: 6.3 * HOUR, longest: 1.8 * HOUR }, "acme-api": { working: 14.8 * HOUR, blocked: 4.2 * HOUR, longest: 35 * 60e3 },
+      "docs-site": { working: 3 * HOUR, blocked: 25 * 60e3, longest: 9 * 60e3 },
+    } },
+  },
+
   "hq.update": { at: now, current: "v0.2.0", latest: "v0.3.0", newer: true, source: "/tmp/herdr-agent-hq" },
 
   // The top bar's git and GitHub part. Not published by the collector: nav and its popups read these

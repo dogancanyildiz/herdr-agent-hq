@@ -12,6 +12,8 @@ Every value starts with `{ at: <epoch milliseconds>, ... }`, except `hq.update` 
 | `hq.ctx` | context-mode bytes kept out of agent context: `summary { calls, produced, returned, saved, pct, projects, skipped }`, `daily[] { date, saved }` (last 30 days), `tools[] { tool, count, saved, pct }` (top 8, saved > 0). `saved = max(0, produced − returned)` clamped per (session, agent, subagent) group for the total, per group and local day for `daily`, per tool for `tools`; the total matches `ctx_stats`, whose week chart differs (UTC days, hook redirects). `daily` lists days with activity only. Units are bytes, not tokens. If every db fails to read, the value is `{ at, error }`. | `~/.context-mode/projects/*/context.db` `events` table, opened read-only (undocumented schema) | 2 min |
 | `hq.skills` | Skillshare status | `skillshare ... --json` | 1 min while visible |
 | `hq.ops` | Machines, 24-hour history (30-minute marks: `ok`, `warn`, `down`, `gap`), alerts, local scheduled jobs in the next 24 hours | `exec(..., { on: machine })`; local `ops.py jobs` | 30 sec machines, 5 min jobs |
+| `hq.projects` | Raw numbers per local git repository for the PROJECTS board (see below) | `git` and `gh`, read only (no fetch); the token event cache | 30 min |
+| `hq.waits` | How long agents worked and waited for you, per local day and space: `{ at, days: { ["YYYY-MM-DD"]: { [space]: { working, blocked, longest } } }, open }` in ms | Herdr's live agent states (`waits.js`) | 30 s |
 | `hq.update` | Installed release vs the newest `vX.Y.Z` tag on the install's clone: `{ current, latest, newer, source }`. `{}` (no `at`) when `install.json` is absent. A failed check is `{ current, newer: false, error }` from the helper; the collector stores `{ at, error }` and does not publish `newer: true` for that failure. An older `newer: true` can remain for up to 15 min while a later error is held. `hq.updateAt` is the epoch ms of the last successful check; another check waits until that is 6 h old (a check up to 10 min early still runs). A failed check stores `now − 6 h + 30 min`, so the next try waits about 20 min (the 10 min early window) instead of running on every window show. | `helpers/update.py` (`git ls-remote --tags --refs origin`) | 6 h, skipped while `hq.updateAt` is younger |
 
 ## Quota data
@@ -43,6 +45,18 @@ Helpers emit neutral codes; views translate them. The local machine name is `thi
 - `hq.skills.context[]` items are `{ provider: "claude" | "other", loading: "always" | "on_demand", tokens }`.
   `hq.skills.library[].source` is `local` or `github`; `reach_count` with `reach_type` (`targets` or `agents`).
 - Seat roles in the org model are stable codes: `lead`, `review`, `agent`, `helper`, `monitor`, `generalLead`, `onCall`, `break`, `Frontend`, `Backend`, `DevOps`, `Test`, and `Docs`; views translate them. Zone metadata may be `people:<n>`, `machines:<n>`, `remote:<machine>`, `generalWork`, `serverRoom`, `breakReview`, or `empty`.
+
+## Projects data
+
+`helpers/projects.py` takes the local spaces' folders as JSON and returns `{ at, projects[], skipped }`. Worktrees of one
+repository are one project; at most 12 are read, `skipped` counts the rest. Paths are not published.
+
+- `projects[]`: `{ id, name, spaces[], why, ci: { ok, done }, speed_h, merged: { total, fixed }, weeks[8], tokens: { week, average, span, per_pr }, order: { branches, prs, unreleased, dirty }, released_at }`, or with `error` when that project failed.
+- What could not be read is null and `why` holds the reason code: `why.ci`, `why.prs`, `why.git` = `missing`, `auth`, `offline`, `timeout`, `github`, `noGithub` or `git`.
+- `speed_h` is the median from the first commit's author date to the merge. `merged.fixed` counts PRs whose files a `fix` or `revert` touched within 3 days: an estimate from commit subjects and PR titles.
+- `tokens.average` is the weekly average of the four weeks before the last 7 days (fewer for a younger project), null without earlier use.
+- `projectscore.js` turns these into six 0-100 corners (`AXES` order). A corner without data is null: it is not 0 and is never the weakest. There is no combined score.
+- `hq.waits` keeps 14 days. An interval over 90 s between samples (sleep, closed app) is not counted, nor is demo mode. `open` holds the running wait per agent address. Terminal text is never stored.
 
 ## Organization (`org.js`)
 
@@ -80,6 +94,7 @@ The collector does not write these values.
 | `hq.voice` | Voice recording state `{ terminal, started, wav, pid?, status, since? }` | `voice.js` |
 | `hq.voiceReq`, `hq.move`, `hq.demoReq` | Stamped requests `{ ..., at }`; the nav copy runs each once | Buttons, agent menu, and `main.js` for key commands |
 | `hq.updateRun` | Epoch ms while an install is in progress; ignored after 5 min. Cleared with no notification when `update.status` is `0`. | Status bar update chip |
+| `hq.projectPick` | `id` of the project shown on the PROJECTS board | `projects.js` |
 | `hq.contrastWas` | `{ value }` while light mode has raised `minimum_contrast` in `settings.json`, else null; `value` null means the key was absent | `appearance.js`, run by the nav |
 | `hq.gitReq` | `{ at }`: a git or gh command just ran; the nav reads git and GitHub again on its next 2 s tick | Branch, sync and PR popups |
 

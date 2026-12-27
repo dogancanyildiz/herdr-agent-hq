@@ -1,6 +1,7 @@
 // Invisible fetcher: fills shared("hq.*") from helpers/*.py. Draws nothing.
 import { div } from "gpui-kit";
 import { t } from "./i18n/index.js";
+import { SAMPLE_MS, recordWaits } from "./waits.js";
 import {
   appHome, checking, exec, machines, readTextFile, setShared, shared, spaces, agents, terminals, panes, window,
 } from "herdr";
@@ -17,6 +18,7 @@ const JOBS = [
   { key: "skills", script: "skills.py", every: 60e3, timeout: 180000 },
   { key: "ops", script: "ops.py", every: 30e3, timeout: 60000 },
   { key: "update", script: "update.py", every: 6 * 3600e3, timeout: 30000 },
+  { key: "projects", script: "projects.py", every: 30 * 60e3, timeout: 95000, args: () => [JSON.stringify(liveSpaceFolders(localSpaces()))] },
 ];
 
 // <pure>
@@ -217,9 +219,11 @@ function saveLastOkAt(map) {
   try { localStorage.setItem(LAST_OK_KEY, JSON.stringify(map)); } catch {}
 }
 
-function liveSpaceFolders() {
+const localSpaces = () => (spaces() || []).filter((s) => s.machine == null);
+
+function liveSpaceFolders(list = spaces() || []) {
   const allPanes = panes() || [];
-  return (spaces() || []).map((s) => {
+  return list.map((s) => {
     const tabIds = new Set((s.tabs || []).map((t) => t.id));
     const folders = [];
     const seen = new Set();
@@ -248,6 +252,8 @@ export default class Data {
     for (const job of JOBS) {
       this.enqueue(job, cx);
     }
+    // Also while the window is hidden: agents work and wait then too, and agents() runs no program.
+    cx.timer.every(SAMPLE_MS, () => this.sampleWaits());
     cx.timer.every(2000, (cx2) => {
       const visible = window()?.visible !== false;
       if (visible && !this.visible) for (const job of JOBS) this.enqueue(job, cx2);
@@ -258,6 +264,12 @@ export default class Data {
         this.enqueue(JOBS.find((j) => j.key === "tokens"), cx2);
       }
     });
+  }
+
+  sampleWaits() {
+    if (shared("hq.demo") === true) return;
+    const local = new Set(localSpaces().map((s) => s.id));
+    setShared("hq.waits", recordWaits(shared("hq.waits"), (agents() || []).filter((a) => local.has(a.space)), Date.now()));
   }
 
   publish(key, value) {
@@ -276,6 +288,8 @@ export default class Data {
     if (!job) return;
     // Window show and reload enqueue every job; ls-remote stays on the 6 h gap.
     if (job.key === "update" && !updateDue(shared("hq.updateAt"), Date.now(), job.every)) return;
+    // The projects read is heavy: a window show only repeats it when it is due or found nothing yet.
+    if (job.key === "projects" && shared("hq.projects")?.projects?.length && !updateDue(this.lastOkAt["hq.projects"], Date.now(), job.every)) return;
     if (this.queue.some((j) => j.key === job.key)) return;
     this.queue.push(job);
     this.pump(cx);
@@ -308,7 +322,7 @@ export default class Data {
   }
 
   async collectScript(cx, job) {
-    const r = await exec("python3", ["-I", this.helper(job.script)], { timeout: job.timeout });
+    const r = await exec("python3", ["-I", this.helper(job.script), ...(job.args?.() ?? [])], { timeout: job.timeout });
     const raw = (r.stdout || "").trim();
     let data;
     try { data = JSON.parse(raw.split("\n").filter(Boolean).pop()); }

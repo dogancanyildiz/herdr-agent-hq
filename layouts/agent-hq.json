@@ -230,6 +230,16 @@
               }
             },
             {
+              "id": "projects",
+              "type": "block",
+              "content": {
+                "mod": "hq",
+                "props": {
+                  "role": "projects"
+                }
+              }
+            },
+            {
               "id": "save",
               "type": "block",
               "content": {

@@ -148,9 +148,9 @@ export default class Canvas {
     const d = this.drag;
     this.drag = null;
     if (!d) return;
-    if (d.moved && d.kind === "view") this.movedAt = Date.now();
-    else if (d.moved && d.next) this.save(d.next);
-    else if (d.kind === "card") this.click(d.id, cx);
+    if (d.moved) this.movedAt = Date.now();
+    if (d.moved && d.next) this.save(d.next);
+    if (!d.moved && d.kind === "card") this.click(d.id, cx);
     cx.notify();
   }
 
@@ -269,7 +269,8 @@ export default class Canvas {
     if (was && was.demo !== this.drawn.demo) { this.drag = null; this.movedAt = 0; this.view = this.store().view; }
     const model = this.model(), out = layout(model.frames, this.drag?.next ?? this.store());
     this.shown = model; this.out = out;
-    this.view ??= fit(bounds(out.frames), this.size.w, this.size.h);
+    // Until the person moves something the view keeps showing everything: projects and the size arrive late.
+    if (!this.view || (!this.drag && !this.movedAt && !this.store().view)) this.view = fit(bounds(out.frames), this.size.w, this.size.h);
     const boxes = new Map(out.frames.map((f) => [f.id, f])), at = new Map(out.cards.map((c) => [c.address, c]));
     const order = [...model.frames].sort((a, b) => this.front.indexOf(a.id) - this.front.indexOf(b.id));
     const waiting = model.frames.flatMap((f) => f.cards).filter((c) => c.status === "blocked").length;
@@ -278,8 +279,6 @@ export default class Canvas {
         const k = zoomOf(), w = (s?.width ?? 0) / k, h = (s?.height ?? 0) / k;
         if (!w || !h || (Math.abs(w - this.size.w) < 2 && Math.abs(h - this.size.h) < 2)) return;
         this.size = { w, h };
-        // Until the person moves the view, it keeps showing everything.
-        if (!this.store().view && !this.movedAt) this.view = null;
         cx.notify();
       })
       .on_scroll_wheel((e, cx) => this.wheel(e, cx))

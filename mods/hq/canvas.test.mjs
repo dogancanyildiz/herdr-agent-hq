@@ -172,6 +172,15 @@ test("leaving sample mode keeps the real places and the real view", () => {
   assert.deepEqual(place(c).cards.a1, real.cards.a1); assert.deepEqual(place(c).view, real.view);
 });
 
+test("projects that load late are fitted into view; once something was moved the view stays", () => {
+  world(); const all = [H.spaces, H.agents]; H.spaces = []; H.agents = [];
+  const { c } = make(); [H.spaces, H.agents] = all;
+  const tree = c.render(cx()), b = c.out.frames, v = c.view, mid = (Math.min(...b.map((f) => f.x)) + Math.max(...b.map((f) => f.x + f.w))) / 2;
+  assert.ok(Math.abs(mid * v.z + v.x - c.size.w / 2) < 1);
+  drag(c, tree, "card-a1", 300, 0)(); c.render(cx());
+  assert.deepEqual(c.view, v);
+});
+
 test("renaming a project keeps its place", () => {
   world();
   const { c, tree } = make(); drag(c, tree, "frame-space:sk", 80, 40)(); c.render(cx()); c.keep();

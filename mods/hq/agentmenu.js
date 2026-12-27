@@ -10,7 +10,7 @@ import {
 import { P, ink } from "./kit.js";
 import { bindOrg, org } from "./org.js";
 import { openSpace, moveTerminal, devRoot, folderName } from "./spaceops.js";
-import { t } from "./i18n/index.js";
+import { t, upper } from "./i18n/index.js";
 
 bindOrg({ spaces, agents, terminals, appHome, readTextFile, shared });
 
@@ -153,7 +153,7 @@ export class AgentMenu {
     for (const d of model.departments) {
       groups.push(
         div().px(6).pt(8).pb(2).text_size(10).font_semibold().text_color(ink(d.color))
-          .child(d.name.toLocaleUpperCase(shared("hq.lang") === "tr" ? "tr" : "en")),
+          .child(upper(d.name)),
       );
       for (const r of moveMenuRows([d], model.zones, here, (name) => t("tree.room", { name }))) {
         groups.push(row(r.id, r.label, r.kind, r.target, r.mark));
@@ -162,7 +162,7 @@ export class AgentMenu {
 
     return v_flex().size_full().bg(P.raised).border(1).border_color(P.line2).p(6).gap(1).text_size(12).text_color(P.fg)
       .child(div().px(6).py(4).text_size(10).text_color(P.dim)
-        .child(`${this.name} · ${this.busy ? t("agentMenu.moving") : t("agentMenu.move")}`.toLocaleUpperCase(shared("hq.lang") === "tr" ? "tr" : "en")))
+        .child(upper(`${this.name} · ${this.busy ? t("agentMenu.moving") : t("agentMenu.move")}`)))
       .when(Boolean(this.err), (el) => el.child(div().px(6).text_color(P.red).child(this.err)))
       // shortcut: plain rows (a flex_1 scroll box collapsed to zero height in this popup); the
       // popup is sized to fit up to 620px, add a working scroll box if menus outgrow that.

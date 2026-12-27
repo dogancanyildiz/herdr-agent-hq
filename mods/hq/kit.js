@@ -6,7 +6,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { shared, checking } from "herdr";
 import { P, live, ink, tint } from "./palette.js";
 import { FIXTURES } from "./fixtures.js";
-import { t, lang } from "./i18n/index.js";
+import { t, lang, upper } from "./i18n/index.js";
 
 // The one way a view reads board data: the fetcher's value, or the fixture while checking
 // or in demo mode (shared("hq.demo") === true). Null means "not collected yet".
@@ -42,7 +42,7 @@ export const weeklyOf = (provider) =>
   (provider?.limits ?? []).find((l) => l.role === "weekly") ?? (provider?.limits ?? []).find((l) => l.id === "weekly") ?? null;
 
 // Small caps label: section titles, axis labels, units.
-export const cap = (text, color = P.dim) => div().text_size(10).text_color(color).child(String(text).toLocaleUpperCase(lang() === "tr" ? "tr" : "en"));
+export const cap = (text, color = P.dim) => div().text_size(10).text_color(color).child(upper(text));
 
 // A bordered panel with an optional title row. `right` is an element or a string.
 export function card(title, right, ...children) {

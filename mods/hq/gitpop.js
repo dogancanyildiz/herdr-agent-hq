@@ -10,7 +10,7 @@ import { props, checking, shared, setShared, exec, spaces, panes, agents, run, o
 import { P } from "./kit.js";
 import { FIXTURES } from "./fixtures.js";
 import { BRANCH_FORMAT, parseBranches, parseStatus, worktreeBranches, blockedByChanges, okBranchName, agentIn, spaceFor, age } from "./git.js";
-import { t, lang } from "./i18n/index.js";
+import { t, lang, upper } from "./i18n/index.js";
 
 export const demo = () => checking() || shared("hq.demo") === true;
 // Popup props: nav's, or in demo mode the fixture repo (check passes only { role }).
@@ -24,7 +24,6 @@ export const runIn = (command, p, args, timeout) =>
 const git = (p, args, timeout = 120000) => runIn("git", p, args, timeout);
 
 export const ageText = (at) => { if (!at) return ""; const a = age(at); return t(`git.age.${a.unit}`, { n: a.n }); };
-const upper = (s) => String(s).toLocaleUpperCase(lang() === "tr" ? "tr" : "en");
 
 // --- small shared pieces (prpop.js uses them too) ---
 
@@ -36,9 +35,9 @@ export function btn(id, label, onClick, { primary = false, warn = false, disable
     .when(!disabled, (el) => el.cursor_pointer().hover((s) => s.border_color(P.accent)).on_click((_e, cx) => onClick(cx)))
     .child(label);
 }
-// Overlays do not get the layout's ui_font (JetBrains Mono for HQ): set it, as the rest of HQ looks.
+// Overlays do not get the layout's ui_font (Geist for HQ): set it, as the rest of HQ looks.
 export const frame = (title, right, ...children) =>
-  v_flex().size_full().font_family(String(settings()?.ui_font || "JetBrains Mono")).bg(P.raised).border(1).border_color(P.line2).text_size(12).text_color(P.fg).overflow_hidden()
+  v_flex().size_full().font_family(String(settings()?.ui_font || "Geist")).bg(P.raised).border(1).border_color(P.line2).text_size(12).text_color(P.fg).overflow_hidden()
     .child(h_flex().flex_none().px(10).py(8).gap(8).items_center().border_b(1).border_color(P.line).text_size(10).text_color(P.dim)
       .child(div().flex_1().min_w(0).truncate().child(upper(title))).when(right != null, (el) => el.child(right)))
     .children(children.filter(Boolean));

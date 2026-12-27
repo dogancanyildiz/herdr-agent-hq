@@ -14,7 +14,7 @@ import { openAgentMenu, ROLE_CHOICES, hcFailMessage, roleLabel, roleValue } from
 import { closeVoice, voiceButton, voiceStatusButton } from "./voice.js";
 import { updateChip, watchUpdate } from "./update.js";
 import { openAsks } from "./asks.js";
-import { t, lang, languages, setLang } from "./i18n/index.js";
+import { t, lang, languages, setLang, upper } from "./i18n/index.js";
 
 const ICON = (name) => `mods/hq/icons/${name}.svg`;
 const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
@@ -243,7 +243,7 @@ function roleOf(terminal) {
 
 const tag = (text, color) =>
   div().flex_none().px(6).h(18).flex().items_center().border(1).border_color(color + "88").bg(color + "1f")
-    .text_size(9.5).font_semibold().text_color(color).child(String(text).toLocaleUpperCase(lang() === "tr" ? "tr" : "en"));
+    .text_size(9.5).font_semibold().text_color(color).child(upper(text));
 
 export class Pane {
   init(_props, cx) {

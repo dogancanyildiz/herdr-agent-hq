@@ -70,6 +70,63 @@ test("text in the input box is shown first; the same press again sends", async (
   await yes(); assert.equal(hc("send").length, 1);
 });
 
+test("the box is found under many status lines, and the next question asks about its text again", async () => {
+  const under = (q, text) => `⏺ ${q}\n\n────────\n❯ ${text}\n────────\n  Opus\n  auto mode\n  ⏺ main\n  ◯ helper one\n  ◯ helper two\n  ◯ helper three`;
+  const v = await board({ screen: under("Keseyim mi?", "devam et") });
+  const yes = async () => { byId(v.render(cx()), "today-yes-0").handlers.on_click[0]({}, cx()); await flush(); };
+  await yes(); assert.equal(hc("send").length, 0, "the text is shown first");
+  H.agents[0].since += 1000; H.screen = under("Silinsin mi?", "devam et"); v.read(cx()); await flush();
+  H.agents[0].since -= 9000; v.read(cx()); await flush();
+  await yes(); assert.equal(hc("send").length, 0, "another question, same text");
+  await yes(); assert.equal(hc("send").length, 1);
+});
+
+test("a confirmed text counts for that agent only, and never for a blocked one", async () => {
+  const v = await board({ screen: ASK.replace("❯ \n", "❯ dur\n") });
+  assert.equal(v.overDraft("rest", "t1"), false); assert.equal(v.overDraft("rest", "t2"), false); assert.equal(v.overDraft("rest", "t2"), true);
+  assert.equal(v.overDraft("blocked", "x"), false); assert.equal(v.overDraft("blocked", "x"), false);
+  const keys = []; v.overDraft = (_w, k) => { keys.push(JSON.parse(k)[0]); return false; };
+  byId(v.render(cx()), "today-yes-0").handlers.on_click[0]({}, cx()); await flush();
+  assert.deepEqual(keys, ["t1"]);
+});
+
+test("a press answers the drawn question, not one that was read since", async () => {
+  const menu = (cmd) => ` Bash command\n ${cmd}\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n`;
+  const v = await board({ status: "blocked", screen: menu("npm test") }), pick = byId(v.render(cx()), "today-pick-0-1");
+  H.screen = menu("rm -rf data"); v.read(cx()); await flush();
+  assert.ok(v.text.t1.some((l) => l.includes("rm -rf"))); // read, not drawn yet
+  pick.handlers.on_click[0]({}, cx()); await flush();
+  assert.equal(hc("keys").length, 0); assert.equal(v.notes.t1.key, "changed");
+});
+
+test("a button leaves a half-written reply in its field", async () => {
+  const v = await board(); v.inputs.get("t1").set_value("yarım");
+  byId(v.render(cx()), "today-yes-0").handlers.on_click[0]({}, cx()); await flush();
+  assert.equal(hc("send")[0].at(-1), "Evet"); assert.equal(v.inputs.get("t1").value(), "yarım");
+});
+
+test("names with a dot, choices and negated questions", () => {
+  const q = (s) => { const r = closingQuestion(`⏺ ${s}${BOX()}`); return r && [r.text, r.yes]; };
+  for (const [s, yes] of [["Should I cut v1.4?", "Yes"], ["v1.4.2 etiketini keseyim mi?", "Evet"], ["notlar.md dosyasını sileyim mi?", "Evet"],
+    ["Etiketi keseyim mi, bekleyeyim mi?", null], ["Eskisini mi silelim, yenisini mi?", null], ["Silmeyeyim mi?", null], ["Bu doğru değil mi?", null]]) assert.deepEqual(q(s), [s, yes]);
+  assert.deepEqual(q("Bitti. Keseyim mi?"), ["Keseyim mi?", "Evet"]);
+  assert.equal(q("Durum:\n\n* Derleme 32 s sürüyor\n\nBekleyeyim mi?")[0], "Bekleyeyim mi?");
+});
+
+test("an answer still arriving and a hidden window are not read", async () => {
+  await board({ ago: 1000 }); assert.equal(hc("read").length, 0);
+  const v = await board({ screen: `⏺ Bitti.${BOX()}` }), n = hc("read").length; H.agents[0].since += 1000; H.window = { visible: false };
+  v.read(cx()); await flush(); assert.equal(hc("read").length, n); H.window = null;
+});
+
+test("nothing is called green or quiet that could not be read", () => {
+  const all = (repos, orbit) => { H.agents = []; H.shared = { "hq.lang": "en", "hq.today": { at: Date.now(), repos, runners: [] }, "hq.orbit": orbit }; const v = new Today(); v.init({}, cx()); return words(v.render(cx())).join("|"); };
+  const ok = { id: "a", name: "a", ci: { state: "ok" } };
+  assert.match(all([ok], null), /Every CI is green/); assert.match(all([ok], null), /Nothing waits/);
+  assert.doesNotMatch(all([ok, { id: "b", name: "b", error: "unread" }], null), /Every CI/); assert.doesNotMatch(all([{ id: "b", name: "b", ci: null }], null), /Every CI/);
+  assert.doesNotMatch(all([ok], { error: "auth" }), /Nothing waits/);
+});
+
 test("who is not listed: no question, a day old, a helper, still working; nothing is read on another screen", async () => {
   for (const o of [{ screen: `⏺ Bitti.${BOX()}` }, { ago: 25 * 3600e3 }, { parent: "t0" }, { status: "working" }]) assert.equal((await board(o)).cards().length, 0, JSON.stringify(o));
   await board({ on: "canvas" }); assert.equal(hc("read").length, 0);

@@ -34,6 +34,7 @@ class GitHub(unittest.TestCase):
                 "releases": {"nodes": [{"publishedAt": iso(2), "isDraft": False}, {"publishedAt": None, "isDraft": True}]}}
         self.assertEqual(today.reading(repo, NOW), {"ci": {"state": "fail", "check": "test"}, "ready": 1, "merged": 1, "releases": 1})
         self.assertEqual(today.ci_state({"dev": None, "main": roll("PENDING")}), {"state": "run", "check": None})
+        self.assertEqual(today.ci_state({"dev": roll("SUCCESS"), "main": roll("FAILURE", ("e2e", "FAILURE"))}), {"state": "fail", "check": "e2e"})
         self.assertIsNone(today.ci_state({"main": {"target": {"statusCheckRollup": None}}}))
 
     def test_runners(self):
@@ -48,6 +49,10 @@ class GitHub(unittest.TestCase):
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):  # what urllib makes of a followed 302
+        self.server.seen.append((self.path, "GET", self.headers["Authorization"]))
+        self.send_error(404)
+
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         self.server.seen.append((self.path, body["method"], self.headers["Authorization"]))
@@ -93,9 +98,10 @@ class OrbitTasks(unittest.TestCase):
     def test_a_refused_key_and_a_redirect(self):
         self.server.answer = 401
         self.assertEqual(self.collect(), {"error": "auth"})
-        self.server.answer, self.server.seen = 307, []
-        self.assertEqual(self.collect(), {"error": "http"})
-        self.assertEqual([p for p, *_ in self.server.seen], ["/mcp"])
+        for code in (302, 307):
+            self.server.answer, self.server.seen = code, []
+            self.assertEqual(self.collect(), {"error": "http"})
+            self.assertEqual([p for p, *_ in self.server.seen], ["/mcp"])
 
     def test_which_tasks_are_due(self):
         def task(n, due, done=None):

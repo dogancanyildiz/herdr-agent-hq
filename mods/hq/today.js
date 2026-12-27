@@ -54,6 +54,7 @@ export const waitedToday = (waits, now) => Object.values(waits?.days?.[dayKey(no
 export default class Today extends Asks {
   init(p, cx) {
     this.asked = new Map(); // finished agent's address -> { since, q }: read once per finish
+    this.tried = new Map(); // address -> last read of a finish, so unreadable ones do not hold the queue
     this.writing = null;
     super.init(p, cx);
   }
@@ -63,10 +64,11 @@ export default class Today extends Asks {
 
   // A finished Claude Code shows its suggested next prompt in the box, and hc read cannot tell it from typed text.
   // So the first press says what stands there, and a second one on the same text sends.
-  overDraft(address, draft) {
-    if (this.wants(address) !== "rest") return false;
-    const again = this.shownDraft?.address === address && this.shownDraft.draft === draft;
-    this.shownDraft = again ? null : { address, draft };
+  // `key` names the agent, its question, the answer and that text: the next question asks again.
+  overDraft(want, key) {
+    if (want !== "rest") return false;
+    const again = this.shownDraft === key;
+    this.shownDraft = again ? null : key;
     return again;
   }
 
@@ -94,12 +96,14 @@ export default class Today extends Asks {
     if (activeScreen() !== "today" || window()?.visible === false) return;
     super.read(cx);
     if (this.scanning) return;
-    const due = this.finished(orgSources().agents).filter((a) => this.asked.get(a.address)?.since !== a.since && Date.now() - a.since > SETTLE).slice(0, 8);
+    const due = this.finished(orgSources().agents).filter((a) => this.asked.get(a.address)?.since !== a.since && Date.now() - a.since > SETTLE)
+      .sort((a, b) => (this.tried.get(a.address) ?? 0) - (this.tried.get(b.address) ?? 0)).slice(0, 8);
     if (!due.length) return;
     this.scanning = true;
     cx.spawn(async (cx) => {
       try {
         await Promise.all(due.map(async (a) => {
+          this.tried.set(a.address, Date.now());
           const got = await this.tail(a.address);
           if (!got) return;
           if (this.since[a.address] !== a.since) delete this.notes[a.address];
@@ -117,9 +121,10 @@ export default class Today extends Asks {
     if (old && read?.raw != null) this.asked.set(address, { ...old, q: closingQuestion(read.raw) });
   }
 
-  answer(cx, address, text) { this.input(address).set_value(text); this.send(cx, address); }
+  answer(cx, address, text) { this.send(cx, address, text); }
 
   waitingRow(c, i) {
+    this.drawn[c.address] = this.snap(c.address);
     const lines = this.text[c.address] ?? [], menu = this.menus[c.address], q = c.kind === "rest" ? this.asked.get(c.address)?.q : null, note = this.notes[c.address];
     const options = optionLabels(lines, menu), body = q ? [q.text] : askText(lines, menu);
     const detail = q ? t(q.count > 1 ? "today.many" : "today.finished", { n: q.count }) : options.length ? options.map((o) => `${o.n}. ${o.text}`).join("  ") : t(menu ? "asks.menuHint" : "today.blocked");
@@ -148,9 +153,9 @@ export default class Today extends Asks {
     const cards = this.cards(), today = data("hq.today"), orbit = data("hq.orbit"), projects = data("hq.projects"), now = nowOf(today);
     const due = orbit?.tasks ?? [], fresh = measured(today?.at, TODAY_EVERY, now), rows = pipeline(today?.repos, projects?.projects), red = rows.filter((r) => r.ci?.state === "fail");
     const n = cards.length + due.length, tone = (c) => (fresh.stale ? P.mut : c);
-    const sub = fresh.stale || !today?.repos ? null : red.length ? t("today.red", { names: red.map((r) => r.name).join(", ") }) : rows.length ? t("today.green") : null;
+    const sub = fresh.stale || !today?.repos ? null : red.length ? t("today.red", { names: red.map((r) => r.name).join(", ") }) : rows.some((r) => r.ci) && !rows.some((r) => r.error) ? t("today.green") : null;
     return board(
-      says(!n ? t("today.none") : cards.length ? t("today.waiting", { n, name: cards[0].space, time: span(cards[0].waitMs) }) : t("today.onlyOrbit", { n }), sub),
+      says(!n ? t(orbit?.error ? "today.noAgents" : "today.none") : cards.length ? t("today.waiting", { n, name: cards[0].space, time: span(cards[0].waitMs) }) : t("today.onlyOrbit", { n }), sub),
       (n > 0 || orbit?.error) && box({ title: t("today.yours"), right: t("today.oldest") }, ...cards.map((c, i) => this.waitingRow(c, i)), ...due.map((x, i) => this.orbitRow(x, i, dayKey(now))),
         orbit?.error && muted(t(orbit.error === "auth" ? "today.orbitAuth" : "today.orbitFailed", { why: orbit.error })), !orbit?.error && due.length > 0 && measured(orbit.at, ORBIT_EVERY, now).stale && measured(orbit.at, ORBIT_EVERY, now).el()),
       beside([2, 1],

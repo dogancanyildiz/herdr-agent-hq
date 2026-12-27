@@ -30,14 +30,19 @@ BAD = ("FAILURE", "ERROR", "TIMED_OUT", "STARTUP_FAILURE", "CANCELLED", "ACTION_
 
 
 def ci_state(repo: dict) -> dict | None:
-    """Where work lands first (dev, else the default branch): its state and the first red check's name."""
-    for key in ("dev", "main"):
-        roll = ((repo.get(key) or {}).get("target") or {}).get("statusCheckRollup")
-        if roll:
-            state = {"SUCCESS": "ok", "FAILURE": "fail", "ERROR": "fail"}.get(roll["state"], "run")
-            red = next((c.get("name") or c.get("context") for c in roll["contexts"]["nodes"] if (c.get("conclusion") or c.get("state")) in BAD), None)
-            return {"state": state, "check": red if state == "fail" else None}
-    return None
+    """Where work lands first (dev, else the default branch): its state and the first red check's name. A red default
+    branch behind a dev that is not red is told too."""
+    states = [s for s in (branch_state(repo, "dev"), branch_state(repo, "main")) if s]
+    return next((s for s in states if s["state"] == "fail"), states[0] if states else None)
+
+
+def branch_state(repo: dict, key: str) -> dict | None:
+    roll = ((repo.get(key) or {}).get("target") or {}).get("statusCheckRollup")
+    if not roll:
+        return None
+    state = {"SUCCESS": "ok", "FAILURE": "fail", "ERROR": "fail"}.get(roll["state"], "run")
+    red = next((c.get("name") or c.get("context") for c in roll["contexts"]["nodes"] if (c.get("conclusion") or c.get("state")) in BAD), None)
+    return {"state": state, "check": red if state == "fail" else None}
 
 
 def reading(repo: dict, now: int) -> dict:

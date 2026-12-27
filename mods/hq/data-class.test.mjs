@@ -26,6 +26,16 @@ test("Data.publish calls withTouchOk and stores successful timestamps", () => {
   assert.equal(writes.length, 1);
 });
 
+test("Data.publish renews the time of the boards that show their age, and only on a good read", () => {
+  const run = (key, touchOk) => {
+    const writes = [];
+    fn(["shared", "setShared", "Date", "publishDecision", "withTouchOk", "saveLastOkAt", "HOLD_MS"], "key, value", method("publish", "enqueue"))(
+      () => false, (k) => writes.push(k), Date, () => ({ write: false, touchOk }), (m) => m, () => {}, 1).call({}, key, {});
+    return writes.length;
+  };
+  assert.deepEqual([run("hq.today", true), run("hq.orbit", true), run("hq.today", false), run("hq.quota", true)], [1, 1, 0, 0]);
+});
+
 test("Data.collectTokens passes quota windows from the live shared value", async () => {
   const body = method("collectTokens", "collectOps");
   let args, published;

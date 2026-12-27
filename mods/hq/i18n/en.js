@@ -200,7 +200,7 @@ export default {
     "credits.kind.session": "5 hours", "credits.kind.weekly": "week", "credits.kind.model": "model", "credits.kind.full": "all",
     "resets.title": "Reset history", "resets.span": "last 60 days", "resets.none": "No early reset seen yet.", "resets.early": "{names} reset early, {from} → {to}", "resets.used": { one: "{n} reset used", other: "{n} resets used" }, "resets.expired": { one: "{n} reset expired", other: "{n} resets expired" }, "resets.wasted": "not used", "resets.by.me": "you used it", "resets.by.all": "for everyone", "resets.ask.me": "I did it", "resets.ask.all": "Everyone's",
     "usage.burnNone": "Nothing in the last hour.", "usage.perDay": "Spending by day", "usage.token": "tokens", "usage.where": "Where it went",
-    "nav.today": "TODAY", "today.waiting": "{n} waiting for you, the oldest is {name} ({time}).", "today.onlyOrbit": "{n} due in Orbit.", "today.none": "Nothing waits for you.",
+    "nav.today": "TODAY", "today.waiting": "{n} waiting for you, the oldest is {name} ({time}).", "today.onlyOrbit": "{n} due in Orbit.", "today.noAgents": "No agent waits for you; Orbit could not be read.", "today.none": "Nothing waits for you.",
     "today.red": "CI is red: {names}.", "today.green": "Every CI is green or running.", "today.yours": "Waiting for you", "today.oldest": "oldest first",
     "today.many": "{n} questions, read them in the tab", "today.finished": "finished with a question", "today.blocked": "waiting for an answer", "asks.note.draftAgain": "The input box shows “{detail}”. If that is only a suggestion, press again to send.", "today.write": "Write",
     "today.open": "Open ↗", "today.late": "overdue", "today.dueToday": "due today", "today.orbitAuth": "Orbit refused the key. Create a new read-only one.",

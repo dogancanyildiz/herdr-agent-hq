@@ -134,13 +134,19 @@ const PLACEHOLDER = /^(?:Try ".*"|Ask Codex to do anything)$/;
  *  shortcut: the Codex form is taken from its binary's placeholder text, not a live screen (no Codex plan here);
  *  check it on a real Codex screen when one is available. */
 export function draftOf(raw) {
-  const src = String(raw ?? "").replace(ANSI, "").replace(/\r/g, "").split("\n").filter((l) => !l.startsWith("[hc]"));
+  const text = inputBox(screenLines(raw))?.text;
+  return !text || PLACEHOLDER.test(text.trim()) ? null : text;
+}
+export const screenLines = (raw) => String(raw ?? "").replace(ANSI, "").replace(/\r/g, "").split("\n").filter((l) => !l.startsWith("[hc]"));
+const ruleAt = (l) => Boolean(l?.trim()) && !l.replace(BOX, "").trim();
+/** The agent's input box in screenLines(): { at: its line, text: what stands in it or null }, or null. Between two
+ *  rules it is the box whatever status lines and helpers are listed below; without the lower rule only near the end. */
+export function inputBox(src) {
   for (let i = src.length - 1; i > 0; i -= 1) {
-    const m = /^\s*([❯>›])\s+(\S.*)$/.exec(src[i].replace(BOX, " ").trimEnd());
-    const ruled = src[i - 1].trim() !== "" && !src[i - 1].replace(BOX, "").trim();
-    if (m && (ruled || m[1] === "›") && src.slice(i + 1).filter((l) => l.trim()).length <= 4) {
-      return PLACEHOLDER.test(m[2].trim()) ? null : m[2];
-    }
+    const m = /^\s*([❯>›])(?:\s+(\S.*))?$/.exec(src[i].replace(BOX, " ").trimEnd()), ruled = ruleAt(src[i - 1]);
+    if (!m || !(ruled || (m[1] === "›" && m[2]))) continue;
+    const below = src.slice(i + 1), close = ruled ? below.findIndex(ruleAt) : -1;
+    if (below.slice(close + 1).filter((l) => l.trim()).length <= (close < 0 ? 4 : 30)) return { at: i, text: m[2] ?? null };
   }
   return null;
 }
@@ -169,6 +175,7 @@ export class Asks {
     this.notes = {};         // address -> { key, detail? }
     this.since = {};         // address -> the agent's `since` when its text was read
     this.seen = new Map();   // address -> first read here, the wait for agents without `since`
+    this.drawn = {};         // address -> snap() at the last draw: what the person answers
     this.reading = false;
     this.read(cx);
     cx.timer.every(5000, (cx) => this.read(cx));
@@ -227,16 +234,21 @@ export class Asks {
 
   keep(address, read) { this.text[address] = read?.lines ?? null; this.menus[address] = read?.menu ?? null; }
 
+  // What a card shows. A read can bring a new question before the next draw; a press then still means the drawn one.
+  snap(address) { return { lines: this.text[address], menu: this.menus[address], since: this.since[address] ?? null, want: this.wants(address) }; }
+
   // Answers only the question the card shows, only while the agent is still blocked on it. A menu gets an
   // option number as a key press; anything else is refused there (see replyPlan).
-  send(cx, address) {
+  // `given` is a button's answer; without it the reply field is sent, and only then emptied.
+  send(cx, address, given = null) {
     if (this.notes[address]?.key === "sending") return;
-    const s = this.inputs.get(address), text = s?.value() ?? "";
+    const s = this.inputs.get(address), text = given ?? s?.value() ?? "", drawn = this.drawn[address] ?? this.snap(address), want = drawn.want;
+    const clear = () => { if (given == null) s?.set_value(""); };
     const live = () => agents().find((a) => a.address === address);
-    const plan = replyPlan({ demo: demo(), text, status: live()?.status, want: this.wants(address), menu: this.menus[address] });
+    const plan = replyPlan({ demo: demo(), text, status: live()?.status, want, menu: drawn.menu });
     if (plan.block === "empty") return;
     if (plan.block) { this.notes[address] = { key: plan.block, detail: (plan.options ?? []).join(", ") }; cx.notify(); return; }
-    const want = this.wants(address), shown = this.text[address], shownMenu = this.menus[address], since = this.since[address] ?? null;
+    const { lines: shown, menu: shownMenu, since } = drawn;
     this.notes[address] = { key: "sending" };
     cx.notify();
     cx.spawn(async (cx) => {
@@ -250,7 +262,7 @@ export class Asks {
       if (!unchanged(now?.lines, a)) { this.keep(address, now); this.since[address] = a.since ?? null; return note("changed"); }
       // The menu judged on this fresh read: free text never goes into a menu, even one the card missed.
       if (plan.text != null && now.menu) { this.keep(address, now); return note(now.menu.numbered ? "choice" : "menu", (now.menu.options ?? []).join(", ")); }
-      if (plan.text != null && now.draft && !this.overDraft(address, now.draft)) { this.keep(address, now); return note(want === "rest" ? "draftAgain" : "draft", now.draft.slice(0, 80)); }
+      if (plan.text != null && now.draft && !this.overDraft(want, JSON.stringify([address, since, text, now.draft]))) { this.keep(address, now); return note(want === "rest" ? "draftAgain" : "draft", now.draft.slice(0, 80)); }
       // A moved highlight is a different screen too: the key (or the arrow count) was chosen against the old one.
       // shortcut: one hc round trip between this read and the key stays unchecked; hc has no compare-and-press.
       if (plan.key && !sameMenu(now.menu, shownMenu)) { this.keep(address, now); return note("changed"); }
@@ -268,7 +280,7 @@ export class Asks {
           if (e?.code !== 0) return failed(e);
         } else {
           // Not confirmed here. Only a menu that closed on the key counts as answered.
-          s.set_value("");
+          clear();
           if (same) return note("pressed", pressed);
           if (after && !after.menu) return note("sent");
           return note("check", pressed);
@@ -280,14 +292,15 @@ export class Asks {
         const started = Date.now();
         const r = await hc(["send", ...(want === "blocked" ? ["--force"] : []), "--", address, text]).catch(caught);
         if (r?.code !== 0) return failed(r);
-        if (Date.now() - started > 3000) { s.set_value(""); return note("late"); }
+        if (Date.now() - started > 3000) { clear(); return note("late"); }
       }
-      s.set_value("");
+      clear();
       note("sent");
     });
   }
 
   card(c, i, now) {
+    this.drawn[c.address] = this.snap(c.address);
     const lines = this.text[c.address], n = this.notes[c.address], field = this.inputs.get(c.address);
     const tone = n?.key === "sent" ? P.green : n?.key === "failed" ? P.red : P.yellow, menu = this.menus[c.address];
     const hint = !menu ? null : menu.numbered ? t("asks.choiceHint", { options: menu.options.join(", ") }) : t("asks.menuHint");

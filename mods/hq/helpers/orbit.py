@@ -85,7 +85,7 @@ def due_day(at: str) -> str:
 
 
 def due_tasks(tasks, today: str) -> list[dict]:
-    rows = [{"id": x["identifier"], "title": x["title"], "due": due_day(x["due_at"]), "url": x["url"]}
+    rows = [{"id": x.get("identifier") or "", "title": x.get("title") or "", "due": due_day(x["due_at"]), "url": x.get("url") or ""}
             for x in tasks if x.get("due_at") and not x.get("completed_at") and due_day(x["due_at"]) <= today]
     return sorted(rows, key=lambda x: x["due"])
 

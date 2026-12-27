@@ -311,7 +311,9 @@ export default class Data {
     const decision = publishDecision(prev, value, this.lastOkAt[key], now, HOLD_MS);
     this.lastOkAt = withTouchOk(this.lastOkAt, key, decision.touchOk, now);
     if (decision.touchOk) saveLastOkAt(this.lastOkAt);
-    if (!decision.write) return;
+    // These two show their age: an unchanged read is still a new one.
+    const aged = decision.touchOk && (key === "hq.today" || key === "hq.orbit");
+    if (!decision.write && !aged) return;
     setShared(key, value);
   }
 

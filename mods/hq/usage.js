@@ -4,7 +4,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { setShared, shared } from "herdr";
 import { t, fmt } from "./i18n/index.js";
 import {
-  data, P, SERIES, page, card, headline, empty, cap, row, swatch, num, pct, bar,
+  data, P, live, SERIES, page, card, headline, empty, cap, row, swatch, num, pct, bar,
   weeklyOf,
 } from "./kit.js";
 import { plot, line, stackedAreas, grid, hatch, stackedBars, spark } from "./charts.js";
@@ -14,14 +14,14 @@ import {
   usageProviders, providerWeek, quotaLabel,
 } from "./boards.js";
 
-const TONE = { green: P.green, yellow: P.yellow, red: P.red };
+const TONE = live({ green: "green", yellow: "yellow", red: "red" });
 const RANGES = [
   { id: "24h", key: "usage.range24h" },
   { id: "7d", key: "usage.range7d" },
   { id: "30d", key: "usage.range30d" },
   { id: "all", key: "usage.rangeAll" },
 ];
-const MODEL_COLORS = [P.peach, P.mauve, P.blue, P.green, P.teal];
+const MODEL_COLORS = live(["peach", "mauve", "blue", "green", "teal"]);
 
 const weeklyLimit = weeklyOf;
 // A model-scoped weekly window, shown on its own row.

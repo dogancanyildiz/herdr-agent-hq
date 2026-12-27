@@ -1,6 +1,6 @@
 # Herdr Agent HQ
 
-A dark Ayu-coloured window for running many coding agents at once. A 232px sidebar on the left lists
+A light or dark window for running many coding agents at once. A 232px sidebar on the left lists
 departments, projects and agents with a status dot each. On the right, a row of six screen buttons
 (WORK, FLOOR, USAGE, SAVINGS, SKILLSHARE, OPS) switches the big stage: the normal Herdr terminals with
 role-aware pane headers, a pixel-art office where every agent is a small animal at a desk, quota and
@@ -87,7 +87,8 @@ or OAuth token is read (`gh` keeps the Copilot token); the Cursor quota is delib
 ## What you see
 
 Root: a `row`, 8px padding and gap, background `#0b0e14`, system title bar hidden (`"titlebar": "none"`,
-macOS traffic lights at `[12, 16]`), UI font JetBrains Mono, theme `agent-hq`.
+macOS traffic lights at `[12, 16]`), UI font JetBrains Mono, themes `agent-hq-ice` (light) and `agent-hq-night` (dark).
+Colours below are named by their old dark hex; what is drawn is the theme slot (see Palette under Drawing).
 
 | Region | Size | Look | Shows |
 |---|---|---|---|
@@ -274,7 +275,7 @@ within the last 15 minutes draws a teal "↔ name" badge on both desks, pulsing 
 **Files**
 
 ```
-layouts/agent-hq.json   layouts/agent-hq.png (preview, 640×401)   themes/agent-hq.json
+layouts/agent-hq.json   layouts/agent-hq.png (preview, 640×401)   themes/agent-hq-*.json (six)
 mods/hq/        mod.json {"place":"none","title":"HQ"}; main.js routes props.role; helpers/ops.py reads machine metrics and local schedules
 mods/hq-tabs/   mod.json {"place":"none","title":"Sekmeler"}; main.js, palette.js
 mods/hq-toast/  mod.json {"place":"none","overlay":{"frame":"none"}}; main.js, palette.js
@@ -338,6 +339,7 @@ with fixtures.
 | `hq.quota`, `hq.tokens`, `hq.rtk`, `hq.ctx`, `hq.skills`, `hq.ops`, `hq.update` | `data` role only | `{at, ...}` or `{at, error}`; shapes in `docs/CONTRACT.md` and `fixtures.js` |
 | `hq.org` | sidebar, move popup, floor drop | `{departments, assign, order?, projectOrder?}`; `order` (department ids) is written by dragging sidebar headers, `projectOrder` by dropping a project on another of its department |
 | `hq.updateAt` | `data` role; the update chip clears it after an install | epoch ms of the last update check |
+| `hq.contrastWas` | `appearance.js` | the person's `minimum_contrast`, kept while light mode raises it |
 | `hq.updateRun`, `hq.gitReq` | status bar update chip; git, sync and PR popups | install in progress; "read git again" stamp |
 | `hq.brand`, `hq.range`, `hq.lang`, `hq.langPromptDismissed`, `hq.demo` | UI | person's choices |
 | `hq.voice` | voice | `{terminal, started, wav, pid, status}` |
@@ -367,7 +369,11 @@ racks, windows and crown in `floor.js`; the figures and their moods in `pets.js`
 scaled to height); the 7×7 building mark (4px cells) in `chrome.js`. Charts are GPUI paths in percent
 coordinates (`charts.js`, `window.paint_path`). Icons: `mods/hq/icons/*.svg` (close, keyboard, plus,
 search, settings, sidebar, split-down, split-right, unzoom, zoom), referenced as `mods/hq/icons/<n>.svg`.
-Palette: Ayu Dark (`kit.js` `P`).
+Palette: `P` in `palette.js` reads Herdr's live `theme()`; no view keeps a hex. Slots, with the old hex this recipe
+uses: canvas `#0b0e14`, chrome `#0d1017`, surface `#10141c`, raised `#141821`, border `#1b1f29`, input `#2d3640`,
+foreground `#bfbdb6`, muted `#8a9199`, dim `#5a6673`, accent `#e6b450`, working `#59c2ff`, done `#aad94c`,
+blocked `#ffb454`, ansi9 red, ansi3 peach, ansi13 mauve, ansi14 teal, ansi5 pink. Colour tables at module level use
+`live(...)`, or they would freeze at load. Every text and status colour has 4.5 contrast (`palette.test.mjs`).
 
 ## Watch out
 
@@ -378,8 +384,8 @@ Palette: Ayu Dark (`kit.js` `P`).
   `a ?? b || c` is a syntax error. Every clickable element needs a unique `.id()`.
 - **Floor width.** `on_size_change` gives window pixels; divide by `settings().zoom` before using it for
   column widths.
-- **Two palettes.** `org.js` keeps its own zone colours (`#89b4fa`, `#fab387`, `#94e2d5`, ...) so it can
-  run under `node --test` without Herdr; they differ from `kit.js`'s Ayu blue/peach.
+- **Department colours.** `org.js` and `orgstore.js` hand out stock hexes so they run under `node --test` without
+  Herdr. Draw them through `ink()`: it maps those to theme slots and makes a person's own colour readable.
 - **Voice is macOS only.** ffmpeg uses `avfoundation`; `whisper-cli` comes from Homebrew or PATH and
   transcribes in the UI language (`-l en`/`-l tr`). The hallucination filter lists common English and
   Turkish silence phrases. macOS asks for microphone access the first time.

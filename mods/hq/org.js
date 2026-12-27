@@ -1,6 +1,6 @@
 // Organisation model: spaces/agents/terminals → zones for the floor and tree.
 // buildOrg is pure (node --test); org() reads live herdr data after bindOrg().
-// Ayu colours mirror kit.js so this file stays herdr-free for unit tests.
+// Stock colours, kept here so this file stays herdr-free for unit tests; views draw them through ink() (palette.js).
 import { FIXTURES } from "./fixtures.js";
 import { projectsInOrder } from "./orgstore.js";
 

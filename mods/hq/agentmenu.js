@@ -7,7 +7,7 @@ import {
   spaces, agents, terminals, hc, openOverlay, closeOverlay, props, checking,
   appHome, readTextFile, shared, setShared, run, notify,
 } from "herdr";
-import { P } from "./kit.js";
+import { P, ink } from "./kit.js";
 import { bindOrg, org } from "./org.js";
 import { openSpace, moveTerminal, devRoot, folderName } from "./spaceops.js";
 import { t } from "./i18n/index.js";
@@ -152,7 +152,7 @@ export class AgentMenu {
     const groups = [];
     for (const d of model.departments) {
       groups.push(
-        div().px(6).pt(8).pb(2).text_size(10).font_semibold().text_color(d.color)
+        div().px(6).pt(8).pb(2).text_size(10).font_semibold().text_color(ink(d.color))
           .child(d.name.toLocaleUpperCase(shared("hq.lang") === "tr" ? "tr" : "en")),
       );
       for (const r of moveMenuRows([d], model.zones, here, (name) => t("tree.room", { name }))) {

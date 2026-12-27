@@ -3,14 +3,14 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { orgSources } from "./org.js";
-import { P, data, empty, page, card, headline, heat, pct, STATUS, swatch, cap } from "./kit.js";
+import { P, live, data, empty, page, card, headline, heat, pct, STATUS, swatch, cap } from "./kit.js";
 import { plot, area, line, grid, ring } from "./charts.js";
 import { pickAlert } from "./panels.js";
 import { metricValue, cpuSegments, alertMessage, scheduledJobsEmpty, scheduledJobsLoading } from "./opsview.js";
 import { t } from "./i18n/index.js";
 
-const JOB_COLORS = [P.blue, P.mauve, P.yellow, P.teal];
-const HIST = { ok: P.green, warn: P.yellow, down: P.red, gap: P.line };
+const JOB_COLORS = live(["blue", "mauve", "yellow", "teal"]);
+const HIST = live({ ok: "green", warn: "yellow", down: "red", gap: "line" });
 const FACT_KEYS = { load: "load", "yük": "load", uptime: "uptime", "çalışma süresi": "uptime", agents: "agents", ajan: "agents", terminals: "terminals", terminal: "terminals", status: "status", durum: "status" };
 
 function ringLabeled(value, label) {

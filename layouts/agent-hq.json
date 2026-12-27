@@ -1,7 +1,10 @@
 {
   "id": "root",
   "type": "row",
-  "theme": "agent-hq",
+  "theme": {
+    "light": "agent-hq-ice",
+    "dark": "agent-hq-night"
+  },
   "toast": "hq-toast",
   "children": [
     {
@@ -55,10 +58,10 @@
       },
       "min": 44,
       "max": 480,
-      "background": "#0d1017",
+      "background": "chrome",
       "border": {
         "width": 1,
-        "color": "#1b1f29"
+        "color": "border"
       },
       "radius": 0,
       "resizable": false
@@ -97,10 +100,10 @@
                     "px": 42
                   },
                   "resizable": false,
-                  "background": "#0d1017",
+                  "background": "chrome",
                   "border": {
                     "width": 1,
-                    "color": "#1b1f29"
+                    "color": "border"
                   },
                   "radius": 0,
                   "children": [
@@ -138,14 +141,14 @@
                             "height": 36,
                             "position": "top"
                           },
-                          "background": "#10141c",
+                          "background": "surface",
                           "border": {
                             "width": 1,
-                            "color": "#1b1f29"
+                            "color": "border"
                           },
                           "focus": {
                             "width": 1,
-                            "color": "#e6b450"
+                            "color": "accent"
                           },
                           "radius": 0,
                           "gap": 8,
@@ -278,10 +281,10 @@
               "size": {
                 "weight": 1
               },
-              "background": "#0d1017",
+              "background": "chrome",
               "border": {
                 "width": 1,
-                "color": "#1b1f29"
+                "color": "border"
               },
               "radius": 0
             },
@@ -305,19 +308,8 @@
       "resizable": false
     }
   ],
-  "background": "#0b0e14",
+  "background": "canvas",
   "padding": 8,
-  "colors": {
-    "accent": "#e6b450",
-    "chrome": "#0d1017",
-    "canvas": "#0b0e14",
-    "background": "#10141c",
-    "surface": "#141821",
-    "raised": "#1b1f29",
-    "border": "#ffffff14",
-    "hover": "#ffffff10",
-    "selected": "#ffffff14"
-  },
   "terminal_padding": [
     16,
     14

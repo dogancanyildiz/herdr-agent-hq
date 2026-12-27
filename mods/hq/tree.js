@@ -6,7 +6,7 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
 import { spaces, agents, terminals, machines, focused, run, setAgentOrder, appHome, readTextFile, shared, setShared, openOverlay, closeOverlay, props, pickFolder, exec, notify } from "herdr";
-import { P, STATUS } from "./kit.js";
+import { P, STATUS, ink } from "./kit.js";
 import { bindOrg, org, orgSources, naturalDept } from "./org.js";
 import { addDepartment, removeDepartment, moveSpace, departmentOrder, reorderDepartments, reorderProjects } from "./orgstore.js";
 import { show } from "./nav.js";
@@ -229,7 +229,7 @@ export default class Tree {
         })
         // Drag a header onto another to reorder departments; the order drives the floor's columns.
         .on_mouse_down("left", (e, cx) => { if (demo) return; cx.stop_propagation(); this.dragDept = { from: g.id, to: null, after: false, x: e.position.x, y: e.position.y }; this.handle?.focus(); })
-        .child(div().flex_1().min_w(0).truncate().font_semibold().text_color(g.color).child(g.name.toLocaleUpperCase(shared("hq.lang") === "tr" ? "tr" : "en")))
+        .child(div().flex_1().min_w(0).truncate().font_semibold().text_color(ink(g.color)).child(g.name.toLocaleUpperCase(shared("hq.lang") === "tr" ? "tr" : "en")))
         .when(hovered && !demo, (el) => el.child(div().id(`tree-addproj-${g.id}`).px(4).text_color(P.mut).cursor_pointer()
           .tooltip(t("tree.addProject")).hover((s) => s.text_color(P.accent))
           .on_click((_e, cx) => { cx.stop_propagation(); this.askProject(g.id, cx); }).child("+")))
@@ -341,7 +341,7 @@ export class Move {
             setShared("hq.org", moveSpace(shared("hq.org"), this.space, d.id, natural));
             if (this.overlay) closeOverlay(this.overlay);
           })
-          .child(div().w(8).h(8).flex_none().bg(d.color))
+          .child(div().w(8).h(8).flex_none().bg(ink(d.color)))
           .child(div().flex_1().truncate().child(d.name))
           .when(here, (el) => el.child(div().text_color(P.accent).child("✓")));
       }));

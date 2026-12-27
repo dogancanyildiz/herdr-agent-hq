@@ -27,7 +27,8 @@ mkdir -p "$HOME/.local/bin"
 rm -f "$HOME/.local/bin/hq-send" # never write through a symlink left there
 cp "$SRC/bin/hq-send" "$HOME/.local/bin/hq-send"
 chmod +x "$HOME/.local/bin/hq-send"
-mkdir -p "$HOME_DIR/themes" && cp "$SRC/themes/agent-hq.json" "$HOME_DIR/themes/agent-hq.json"
+rm -f "$HOME_DIR/themes/agent-hq.json" # the one theme of v0.4 and earlier
+mkdir -p "$HOME_DIR/themes" && cp "$SRC"/themes/agent-hq-*.json "$HOME_DIR/themes/"
 # Key bindings are opt-in: editing keys.json makes it yours, and Herdr then stops adding its own new defaults.
 if [ "${1:-}" = "--keys" ]; then
   python3 -I - "$SRC/keys.json" "$HOME_DIR/keys.json" <<'PY'

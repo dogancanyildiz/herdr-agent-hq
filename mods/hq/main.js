@@ -17,6 +17,7 @@
 //   sync    popup: push / pull / fetch / stash (nav ⇅ chip)
 //   pr      popup: the branch's pull request and CI (nav PR and CI chips)
 //   asks    popup: what each waiting agent asks, with a reply field (status-bar blocked pill, floor banner)
+//   theme   popup: the light and dark themes (nav ▾ beside ☀/☾)
 // Views only read data (kit.js `data(key)`); only `data` runs programs. See docs/CONTRACT.md.
 //
 // `herdr-app check` loads a mod with no props. Then every role is built and rendered once
@@ -40,8 +41,9 @@ import { AgentMenu } from "./agentmenu.js";
 import { Branches, Sync } from "./gitpop.js";
 import { PrPop } from "./prpop.js";
 import { Asks } from "./asks.js";
+import { ThemeMenu } from "./thememenu.js";
 
-const ROLES = { nav: Nav, tree: Tree, floor: Floor, usage: Usage, save: Save, skills: Skills, ops: Ops, data: Data, hire: Hire, move: Move, agent: AgentMenu, brand: Brand, status: Status, pane: Pane, brandmenu: BrandMenu, lang: LangPicker, branches: Branches, sync: Sync, pr: PrPop, asks: Asks };
+const ROLES = { nav: Nav, tree: Tree, floor: Floor, usage: Usage, save: Save, skills: Skills, ops: Ops, data: Data, hire: Hire, move: Move, agent: AgentMenu, brand: Brand, status: Status, pane: Pane, brandmenu: BrandMenu, lang: LangPicker, branches: Branches, sync: Sync, pr: PrPop, asks: Asks, theme: ThemeMenu };
 
 // Herdr hands a key-bound `hq.<command>` to just one copy of this mod, not necessarily the nav that does the
 // work. So every copy listens and turns the command into a stamped shared request; nav runs it. A second

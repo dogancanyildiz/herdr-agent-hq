@@ -6,7 +6,7 @@
 import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { layout, run, notify, shared, setShared, checking, spaces, panes, exec, window, openOverlay, settings } from "herdr";
-import { P, num, pct, data, weeklyOf } from "./kit.js";
+import { P, live, num, pct, data, weeklyOf } from "./kit.js";
 import { FIXTURES } from "./fixtures.js";
 import { gitInfo } from "./git.js";
 import { ghInfo, parsePr, parseRuns, ciVerdict } from "./gh.js";
@@ -14,6 +14,8 @@ import { openBranches, openSync } from "./gitpop.js";
 import { openPr } from "./prpop.js";
 import { performMove } from "./agentmenu.js";
 import { reconcileVoice, resumeVoice, voiceCommand, voiceTick } from "./voice.js";
+import { setMode, syncContrast } from "./appearance.js";
+import { openThemes } from "./thememenu.js";
 import { t, lang } from "./i18n/index.js";
 
 export const SCREENS = [
@@ -67,7 +69,9 @@ export function barLevel(avail, parts) {
 // shortcut: width from character count (11 px UI font ≈ 6.6 px a character); measure chips if it misjudges.
 const textW = (s) => String(s ?? "").length * 6.6;
 const VALUE_MAX = 160; // repo and branch names are cut with an ellipsis past this
-const CHECK = { ok: "✓", fail: "✗", run: "●", none: "—" }, TONE = { ok: P.green, fail: P.red, run: P.yellow, none: P.dim };
+const CHECK = { ok: "✓", fail: "✗", run: "●", none: "—" }, TONE = live({ ok: "green", fail: "red", run: "yellow", none: "dim" });
+
+const THEME_W = 60; // the light/dark button and its ▾, always shown
 
 const chip = (label, value, color = P.fg, caret = false) =>
   h_flex().gap(6).items_center().px(8).h(24).flex_none().border(1).border_color(P.line).text_color(P.mut)
@@ -87,6 +91,7 @@ export default class Nav {
     // A mod reload ends running tasks but can keep this object: a read cut off mid-way would leave its
     // in-flight flag set and no read would ever start again (the bar then shows no git chips at all).
     this.busy = false; this.voiceBusy = false; this.handling = {};
+    this.dark = undefined; this.contrastBusy = false; this.contrastRetry = 0;
     if (checking()) return;
     if (!lang() && !shared("hq.langPromptDismissed") && !languagePrompted) {
       languagePrompted = true;
@@ -117,6 +122,13 @@ export default class Nav {
       }
     });
     cx.timer.every(1000, (cx) => {
+      const dark = Boolean(settings()?.dark);
+      if (dark !== this.dark && !this.contrastBusy && Date.now() >= this.contrastRetry) {
+        this.contrastBusy = true;
+        cx.spawn(async () => {
+          try { if (await syncContrast(dark)) this.dark = dark; else this.contrastRetry = Date.now() + 60e3; } finally { this.contrastBusy = false; }
+        });
+      }
       const st = shared("hq.voice")?.status;
       if (this.voiceBusy || !st) return;
       this.voiceBusy = true;
@@ -211,6 +223,14 @@ export default class Nav {
     return out;
   }
 
+  themeButton() {
+    const dark = Boolean(settings()?.dark);
+    return h_flex().flex_none().gap(2)
+      .child(clickable(div().px(8).h(24).flex().items_center().border(1).border_color(P.line).text_color(P.fg).child(dark ? "☀" : "☾"),
+        "nav-theme", (cx) => cx.spawn(() => setMode(dark ? "light" : "dark")), t(dark ? "theme.toLight" : "theme.toDark")))
+      .child(clickable(div().px(4).h(24).flex().items_center().border(1).border_color(P.line).text_size(9).text_color(P.dim).child("▾"), "nav-themes", () => openThemes(), t("theme.menu")));
+  }
+
   render() {
     const on = activeScreen();
     const quota = data("hq.quota"), rtk = data("hq.rtk");
@@ -221,7 +241,7 @@ export default class Nav {
     const withLabels = this.gitParts(true), bare = this.gitParts(false);
     const sum = (list, group) => list.filter((p) => p.group === group).reduce((a, p) => a + p.w + 4, 0);
     const level = barLevel((this.width ?? Infinity) - 12, {
-      fixed: SCREENS.reduce((a, [, label]) => a + 28 + textW(t(label)), 0) + sum(bare, "fixed"),
+      fixed: SCREENS.reduce((a, [, label]) => a + 28 + textW(t(label)), 0) + sum(bare, "fixed") + THEME_W,
       quota: quotaChips.reduce((a, [l, v]) => a + chipW(l, v) + 4, 12),
       ci: sum(bare, "ci"), labels: sum(withLabels, "fixed") - sum(bare, "fixed"), pr: sum(bare, "pr"),
     });
@@ -240,6 +260,7 @@ export default class Nav {
         .on_click(() => show(id)).child(t(label))))
       .child(div().flex_1())
       .children(parts.map((p) => p.el))
-      .when(level < 1, (el) => el.child(div().w(8).flex_none()).children(quotaChips.map(([l, v]) => chip(l, v))));
+      .when(level < 1, (el) => el.child(div().w(8).flex_none()).children(quotaChips.map(([l, v]) => chip(l, v))))
+      .child(this.themeButton());
   }
 }

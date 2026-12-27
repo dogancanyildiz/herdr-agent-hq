@@ -97,9 +97,9 @@ export default class Usage {
 
   chart(row, now) {
     const state = verdict(row), when = row.outAt == null ? null : moment(row, row.outAt);
-    const title = state === "out" ? t("limits.isOut") : when ? t("limits.runsOut", { when }) : state === "edge" ? t("limits.justEnough") : state === "new" ? t("limits.tooEarly") : t("limits.enough");
+    const title = state === "out" ? t("limits.isOut") : when ? t("limits.runsOut", { when }) : state === "edge" ? t("limits.justEnough") : state === "unused" ? t("limits.state.unused") : state === "new" ? t("limits.tooEarly") : t("limits.enough");
     return box({ title: `${limitName(row)}: ${title}`, right: row.resets_at == null ? null : t("limits.resets", { when: resetText(row.resets_at, now) }) },
-      row.start == null ? muted(t("limits.noWindow")) : runway({
+      row.start == null ? muted(t(state === "unused" ? "limits.starts" : "limits.noWindow")) : runway({
         used: Math.min(100, row.used), elapsed: row.elapsed, forecast: row.forecast, points: row.points, ticks: ticks(row), color: tone(row),
         out: row.outAt == null ? null : (100 * (row.outAt - row.start)) / (row.resets_at - row.start),
         words: { limit: t("limits.limit"), now: t("limits.now", { value: pct(row.used) }), end: when ? t("limits.runsOut", { when }) : t("limits.end", { value: pct(row.forecast ?? row.used) }), gone: t("limits.gone") },

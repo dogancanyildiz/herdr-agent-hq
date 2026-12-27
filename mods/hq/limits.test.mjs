@@ -24,6 +24,7 @@ test("a pace over the limit names when it runs out; a used-up or fresh one is to
   assert.equal(verdict(rows(100)[0]), "out");
   const [fresh] = limitRows(quota(T, [weekly(3, 6.9 * DAY)]), { now: T });
   assert.equal(fresh.forecast, null); assert.equal(verdict(fresh), "new");
+  assert.equal(verdict(limitRows(quota(T, [{ id: "weekly_model", scope: "other_models", used: 0, duration_ms: 7 * DAY }]), { now: T })[0]), "unused");
 });
 
 test("quiet hours change the forecast, and not a 5-hour window's", () => {

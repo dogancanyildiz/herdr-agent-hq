@@ -991,6 +991,14 @@ class QuotaTests(unittest.TestCase):
         self.assertEqual(by_id["weekly"]["used"], 15)
         self.assertEqual(by_id["session"]["used"], 12)
 
+    def test_agy_lists_an_untouched_group_without_a_reset(self):
+        buckets = [
+            {"id": "gemini-weekly", "remaining_fraction": 0.8, "reset_time": "2026-12-07T12:00:00Z"},
+            {"id": "3p-weekly", "remaining_fraction": 1},
+        ]
+        got = quota_mod._agy_limits(buckets, {b["id"]: b for b in buckets}, 0)
+        self.assertEqual([(l["id"], l["scope"], l["used"], "resets_at" in l) for l in got], [("weekly", "gemini", 20, True), ("weekly_model", "other_models", 0, False)])
+
     def test_agy_skips_epoch_reset_bucket(self):
         # Without the epoch filter, used 3p-weekly (remaining 0.5) would win over
         # unused x-weekly (remaining 1). Filter must skip epoch and pick x-weekly.

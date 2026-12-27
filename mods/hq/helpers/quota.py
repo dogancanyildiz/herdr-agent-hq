@@ -415,11 +415,11 @@ def _agy_limits(buckets: list[dict], by_id: dict, now: int) -> list[dict]:
     def group(b: dict) -> str:
         return "other_models" if str(b.get("id", "")).startswith("3p") else "gemini"
 
-    dated = [b for b in buckets if to_epoch_ms(b.get("reset_time")) is not None]
-    split = len({group(b) for b in dated}) > 1
+    # An untouched limit has no reset time yet; a reset time that cannot be read is a broken row.
+    shown = [b for b in buckets if to_epoch_ms(b.get("reset_time")) is not None or (not b.get("reset_time") and b["remaining_fraction"] >= 1)]
     main = _pick_agy_weekly(buckets, by_id)
     limits = []
-    for b in dated:
+    for b in shown:
         name, used = str(b.get("id", "")), (1 - float(b["remaining_fraction"])) * 100
         if name.endswith("5h"):
             lim = _limit("session", "", used, to_epoch_ms(b.get("reset_time")), SESSION_MS, now)
@@ -427,8 +427,7 @@ def _agy_limits(buckets: list[dict], by_id: dict, now: int) -> list[dict]:
             lim = _limit("weekly" if b is main else "weekly_model", "", used, to_epoch_ms(b.get("reset_time")), WEEK_MS, now, True)
         else:
             continue
-        if split or group(b) == "other_models":
-            lim["scope"] = group(b)
+        lim["scope"] = group(b)
         limits.append(lim)
     return limits
 

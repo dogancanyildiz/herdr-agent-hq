@@ -59,7 +59,7 @@ export function limitRows(quota, { now, quiet = null, log = null } = {}) {
   }));
 }
 
-export const verdict = (row) => (row.used >= 100 ? "out" : row.forecast == null ? "new" : row.forecast > 100 ? "over" : row.forecast >= 90 ? "edge" : "fine");
+export const verdict = (row) => (row.used >= 100 ? "out" : row.used === 0 && row.start == null ? "unused" : row.forecast == null ? "new" : row.forecast > 100 ? "over" : row.forecast >= 90 ? "edge" : "fine");
 // The limit to talk about first: the fastest one that is not used up already.
 export const riskiest = (rows) => rows.filter((r) => r.used < 100 && r.forecast != null).sort((a, b) => b.forecast - a.forecast)[0] ?? null;
 

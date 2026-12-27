@@ -2,6 +2,7 @@
 // find elements by id and call the handlers floor.js attached (on_mouse_down, on_window_mouse_up, ...).
 const placed = new WeakSet(); // gpui takes an element once and refuses it a second time
 const place = (el) => {
+  if (typeof el !== "string" && (typeof el !== "object" || el === null || Array.isArray(el))) throw new Error(`child(value) expects an element or a string, got ${Array.isArray(el) ? "an array" : String(el)}`);
   if (el && typeof el === "object") { if (placed.has(el)) throw new Error("element was already added to a parent"); placed.add(el); }
   return el;
 };
@@ -12,8 +13,8 @@ const make = (tag) => {
       if (key in t) return t[key];
       if (key === "then") return undefined;
       return (...args) => {
-        if (key === "child") { if (args[0] != null) t.kids.push(place(args[0])); }
-        else if (key === "children") t.kids.push(...(args[0] ?? []).filter((c) => c != null).map(place));
+        if (key === "child") t.kids.push(place(args[0]));
+        else if (key === "children") t.kids.push(...(args[0] ?? []).map(place));
         else if (key === "when") { if (args[0]) return args[1](proxy); }
         else if (key.startsWith("on_")) (t.handlers[key] ??= []).push(args.at(-1));
         else t.props[key] = args.length > 1 ? args : args[0];

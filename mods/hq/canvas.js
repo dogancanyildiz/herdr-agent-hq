@@ -118,7 +118,7 @@ export default class Canvas {
   // kind: "view" | "frame" | "card". Every drag is measured from the press in window pixels, so app zoom cannot drift it.
   press(kind, id, e, cx) {
     cx.stop_propagation();
-    this.drag = { kind, id, x: e.position.x, y: e.position.y, moved: false, view: this.view, store: pinned(this.store(), this.out) };
+    this.drag = { kind, id, x: e.position.x, y: e.position.y, moved: false, demo: demo(), view: this.view, store: pinned(this.store(), this.out) };
     if (kind !== "view") { const f = kind === "frame" ? id : this.out.cards.find((c) => c.address === id)?.frame; this.front = [...this.front.filter((x) => x !== f), f]; }
     this.handle?.focus();
   }
@@ -133,7 +133,9 @@ export default class Canvas {
     if (d.kind === "view") this.view = { ...d.view, x: d.view.x + dx / k, y: d.view.y + dy / k };
     else {
       const part = d.kind === "frame" ? "frames" : "cards", from = d.store[part][d.id], z = k * this.view.z;
-      d.next = { ...d.store, [part]: { ...d.store[part], [d.id]: { ...from, x: from.x + dx / z, y: from.y + dy / z } } };
+      const f = d.kind === "frame" ? d.id : from.f, frames = { ...d.store.frames, [f]: { ...d.store.frames[f], m: true } };
+      d.next = { ...d.store, frames };
+      d.next[part] = { ...d.next[part], [d.id]: { ...d.next[part][d.id], x: from.x + dx / z, y: from.y + dy / z } };
     }
     cx.notify();
   }
@@ -149,7 +151,7 @@ export default class Canvas {
     this.drag = null;
     if (!d) return;
     if (d.moved) this.movedAt = Date.now();
-    if (d.moved && d.next) this.save(d.next);
+    if (d.moved && d.next && d.demo === demo()) this.save(d.next);
     if (!d.moved && d.kind === "card") this.click(d.id, cx);
     cx.notify();
   }
@@ -161,7 +163,7 @@ export default class Canvas {
     if (!c) return;
     if (twice) return goToTab(c.card);
     const mine = this.last;
-    cx.timer.after(DOUBLE_MS, () => { if (this.last === mine && this.showing()) this.openCard(c); });
+    cx.timer.after(DOUBLE_MS, () => { if (this.last === mine && !this.drag && this.showing()) this.openCard(c); });
   }
 
   find(address) {
@@ -267,7 +269,7 @@ export default class Canvas {
       offline: new Set(list.filter((m) => m.name != null && m.layout !== "ready").map((m) => m.name)),
     };
     if (was && was.demo !== this.drawn.demo) { this.drag = null; this.movedAt = 0; this.view = this.store().view; }
-    const model = this.model(), out = layout(model.frames, this.drag?.next ?? this.store());
+    const model = this.model(), out = layout(model.frames, this.drag?.next ?? this.store(), Boolean(this.drag));
     this.shown = model; this.out = out;
     // Until the person moves something the view keeps showing everything: projects and the size arrive late.
     if (!this.view || (!this.drag && !this.movedAt && !this.store().view)) this.view = fit(bounds(out.frames), this.size.w, this.size.h);

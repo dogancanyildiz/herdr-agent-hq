@@ -13,8 +13,12 @@ export function canvasModel(org, { spaces = [], panes = [], agents = [], termina
   // Where org.js seated each agent. `stand` is the copy a finished agent gets in the lounge: not a place of its own.
   const seatBy = new Map(), zoneOfSpace = new Map();
   for (const z of org.zones) for (const s of z.seats) if (s.agent && !s.stand) seatBy.set(s.agent.address, { zone: z.id, seat: s });
-  for (const [address, { zone }] of seatBy) { const id = agentBy.get(address)?.space; if (id && !zoneOfSpace.has(id)) zoneOfSpace.set(id, zone); }
+  // An agent labelled into another project says nothing about where its space's plain terminals belong.
+  const labelled = new Set(terminals.filter((t) => t.labels?.["org.project"]).map((t) => t.address));
+  const bySeat = (guest) => { for (const [address, { zone }] of seatBy) { const id = agentBy.get(address)?.space; if (id && labelled.has(address) === guest && !zoneOfSpace.has(id)) zoneOfSpace.set(id, zone); } };
+  bySeat(false);
   for (const z of org.zones) if (z.space && !zoneOfSpace.has(z.space)) zoneOfSpace.set(z.space, z.id);
+  bySeat(true);
 
   const cards = new Map(org.zones.map((z) => [z.id, []])), seen = new Set();
   const add = (address, spaceId, tab, tabName, program, status) => {
@@ -37,6 +41,6 @@ export function canvasModel(org, { spaces = [], panes = [], agents = [], termina
     return { id: frameId(z), name: z.name, kind: z.kind, dept: z.dept, color: z.color, space: z.space, canHire: Boolean(space) && !space.machine, cards: cards.get(z.id) };
   }).filter((f) => f.cards.length || (f.kind === "project" && f.canHire));
   // Every frame that could be shown: an empty one is hidden, not gone, and keeps its place.
-  const known = [...org.zones.map(frameId), ...spaces.map((s) => `space:${s.id}`)];
+  const known = [...org.zones.map(frameId), ...(org.departments ?? []).map((d) => `dept:${d.id}`), ...spaces.map((s) => `space:${s.id}`)];
   return { frames, known, links: org.links.filter((l) => seen.has(l.from) && seen.has(l.to)) };
 }

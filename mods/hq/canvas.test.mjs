@@ -219,3 +219,64 @@ test("open here: the chosen agent or a plain shell starts in that project, unfoc
   ]);
   assert.equal(calls("closeOverlay").length, 2);
 });
+
+const step = (c) => { c.render(cx()); c.keep(); return H.shared["hq.canvas"]; };
+
+test("a card that leaves its project for a moment comes back to its own place", () => {
+  world(); H.machines = [{ name: null, layout: "ready" }];
+  H.shared["hq.canvas"] = { frames: {}, cards: { a1: { x: 700, y: 700, f: "space:sp" } }, view: null };
+  H.terminals[0].labels = { "org.project": "pafa" };
+  const { c } = make(); const here = { ...step(c).cards.a1 };
+  H.terminals[0].labels = {}; assert.equal(step(c).cards.a1.f, "space:sk");
+  H.terminals[0].labels = { "org.project": "pafa" };
+  const back = step(c).cards.a1;
+  assert.deepEqual([back.x, back.y, back.f], [here.x, here.y, "space:sp"]);
+});
+
+test("a project that grows covers no other; one the person placed stays", () => {
+  world(); const { c, tree } = make(); step(c);
+  drag(c, tree, "frame-space:sp", 5, 0)(); step(c);
+  const placed = { ...c.out.frames.find((f) => f.id === "space:sp") };
+  for (const i of [3, 4]) { H.agents.push({ ...H.agents[0], address: `a${i}` }); H.terminals.push({ address: `a${i}`, labels: {} }); step(c); }
+  const [a, b] = c.out.frames;
+  assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, JSON.stringify([a, b]));
+  assert.deepEqual(c.out.frames.find((f) => f.id === "space:sp"), placed);
+  assert.deepEqual({ x: a.ox, y: a.oy }, { x: H.shared["hq.canvas"].frames["space:sk"].x, y: H.shared["hq.canvas"].frames["space:sk"].y }, "the new place is kept");
+});
+
+test("a plain terminal stays in its own project when the agent beside it is labelled elsewhere", () => {
+  world(); H.spaces[0].tabs = [{ id: "tk", name: "sh" }]; H.panes = [{ terminal: "t9", tab: "tk", name: null, program: { name: "zsh" }, status: null }];
+  H.terminals[0].labels = { "org.project": "pafa" };
+  const { c } = make(); H.panes = [];
+  assert.deepEqual(["a1", "t9"].map((a) => c.out.cards.find((k) => k.address === a).frame), ["space:sp", "space:sk"]);
+});
+
+test("a drag begun in sample mode never writes over the real places", () => {
+  world(); const real = { frames: { "space:sk": { x: 50, y: 50 } }, cards: { a1: { x: 14, y: 48, f: "space:sk" } }, view: null };
+  H.shared["hq.canvas"] = real; H.shared["hq.demo"] = true;
+  const { c, tree } = make(), drop = drag(c, tree, `frame-${c.out.frames[0].id}`, 60, 60);
+  H.shared["hq.demo"] = false; drop();
+  assert.equal(H.shared["hq.canvas"], real);
+});
+
+test("an empty department's frame keeps its place", () => {
+  world(); H.machines = [{ name: null, layout: "ready" }]; H.terminals[0].labels = { "org.dept": "development" };
+  H.shared["hq.canvas"] = { frames: { "dept:development": { x: 900, y: 900 } }, cards: {}, view: null };
+  const { c } = make(); step(c);
+  const a = H.agents.shift(); step(c); H.agents.unshift(a);
+  assert.deepEqual(step(c).frames["dept:development"], { x: 900, y: 900 });
+});
+
+test("a drag started right after a click opens no window", () => {
+  world(); later = [];
+  const { c, tree } = make(); press(c, tree, "card-a1");
+  byId(tree, "card-a1").handlers.on_mouse_down[0](at(1, 1), cx());
+  later.forEach((fn) => fn());
+  assert.equal(calls("openOverlay").length, 0);
+});
+
+test("the view a person settled on is saved and comes back", () => {
+  world(); const { c } = make(); c.look({ x: 5, y: 6, z: 0.7 }, cx()); c.movedAt = 1; c.keep();
+  assert.deepEqual(H.shared["hq.canvas"].view, { x: 5, y: 6, z: 0.7 });
+  assert.deepEqual(make().c.view, { x: 5, y: 6, z: 0.7 });
+});

@@ -28,6 +28,11 @@ test("an agent that began to work a moment ago is not stuck, however old its log
   assert.equal(by(run({ agents: [agent("a", "1", "working", { since: now - MIN })], talk: { messages: [], agents: { a: { last: now - 50 * MIN, helpers: [] } } } })).a.state, "working");
 });
 
+test("a read that failed for long makes nobody stuck", () => {
+  const talk = { at: now - 30 * MIN, messages: [], agents: { a: { last: now - 31 * MIN, helpers: [] } } };
+  assert.equal(by(run({ agents: [agent("a", "1", "working", { since: now - 60 * MIN })], talk })).a.state, "working");
+});
+
 test("resting: idle for long, no line, no running helper, not stretched", () => {
   const idle = (a, s) => agent(a, s, "idle", { since: now - 90 * MIN });
   const m = run({ agents: [idle("a", "1"), idle("b", "2"), idle("c", "3"), idle("d", "4"), agent("e", "5", "idle"), agent("f", "6")], places: { "4/tab-d": { x: 0, y: 0, w: 2 } },
@@ -45,7 +50,7 @@ test("a helper terminal has no card: its messages and its run belong to the one 
 test("hq-send's label stands in where no log is read, and never counts a logged message twice", () => {
   const agents = [agent("a", "1"), agent("b", "2")], terminals = [{ address: "b", labels: { "hq.msg.from": "a", "hq.msg.at": String(now - 5 * MIN) } }];
   const m = run({ agents, terminals }); assert.equal(m.links[0].n, 1); assert.equal(m.log[0].text, null);
-  assert.equal(run({ agents, terminals, talk: { messages: [msg("a", "b", 5)], agents: {} } }).links[0].n, 1);
+  const l = run({ agents, terminals, talk: { messages: [msg("a", "b", 9, true)], agents: { b: { last: now, helpers: [] } } } }).links[0]; assert.deepEqual([l.n, l.open], [1, true]);
 });
 
 test("two agents of one project are told apart, and two in one tab too", () => {

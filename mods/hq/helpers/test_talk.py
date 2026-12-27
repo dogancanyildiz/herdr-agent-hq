@@ -70,11 +70,17 @@ class Talk(unittest.TestCase):
         )
         self.assertEqual(self.read()["messages"], [])
 
-    def test_a_queued_message_counts_once_and_text_is_cut(self):
+    def test_the_same_words_twice_are_two_messages_and_text_is_cut(self):
         long = "a" * 500
-        self.log(user(f'<hc from="t9">{long}</hc>', 2), {"type": "attachment", "timestamp": iso(1), "attachment": {"type": "queued_command", "prompt": f'<hc from="t9">{long}</hc>'}})
-        got = self.read()["messages"]
-        self.assertEqual([len(m["text"]) for m in got], [talk.TEXT])
+        self.log(user(f'<hc from="t9">{long}</hc>', 2), user(f'<hc from="t9">{long}</hc>', 1))
+        self.assertEqual([len(m["text"]) for m in self.read()["messages"]], [talk.TEXT] * 2)
+
+    def test_an_odd_line_costs_only_itself(self):
+        self.log(
+            {"type": "user", "timestamp": iso(1), "message": '<hc from="t9">x</hc>'}, {"type": "attachment", "attachment": ['<hc from="t9">x</hc>']},
+            '{"type": "user", "timestamp": Infinity, "message": {"content": "<hc from=t9>x</hc>"}}', "[" * 100000 + '"<hc from="', user('<hc from="t9">iyi</hc>'),
+        )
+        self.assertEqual([m["text"] for m in self.read()["messages"]], ["iyi"])
 
     def test_only_the_tail_of_a_large_log(self):
         self.log(user('<hc from="t9">önce</hc>', 3), user("x" * talk.TAIL, 2), user('<hc from="t9">sonra</hc>', 1))

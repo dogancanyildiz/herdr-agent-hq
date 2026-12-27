@@ -185,6 +185,7 @@ export default {
     "today.day": "son 24 saat", "today.merged": "Birleşen PR", "today.releases": "Kesilen sürüm", "today.waited": "Seni bekleme, bugün",
     "measured.now": "şimdi okundu", "measured.ago": "{time} önce", "measured.stale": "bayat, {time} önce", "facts.title": "Yedekler ve sertifikalar",
     "facts.backupOk": "son yedek işi hatasız bitti", "facts.ok": "sorunsuz", "facts.bad": "başarısız", "facts.days": "{n} gün kaldı",
+    "asks.note.moved": "Bunu ajanın durumu değişmeden önce yazmıştın. Yeniden oku; göndermek için bir kez daha bas.", "asks.note.gone": "Ajan kapanmış; hiçbir şey gönderilmedi.",
     "nav.map": "HARİTA", "map.now": "şimdi", "map.many": "{n} soru var, terminalde oku", "map.state.you": "seni bekliyor", "map.state.stuck": "takılmış olabilir", "map.state.peer": "başka ajanı bekliyor", "map.state.working": "çalışıyor", "map.state.done": "bitirdi",
     "map.state.idle": "boşta", "map.count.you": "{n} seni bekliyor", "map.count.stuck": "{n} takılmış olabilir", "map.count.peer": "{n} başka ajanı bekliyor", "map.count.working": "{n} çalışıyor", "map.count.idle": "{n} boşta", "map.next": "Sıradaki bekleyen", "map.nextTip": "Haritaya tıkladıktan sonra N tuşu da olur",
     "map.rest": "Dinlenen", "map.allRest": "Herkes dinleniyor.", "map.empty": "Açık ajan yok.", "map.stretch": "Boyutlandırmak için çek", "map.yours": "Seni bekliyor", "map.nobody": "Kimse beklemiyor.", "map.log": "Son olanlar", "map.quiet": "Son 1 saatte mesaj yok.",

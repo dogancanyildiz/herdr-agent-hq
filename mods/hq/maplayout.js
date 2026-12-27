@@ -14,7 +14,7 @@ export function parsePlaces(raw) {
     places[key] = { x: p.x, y: p.y };
     for (const side of ["w", "h"]) if (Number.isInteger(p[side]) && p[side] > 1 && p[side] <= MAX_SPAN) places[key][side] = p[side];
   }
-  return { size: SIZES[raw?.size] ? raw.size : "m", places };
+  return { size: Object.hasOwn(SIZES, String(raw?.size)) ? raw.size : "m", places };
 }
 
 /** Columns and rows for these cards at the store's size; more rows than fit make the cards short. */

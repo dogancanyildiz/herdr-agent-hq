@@ -2,7 +2,7 @@
 // it who waits for you. Messages come from helpers/talk.py and stay in this object: shared state is written to disk.
 import { div, PathBuilder } from "gpui-kit";
 import { h_flex, v_flex, Input } from "gpui-base";
-import { agents, appHome, checking, exec, hc, machines, readTextFile, setShared, settings, shared, spaces, terminals, window } from "herdr";
+import { agents, appHome, checking, exec, machines, readTextFile, setShared, settings, shared, spaces, terminals, window } from "herdr";
 import { P, data, heat } from "./kit.js";
 import { FIXTURES } from "./fixtures.js";
 import { bindOrg, orgSources } from "./org.js";
@@ -13,7 +13,7 @@ import { openAgentMenu } from "./agentmenu.js";
 import { openHire } from "./hire.js";
 import { goToTab, openTerminal } from "./termwin.js";
 import { activeScreen } from "./nav.js";
-import { demo, errText } from "./gitpop.js";
+import { demo } from "./gitpop.js";
 import { span } from "./projects.js";
 import { button, lines, muted } from "./panel.js";
 import { t } from "./i18n/index.js";
@@ -66,7 +66,7 @@ export default class MapBoard extends Waiting {
     const { agents, terminals } = FIXTURES["hq.demoOrg"], talk = FIXTURES["hq.demoTalk"], at = (x) => ({ ...x, at: now + x.at });
     return {
       agents, terminals: terminals.map((x) => ({ ...x, labels: { "org.role": x.labels["org.role"], ...talk.labels[x.address] } })),
-      talk: { messages: talk.messages.map(at), agents: Object.fromEntries(Object.entries(talk.agents).map(([k, a]) => [k, { last: now + a.last, helpers: a.helpers.map(at) }])) },
+      talk: { at: now, messages: talk.messages.map(at), agents: Object.fromEntries(Object.entries(talk.agents).map(([k, a]) => [k, { last: now + a.last, helpers: a.helpers.map(at) }])) },
     };
   }
 
@@ -94,24 +94,6 @@ export default class MapBoard extends Waiting {
     if (keys.length) { this.sel = null; this.pick(keys[(keys.indexOf(this.lastNext) + 1) % keys.length], cx); this.lastNext = this.sel; }
   }
   keyOf(address) { return [...this.model.nodes, ...this.model.rest].find((n) => n.address === address)?.key ?? null; }
-
-  // The field of an agent that asks nothing sends a plain message. What was drawn decides, never what it became since:
-  // an answer to a question must not reach an agent that works again.
-  send(cx, address, given = null) {
-    if (given != null || this.drawn[address]?.want !== "message") return super.send(cx, address, given);
-    const field = this.inputs.get(address), text = field?.value() ?? "", note = (key, detail = "") => { this.notes[address] = { key, detail }; cx.notify(); };
-    if (!text.trim() || this.notes[address]?.key === "sending") return;
-    if (demo()) return note("demo");
-    note("sending");
-    cx.spawn(async (cx) => {
-      const note = (key, detail = "") => { this.notes[address] = { key, detail }; cx.notify(); }, from = Date.now();
-      // Without --force hc refuses to type into a program that waits for a choice.
-      const r = await hc(["send", "--", address, text]).catch((e) => ({ code: -1, stderr: String(e?.message ?? e) }));
-      if (r?.code !== 0) return note("failed", errText(r, t("pr.hcFailed")));
-      field.set_value("");
-      note(Date.now() - from > 3000 ? "late" : "sent");
-    });
-  }
 
   // kind: "card" | "size" (its corner). Measured from the press in window pixels, so app zoom cannot drift it.
   press(kind, key, e, cx) {
@@ -241,7 +223,7 @@ export default class MapBoard extends Waiting {
   detail(n, now) {
     const c = this.waits.find((x) => x.address === n.address), field = this.inputs.get(n.address), said = this.model.messages.filter((m) => m.from === n.key || m.to === n.key).reverse();
     const open = (m) => this.model.links.some((l) => l.open && l.from === m.from && l.to === m.to && l.at === m.at), color = tone(n.state);
-    if (!c) this.drawn[n.address] = { want: "message" };
+    if (!c) this.show(n.address, null);
     const head = (text) => div().mt(10).text_color(P.mut).child(text);
     return [
       h_flex().gap(8).items_center().child(div().flex_1().min_w(0).truncate().text_size(17).font_semibold().child(n.name)).child(button("map-close", t("map.close"), (_e, cx) => { this.sel = null; cx.notify(); })),

@@ -124,7 +124,8 @@ nothing in its log for 10 minutes), waits for another agent (its question has no
 30 minutes without a line, a running helper or a stretched card means resting: a chip under the map. Lines are the last
 hour's messages, thicker with their number; dashed mauve with the waiting time while a question is open. A click dims the
 unrelated and turns the side column (350px) to that agent, a double click goes to its tab, a right click opens the agent
-menu, N goes to the next one waiting, Esc back. Messages and helpers come from `helpers/talk.py` every 15 seconds while the
+menu, N goes to the next one waiting, Esc back. Text left in a reply field when the agent's
+state changes is held once before it goes out. Messages and helpers come from `helpers/talk.py` every 15 seconds while the
 map shows; their text stays in the view's memory and is never written to shared state.
 
 Figures (`pets.js`, drawn from rectangles): Claude → orange crab `#D97757`, Codex → blue robot

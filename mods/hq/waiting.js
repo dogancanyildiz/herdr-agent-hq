@@ -2,7 +2,7 @@
 // its guarded replies (asks.js) with those finished agents added. Nothing here answers by itself.
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Input } from "gpui-base";
-import { window } from "herdr";
+import { agents, hc, window } from "herdr";
 import { P } from "./kit.js";
 import { FIXTURES } from "./fixtures.js";
 import { Asks, askCards } from "./asks.js";
@@ -10,7 +10,7 @@ import { orgSources } from "./org.js";
 import { closingQuestion } from "./question.js";
 import { lines, muted, strong } from "./panel.js";
 import { activeScreen } from "./nav.js";
-import { demo } from "./gitpop.js";
+import { demo, errText } from "./gitpop.js";
 import { span } from "./projects.js";
 import { t } from "./i18n/index.js";
 
@@ -30,7 +30,7 @@ export class Waiting extends Asks {
   init(p, cx) {
     this.asked = new Map(); // finished agent's address -> { since, q }: read once per finish
     this.tried = new Map(); // address -> last read of a finish, so unreadable ones do not hold the queue
-    this.writing = null;
+    this.moved = new Set(); // addresses whose field holds text written for something else than what is drawn now
     super.init(p, cx);
   }
 
@@ -102,6 +102,45 @@ export class Waiting extends Asks {
     return c.kind === "rest" ? q?.text ?? null : lines ? askText(lines, this.menus[c.address]).join(" ") || null : null;
   }
 
+  // Notes what is drawn for an agent: a question, or `null` for a plain message field. Text written before that changed
+  // was meant for the old one, so the first Enter after a change only says so.
+  show(address, question) {
+    const old = this.drawn[address], next = question ?? { want: "message", since: null };
+    this.drawn[address] = next;
+    if (!old || (old.want === next.want && old.since === next.since)) return;
+    if (this.notes[address]?.key !== "changed" && this.inputs.get(address)?.value().trim()) this.moved.add(address);
+    if (question && ["sent", "late"].includes(this.notes[address]?.key)) delete this.notes[address]; // said about the one before
+  }
+
+  send(cx, address, given = null) {
+    if (given == null && this.notes[address]?.key !== "sending" && this.moved.delete(address) && this.inputs.get(address)?.value().trim()) { this.notes[address] = { key: "moved" }; return cx.notify(); }
+    if (given == null && this.drawn[address]?.want === "message") return this.say(cx, address);
+    super.send(cx, address, given);
+  }
+
+  // A plain message. Without --force hc refuses to type into a program that waits for a choice, and --if stops it when
+  // the agent finished or began to work since the check here.
+  say(cx, address) {
+    const field = this.inputs.get(address), text = field?.value() ?? "";
+    if (!text.trim() || this.notes[address]?.key === "sending") return;
+    const live = () => agents().find((a) => a.address === address);
+    this.notes[address] = { key: demo() ? "demo" : live() ? "sending" : "gone" };
+    cx.notify();
+    if (this.notes[address].key !== "sending") return;
+    cx.spawn(async (cx) => {
+      const note = (key, detail = "") => { this.notes[address] = { key, detail }; cx.notify(); };
+      const now = await this.tail(address), a = live(), from = Date.now();
+      if (!a) return note("gone");
+      if (!now) return note("failed", t("asks.unreadable"));
+      if (a.status === "blocked" || now.menu) return note("changed");
+      if (now.draft && !this.overDraft("rest", JSON.stringify([address, "message", text, now.draft]))) return note("draftAgain", now.draft.slice(0, 80));
+      const r = await hc(["send", "--if", a.status === "working" ? "working" : "idle", "--", address, text]).catch((e) => ({ code: -1, stderr: String(e?.message ?? e) }));
+      if (r?.code !== 0) return note("failed", errText(r, t("pr.hcFailed")));
+      field.set_value("");
+      note(Date.now() - from > 3000 ? "late" : "sent");
+    });
+  }
+
   note(address) {
     const n = this.notes[address];
     return n ? div().text_size(12).text_color(n.key === "sent" ? P.green : n.key === "failed" ? P.red : P.yellow).child(t(`asks.note.${n.key}`, { detail: n.detail ?? "" })) : null;
@@ -109,7 +148,7 @@ export class Waiting extends Asks {
 
   // The buttons that answer, and the field.
   answers(c) {
-    this.drawn[c.address] = this.snap(c.address);
+    this.show(c.address, this.snap(c.address));
     const menu = this.menus[c.address], options = optionLabels(this.text[c.address] ?? [], menu), q = c.kind === "rest" ? this.asked.get(c.address)?.q : null;
     const field = this.inputs.get(c.address), busy = this.notes[c.address]?.key === "sending", id = c.address;
     const pick = (name, label, act, tip) => div().id(`wait-${name}-${id}`).flex_none().max_w_full().px(9).py(3).border(1).border_color(P.line2).rounded(5).bg(P.panel).truncate().cursor_pointer()

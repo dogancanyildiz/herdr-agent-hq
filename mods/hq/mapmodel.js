@@ -30,10 +30,10 @@ export function mapModel({ agents = [], terminals = [], questions = new Map(), t
   const owner = (address) => { let at = address; for (let i = 0; i < 8 && parent(at); i += 1) at = parent(at); return keyBy.get(at); };
 
   const said = (talk?.messages ?? []).filter((m) => now - m.at < HOUR).map((m) => ({ ...m }));
-  // hq-send's label is the only sign of a message to a program whose log is not read.
+  // hq-send's label is the only sign of a message to a program whose log is not read; where it is read, the log decides.
   for (const t of terminals) {
     const from = t.labels?.["hq.msg.from"], at = Number(t.labels?.["hq.msg.at"]);
-    if (from && at <= now && now - at < HOUR && !said.some((m) => m.from === from && m.to === t.address && Math.abs(m.at - at) < 120e3)) said.push({ from, to: t.address, at, text: null, asks: false });
+    if (from && at <= now && now - at < HOUR && !talk?.agents?.[t.address]) said.push({ from, to: t.address, at, text: null, asks: false });
   }
   const messages = said.map((m) => ({ ...m, from: owner(m.from), to: owner(m.to) })).filter((m) => m.from && m.to && m.from !== m.to).sort((a, b) => a.at - b.at);
   const pairs = new Map();
@@ -49,7 +49,7 @@ export function mapModel({ agents = [], terminals = [], questions = new Map(), t
     const ctx = Number(labels["agent.context"] ?? labels["claude.context"] ?? labels["codex.context"] ?? labels["agy.context"] ?? NaN);
     const since = a.since ?? (a.status_wait_ms != null ? now - a.status_wait_ms : null), own = (log?.helpers ?? []);
     const waits = a.status === "blocked" || (resting(a.status) && questions.get(a.address));
-    const hangs = a.status === "working" && log && now - log.last > STUCK && (since == null || now - since > STUCK);
+    const hangs = a.status === "working" && log && (talk.at ?? now) - log.last > STUCK && (since == null || now - since > STUCK);
     const state = waits ? "you" : hangs ? "stuck" : resting(a.status) && asked.has(key) ? "peer" : a.status === "working" ? "working" : a.status === "done" ? "done" : "idle";
     const shared = mates.get(a.space) > 1, part = a.pane_name || a.tab_name;
     const running = terminals.filter((t) => t.parent === a.address && t.state !== "exited" && t.state !== "ended").map((t) => ({ name: t.labels?.["org.role"] ?? t.name ?? t.address, done: false, at: now }));

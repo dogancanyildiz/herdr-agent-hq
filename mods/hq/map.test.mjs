@@ -103,8 +103,8 @@ test("a click shows one agent and dims the unrelated; Esc brings all back; a sec
 test("a plain message goes to the agent picked, unforced, and the field empties only once it is sent", async () => {
   const { m } = await make(); m.pick(K(1), cx()); let value = "merhaba"; m.inputs.set("a1", { value: () => value, set_value: (s) => { value = s; }, on() {} });
   const send = async () => { byId(m.render(cx()), "map-send").handlers.on_click[0]({}, cx()); await settle(); }, sent = () => calls("hc").filter((c) => c[1][0] === "send").map((c) => c[1]);
-  H.hc = () => ({ code: 1, stderr: "blocked" }); await send(); assert.equal(value, "merhaba"); assert.equal(m.notes.a1.key, "failed");
-  H.hc = () => ({ code: 0 }); await send(); assert.equal(value, ""); assert.deepEqual(sent().at(-1), ["send", "--", "a1", "merhaba"]);
+  H.hc = (a) => (a[0] === "read" ? { code: 0, stdout: "" } : { code: 1, stderr: "blocked" }); await send(); assert.equal(value, "merhaba"); assert.equal(m.notes.a1.key, "failed");
+  H.hc = () => ({ code: 0, stdout: "" }); await send(); assert.equal(value, ""); assert.deepEqual(sent().at(-1), ["send", "--if", "working", "--", "a1", "merhaba"]);
 });
 
 test("the answer to a question never becomes a plain message once the agent works again", async () => {
@@ -130,4 +130,52 @@ test("sample data: everybody placed, dragging stays out of the saved places", ()
 test("a window too small for its cards still draws, and so does an empty one", async () => {
   const { m, tree } = await make({ spaces: 14 }); byId(tree, "map").handlers.on_size_change[0]({ width: 300, height: 200 }, cx()); m.render(cx()); assert.equal(m.at.size, 14);
   H.agents = []; H.terminals = []; assert.ok(words(m.render(cx())).includes("No agent is open."));
+});
+
+const ASK = "⏺ Keseyim mi?\n\n────────────\n❯ \n────────────\n  Opus";
+async function writing(status, screen) {
+  world({ status: [status] }); H.hc = (a) => (a[0] === "read" ? { code: 0, stdout: H.text } : { code: 0 }); H.text = screen;
+  const m = new MapBoard(); m.init({}, cx()); await settle(); m.render(cx()); m.pick(K(1), cx());
+  const box = { v: "" }; m.inputs.set("a1", { value: () => box.v, set_value: (s) => { box.v = s; }, on() {} }); m.render(cx());
+  const enter = async () => { m.send(cx(), "a1"); await settle(); m.render(cx()); };
+  return { m, box, enter, sent: () => calls("hc").filter((c) => c[1][0] === "send").map((c) => c[1]) };
+}
+
+test("a half-written answer is held once when the agent works again before Enter", async () => {
+  const { m, box, enter, sent } = await writing("idle", ASK); box.v = "evet, sil";
+  H.agents[0].status = "working"; H.agents[0].since += 1000; H.text = "working"; m.render(cx());
+  await enter(); assert.equal(sent().length, 0); assert.equal(m.notes.a1.key, "moved"); assert.equal(box.v, "evet, sil");
+  await enter(); assert.deepEqual(sent(), [["send", "--if", "working", "--", "a1", "evet, sil"]]);
+});
+
+test("a half-written message is held once when the agent asks something before Enter", async () => {
+  const { m, box, enter, sent } = await writing("working", "working"); box.v = "yayınla";
+  Object.assign(H.agents[0], { status: "blocked", since: H.agents[0].since + 1000 }); H.text = "Which name should it get?\n"; m.read(cx()); await settle(); m.render(cx());
+  await enter(); assert.equal(sent().length, 0); assert.equal(m.notes.a1.key, "moved");
+  await enter(); assert.equal(sent().length, 1); assert.ok(sent()[0].includes("--force"));
+});
+
+test("a plain message: one press sends once, a draft is shown first, a menu or a closed agent gets nothing", async () => {
+  const { m, box, enter, sent } = await writing("working", "working"); box.v = "bir";
+  m.send(cx(), "a1"); m.send(cx(), "a1"); await settle(); assert.equal(sent().length, 1);
+  box.v = "iki"; H.text = ASK.replace("❯ ", "❯ taslak"); await enter(); assert.equal(sent().length, 1); assert.equal(m.notes.a1.key, "draftAgain"); await enter(); assert.equal(sent().length, 2);
+  box.v = "2"; H.text = " Do you want to proceed?\n ❯ 1. Yes\n   2. No\n"; await enter(); assert.equal(m.notes.a1.key, "changed");
+  H.agents = []; m.send(cx(), "a1"); await settle(); assert.equal(m.notes.a1.key, "gone"); assert.equal(sent().length, 2);
+});
+
+test("'sent' is not said under the next question", async () => {
+  const { m, box, enter } = await writing("working", "working"); box.v = "bir"; await enter(); assert.equal(m.notes.a1.key, "sent");
+  Object.assign(H.agents[0], { status: "blocked", since: H.agents[0].since + 1000 }); m.render(cx()); assert.equal(m.notes.a1, undefined);
+});
+
+test("the question of an earlier finish is not offered for a new one", async () => {
+  const { m } = await writing("idle", ASK); m.sel = null; assert.ok(byId(m.render(cx()), "wait-yes-a1"));
+  H.agents[0].since += 1000; assert.equal(byId(m.render(cx()), "wait-yes-a1"), undefined);
+});
+
+test("sample data sends no message and saves no place", async () => {
+  world(); H.shared["hq.demo"] = true; const m = new MapBoard(); m.init({}, cx()); m.render(cx()); await tick();
+  const n = m.model.nodes.find((x) => x.state === "working"); m.pick(n.key, cx()); m.inputs.set(n.address, { value: () => "merhaba", set_value() {}, on() {} }); m.render(cx());
+  m.send(cx(), n.address); await settle(); await tick();
+  assert.equal(m.notes[n.address].key, "demo"); assert.equal(H.shared["hq.map"], undefined); assert.equal(H.calls.filter((c) => c[0] === "hc" || c[0] === "exec").length, 0);
 });

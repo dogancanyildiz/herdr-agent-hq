@@ -102,3 +102,12 @@ test("a newcomer leaves a resting agent's place alone; a new tab takes its proje
   assert.deepEqual(next.places, { "sp/t9": { x: 0.1, y: 0.1, w: 2 }, "sq/t2": { x: 0.5, y: 0.5 } });
   assert.equal(inheritPlaces(next, [{ key: "sp/t9", spaceId: "sp" }]), next);
 });
+
+test("cards of any size never share a cell or leave the grid", () => {
+  let seed = 7; const rnd = (n) => { seed = (seed * 16807) % 2147483647; return seed % n; };
+  for (let i = 0; i < 400; i += 1) {
+    const list = some(1 + rnd(16)), store = { size: ["s", "m", "l"][rnd(3)], places: Object.fromEntries(list.filter(() => rnd(4)).map((k) => [k, { x: rnd(101) / 100, y: rnd(101) / 100, w: 1 + rnd(3), h: 1 + rnd(3) }])) };
+    const g = gridFor(list, store, 300 + rnd(1500), 200 + rnd(900)), at = placeCards(list, [], store, g), used = [...at.values()].flatMap((c) => Array.from({ length: c.w * c.h }, (_, j) => `${c.c + (j % c.w)},${c.r + Math.floor(j / c.w)}`));
+    assert.equal(at.size, list.length, `everybody placed ${i}`); assert.equal(new Set(used).size, used.length); assert.ok([...at.values()].every((c) => c.c + c.w <= g.cols && c.r + c.h <= g.rows));
+  }
+});

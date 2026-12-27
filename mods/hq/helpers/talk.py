@@ -47,25 +47,26 @@ def arrived(row: dict) -> str | None:
     return content if isinstance(content, str) else None
 
 
+def message(raw: bytes, to: str, now: int) -> dict | None:
+    row = json.loads(raw)
+    hit = MESSAGE.match(arrived(row) or "") if isinstance(row, dict) else None
+    at = to_epoch_ms(row.get("timestamp")) if hit else None
+    if not hit or not at or not 0 <= now - at <= HOUR:
+        return None
+    text = " ".join(hit[2].split())
+    return {"from": hit[1], "to": to, "at": at, "text": text[:TEXT], "asks": "?" in re.sub(r"https?://\S+", "", text)}
+
+
 def messages(data: bytes, to: str, now: int) -> list[dict]:
-    out: list[dict] = []
+    out = []
     for raw in data.split(b"\n"):
         if b"<hc from=" not in raw:
             continue
         try:
-            row = json.loads(raw)
-        except ValueError:
+            out.append(message(raw, to, now))
+        except Exception:  # the log's shape is not ours: one odd line must not cost all the others
             continue
-        hit = MESSAGE.match(arrived(row) or "") if isinstance(row, dict) else None
-        at = to_epoch_ms(row.get("timestamp")) if hit else None
-        if not hit or not at or not 0 <= now - at <= HOUR:
-            continue
-        text = " ".join(hit[2].split())
-        # A message that waited in the queue is logged twice.
-        if any(m["from"] == hit[1] and m["full"] == text for m in out):
-            continue
-        out.append({"from": hit[1], "to": to, "at": at, "full": text})
-    return [{"from": m["from"], "to": to, "at": m["at"], "text": m["full"][:TEXT], "asks": "?" in re.sub(r"https?://\S+", "", m["full"])} for m in out]
+    return [m for m in out if m]
 
 
 def helpers(folder: str, now: int) -> list[dict]:

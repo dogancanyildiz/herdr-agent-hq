@@ -185,6 +185,7 @@ export default {
     "today.day": "last 24 hours", "today.merged": "PRs merged", "today.releases": "Releases", "today.waited": "Waited for you, today",
     "measured.now": "just read", "measured.ago": "{time} ago", "measured.stale": "stale, {time} old", "facts.title": "Backups and certificates",
     "facts.backupOk": "the last job ended without an error", "facts.ok": "fine", "facts.bad": "failed", "facts.days": "{n} days left",
+    "asks.note.moved": "This was written before the agent’s state changed. Read again; press once more to send.", "asks.note.gone": "The agent is closed; nothing was sent.",
     "nav.map": "MAP", "map.now": "now", "map.many": "{n} questions, read them in the terminal", "map.state.you": "waits for you", "map.state.stuck": "may be stuck", "map.state.peer": "waits for another agent", "map.state.working": "working", "map.state.done": "finished",
     "map.state.idle": "idle", "map.count.you": "{n} waiting for you", "map.count.stuck": "{n} may be stuck", "map.count.peer": "{n} waiting for another agent", "map.count.working": "{n} working", "map.count.idle": "{n} idle", "map.next": "Next one waiting", "map.nextTip": "Or press N after a click on the map",
     "map.rest": "Resting", "map.allRest": "Everybody rests.", "map.empty": "No agent is open.", "map.stretch": "Pull to resize", "map.yours": "Waiting for you", "map.nobody": "Nobody waits for you.", "map.log": "Lately", "map.quiet": "No message in the last hour.",

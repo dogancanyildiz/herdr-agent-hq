@@ -16,3 +16,6 @@ export function translate(locale, fallback, key, params = {}) {
 // </pure>
 
 export const t = (key, params) => translate(locales.find((locale) => locale.code === lang()), english, key, params);
+
+// Capitals in the shown language. Herdr's JavaScript ignores the locale argument, so Turkish i and ı go by hand.
+export const upper = (text) => (lang() === "tr" ? String(text).replace(/i/g, "İ").replace(/ı/g, "I") : String(text)).toUpperCase();

@@ -1,9 +1,12 @@
 // Invisible fetcher: fills shared("hq.*") from helpers/*.py. Draws nothing.
 import { div } from "gpui-kit";
 import { t } from "./i18n/index.js";
+import { SAMPLE_MS, recordWaits } from "./waits.js";
 import {
-  appHome, checking, exec, machines, readTextFile, setShared, shared, spaces, agents, terminals, panes, window,
+  appHome, checking, exec, machines, notify, readTextFile, setShared, shared, spaces, agents, terminals, panes, window,
 } from "herdr";
+import { logQuota, parseCredits, parseLog, sweepCredits } from "./limits.js";
+import { dateText, providerName } from "./usage.js";
 
 const OPS_KEY = "hq.ops.hist";
 const LAST_OK_KEY = "hq.lastOkAt";
@@ -17,6 +20,7 @@ const JOBS = [
   { key: "skills", script: "skills.py", every: 60e3, timeout: 180000 },
   { key: "ops", script: "ops.py", every: 30e3, timeout: 60000 },
   { key: "update", script: "update.py", every: 6 * 3600e3, timeout: 30000 },
+  { key: "projects", script: "projects.py", every: 30 * 60e3, timeout: 95000, args: () => [JSON.stringify(liveSpaceFolders(localSpaces()))] },
 ];
 
 // <pure>
@@ -52,6 +56,30 @@ export function publishDecision(prev, value, lastOkMs, nowMs, holdMs = HOLD_MS) 
   const touchOk = !!(value && !value.error);
   if (sameBody(prev, value)) return { write: false, touchOk };
   return { write: true, touchOk };
+}
+
+const PASSING = ["offline", "timeout", "github"]; // failures that pass by themselves
+/**
+ * The projects read with what GitHub said last kept for up to a day where it could not be reached this time.
+ * late: something was unreachable, so the next window show reads again.
+ */
+export function keepProjects(prev, next) {
+  const old = new Map((prev?.projects ?? []).map((p) => [p.id, p]));
+  let late = false;
+  const projects = (next.projects ?? []).map((p) => {
+    const was = old.get(p.id), ci = PASSING.includes(p.why?.ci), prs = PASSING.includes(p.why?.prs), kept_at = was?.kept_at ?? prev?.at;
+    if (ci || prs) late = true;
+    const keepCi = ci && was?.ci, keepPrs = prs && was?.merged;
+    if ((!keepCi && !keepPrs) || !(next.at - kept_at < 24 * 3600e3)) return p;
+    const out = { ...p, kept_at, why: { ...p.why } };
+    if (keepCi) { out.ci = was.ci; delete out.why.ci; }
+    if (keepPrs) {
+      Object.assign(out, { speed_h: was.speed_h, merged: was.merged, weeks: was.weeks, tokens: p.tokens && { ...p.tokens, per_pr: was.tokens?.per_pr ?? null }, order: p.order && { ...p.order, prs: was.order?.prs ?? null } });
+      delete out.why.prs;
+    }
+    return out;
+  });
+  return { late, value: { ...next, projects } };
 }
 
 /** Apply publishDecision.touchOk to the lastOkAt map. */
@@ -217,9 +245,11 @@ function saveLastOkAt(map) {
   try { localStorage.setItem(LAST_OK_KEY, JSON.stringify(map)); } catch {}
 }
 
-function liveSpaceFolders() {
+const localSpaces = () => (spaces() || []).filter((s) => s.machine == null);
+
+function liveSpaceFolders(list = spaces() || []) {
   const allPanes = panes() || [];
-  return (spaces() || []).map((s) => {
+  return list.map((s) => {
     const tabIds = new Set((s.tabs || []).map((t) => t.id));
     const folders = [];
     const seen = new Set();
@@ -248,6 +278,8 @@ export default class Data {
     for (const job of JOBS) {
       this.enqueue(job, cx);
     }
+    // Also while the window is hidden: agents work and wait then too, and agents() runs no program.
+    cx.timer.every(SAMPLE_MS, () => this.sampleWaits());
     cx.timer.every(2000, (cx2) => {
       const visible = window()?.visible !== false;
       if (visible && !this.visible) for (const job of JOBS) this.enqueue(job, cx2);
@@ -258,6 +290,12 @@ export default class Data {
         this.enqueue(JOBS.find((j) => j.key === "tokens"), cx2);
       }
     });
+  }
+
+  sampleWaits() {
+    if (shared("hq.demo") === true) return;
+    const local = new Set(localSpaces().map((s) => s.id));
+    setShared("hq.waits", recordWaits(shared("hq.waits"), (agents() || []).filter((a) => local.has(a.space)), Date.now()));
   }
 
   publish(key, value) {
@@ -276,6 +314,8 @@ export default class Data {
     if (!job) return;
     // Window show and reload enqueue every job; ls-remote stays on the 6 h gap.
     if (job.key === "update" && !updateDue(shared("hq.updateAt"), Date.now(), job.every)) return;
+    // The projects read is heavy: a window show only repeats it when it is due or found nothing yet.
+    if (job.key === "projects" && !this.projectsLate && shared("hq.projects")?.projects?.length && !updateDue(this.lastOkAt["hq.projects"], Date.now(), job.every)) return;
     if (this.queue.some((j) => j.key === job.key)) return;
     this.queue.push(job);
     this.pump(cx);
@@ -303,12 +343,22 @@ export default class Data {
     });
   }
 
+  // The limits' history and the banked resets: early resets seen, credits lapsed, one warning before that.
+  trackLimits(quota) {
+    if (shared("hq.demo") === true) return;
+    const log = parseLog(shared("hq.quotaLog")), credits = parseCredits(shared("hq.resetCredits"));
+    const next = sweepCredits(credits, logQuota(log, quota), Date.now());
+    if (next.log !== log) setShared("hq.quotaLog", next.log);
+    if (next.credits !== credits) setShared("hq.resetCredits", next.credits);
+    if (next.warn.length) notify({ title: t("credits.soon"), body: next.warn.map((c) => `${providerName(c.provider)}: ${t("credits.until", { date: dateText(c.expires), n: Math.ceil((c.expires - Date.now()) / 864e5) })}`).join("\n"), level: "warning" });
+  }
+
   helper(name) {
     return `${appHome()}/mods/hq/helpers/${name}`;
   }
 
   async collectScript(cx, job) {
-    const r = await exec("python3", ["-I", this.helper(job.script)], { timeout: job.timeout });
+    const r = await exec("python3", ["-I", this.helper(job.script), ...(job.args?.() ?? [])], { timeout: job.timeout });
     const raw = (r.stdout || "").trim();
     let data;
     try { data = JSON.parse(raw.split("\n").filter(Boolean).pop()); }
@@ -319,7 +369,9 @@ export default class Data {
       if (job.key === "update") setShared("hq.updateAt", Date.now() - job.every + 30 * 60e3);
       return;
     }
+    if (job.key === "projects") { const kept = keepProjects(shared("hq.projects"), data); this.projectsLate = kept.late; data = kept.value; }
     this.publish(`hq.${job.key}`, data);
+    if (job.key === "quota") this.trackLimits(data);
     if (job.key === "update") setShared("hq.updateAt", Date.now());
   }
 

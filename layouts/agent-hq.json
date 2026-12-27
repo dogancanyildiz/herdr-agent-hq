@@ -87,7 +87,7 @@
         {
           "id": "stage",
           "type": "stack",
-          "active": "floor",
+          "active": "canvas",
           "children": [
             {
               "id": "workview",
@@ -210,12 +210,12 @@
               ]
             },
             {
-              "id": "floor",
+              "id": "canvas",
               "type": "block",
               "content": {
                 "mod": "hq",
                 "props": {
-                  "role": "floor"
+                  "role": "canvas"
                 }
               }
             },
@@ -226,6 +226,16 @@
                 "mod": "hq",
                 "props": {
                   "role": "usage"
+                }
+              }
+            },
+            {
+              "id": "projects",
+              "type": "block",
+              "content": {
+                "mod": "hq",
+                "props": {
+                  "role": "projects"
                 }
               }
             },
@@ -325,7 +335,7 @@
     12,
     16
   ],
-  "ui_font": "JetBrains Mono",
+  "ui_font": "Geist",
   "title": "Agent HQ",
   "preview": "layouts/agent-hq.png"
 }

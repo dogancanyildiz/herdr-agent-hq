@@ -83,13 +83,14 @@ export const FIXTURES = {
         { id: "weekly", role: "weekly", duration_ms: 7 * DAY, used: 59, elapsed: 62, resets_at: now + 2.66 * DAY, forecast: 94 },
         { id: "weekly_model", role: "model", scope: "Fable", duration_ms: 7 * DAY, used: 74, elapsed: 62, resets_at: now + 2.66 * DAY },
       ] },
-      { id: "codex", name: "Codex", plan: "Plus", ok: true, limits: [
+      { id: "codex", name: "Codex", plan: "Plus", ok: true, reset_credits: { available: 1, expires_at: [now + 4 * DAY] }, limits: [
         { id: "session", role: "session", duration_ms: 5 * HOUR, used: 12, elapsed: 30, resets_at: now + 3.5 * HOUR },
         { id: "weekly", role: "weekly", duration_ms: 7 * DAY, used: 32, elapsed: 55, resets_at: now + 3.15 * DAY, forecast: 58 },
       ] },
       { id: "agy", name: "Antigravity", plan: "Pro", ok: true, limits: [
-        { id: "session", role: "session", used: 8, elapsed: 20, resets_at: now + 4 * HOUR, duration_ms: 5 * HOUR },
-        { id: "weekly", role: "weekly", scope: "other_models", used: 27, elapsed: 48, resets_at: now + 3.6 * DAY, forecast: 55, duration_ms: 7 * DAY },
+        { id: "session", role: "session", scope: "gemini", used: 8, elapsed: 20, resets_at: now + 4 * HOUR, duration_ms: 5 * HOUR },
+        { id: "weekly", role: "weekly", scope: "gemini", used: 27, elapsed: 48, resets_at: now + 3.6 * DAY, forecast: 55, duration_ms: 7 * DAY },
+        { id: "weekly_model", role: "model", scope: "other_models", used: 11, elapsed: 48, resets_at: now + 3.6 * DAY, forecast: 23, duration_ms: 7 * DAY },
       ] },
       { id: "copilot", name: "Copilot CLI", plan: "individual", ok: true, limits: [
         { id: "monthly", role: "weekly", days: 30, used: 38, elapsed: 50, resets_at: now + 15 * DAY, forecast: 76, duration_ms: 30 * DAY },
@@ -97,6 +98,18 @@ export const FIXTURES = {
       { id: "cursor", name: "Cursor", ok: false, reason: "off" },
     ],
   },
+
+  "hq.quotaLog": {
+    at: now,
+    samples: Object.fromEntries([["claude:session:", 5 * HOUR, 2.4 * HOUR, 38], ["claude:weekly:", 7 * DAY, 2.66 * DAY, 59], ["claude:weekly_model:Fable", 7 * DAY, 2.66 * DAY, 74], ["codex:weekly:", 7 * DAY, 3.15 * DAY, 32]]
+      .map(([key, span, left, used]) => [key, { used, resets_at: now + left, points: [0.04, 0.2, 0.35, 0.42, 0.6, 0.68, 0.9, 1].map((share, i) => [now - (span - left) * (1 - i / 7), Math.round(used * share)]) }])),
+    events: [
+      { at: now - 5 * DAY, provider: "claude", type: "reset", limits: [{ id: "weekly", scope: null, from: 81, to: 0 }], by: "me" },
+      { at: now - 18 * DAY, provider: "claude", type: "reset", limits: [{ id: "weekly", scope: null, from: 64, to: 0 }], by: null },
+      { at: now - 33 * DAY, provider: "codex", type: "expired", count: 1, by: null },
+    ],
+  },
+  "hq.resetCredits": [{ id: "sample", provider: "claude", kind: "model", count: 2, expires: now + 71 * DAY }],
 
   "hq.tokens": {
     at: now,
@@ -185,14 +198,36 @@ export const FIXTURES = {
   "hq.ops": {
     at: now,
     machines: [
-      { name: "bu Mac", role: "yerel", online: true, cpu: 31, mem: 58, disk: 64, cpu_series: wave(60, 0.37, 31),
-        facts: [["yük", "2,1"], ["çalışma süresi", "6 gün"], ["ajan", "13"], ["terminal", "14"]], history: Array(48).fill("ok") },
-      { name: "build-01", role: "ssh · bağlı", online: true, cpu: 9, mem: 42, disk: 81, cpu_series: wave(60, 0.23, 9),
-        facts: [["yük", "0,4"], ["çalışma süresi", "41 gün"], ["ajan", "0"], ["herdr-core", "0.1.22"]],
+      { name: "thisComputer", role: "local", online: true, cpu: 31, mem: 58, disk: 64, cpu_series: wave(60, 0.37, 31),
+        facts: [["load", "2,1"], ["uptime", "6d"], ["agents", "13"], ["terminals", "14"]], history: Array(48).fill("ok") },
+      { name: "build-01", role: "sshConnected", online: true, cpu: 9, mem: 42, disk: 81, cpu_series: wave(60, 0.23, 9),
+        facts: [["load", "0,4"], ["uptime", "41d"], ["agents", "0"]],
         history: Array.from({ length: 48 }, (_, i) => ((i >= 30 && i <= 32) || i >= 44 ? "warn" : "ok")) },
     ],
-    alerts: [{ machine: "build-01", level: "warn", text: "disk %81, eşik %80" }],
+    alerts: [{ machine: "build-01", level: "warn", code: "diskThreshold", value: 81, threshold: 80 }],
     jobs: [{ name: "daily-backup", in_hours: 3.25, source: "launchagent" }, { name: "workspace-cleanup", in_hours: 9, source: "cron" }, { name: "system-maintenance.timer", in_hours: 14.5, source: "systemd" }],
+  },
+
+  // PROJECTS: raw numbers; projectscore.js turns them into corners. The last one has corners nobody could measure.
+  "hq.projects": {
+    at: now, skipped: 0,
+    projects: [
+      { id: "p1", name: "web-shop", spaces: ["web-shop"], why: {}, ci: { ok: 21, done: 31 }, speed_h: 9, merged: { total: 21, fixed: 4 }, weeks: [5, 7, 6, 9, 8, 6, 4, 3],
+        tokens: { week: 154e6, average: 110e6, span: 386e6, per_pr: 18.4e6 }, order: { branches: 2, prs: 1, unreleased: 23, dirty: false }, released_at: now - 12 * DAY },
+      { id: "p2", name: "acme-api", spaces: ["acme-api"], why: {}, ci: { ok: 62, done: 64 }, speed_h: 3, merged: { total: 38, fixed: 3 }, weeks: [8, 11, 9, 14, 12, 15, 13, 9],
+        tokens: { week: 210e6, average: 175e6, span: 372e6, per_pr: 9.8e6 }, order: { branches: 1, prs: 0, unreleased: 4, dirty: false }, released_at: now - 3 * DAY },
+      { id: "p3", name: "docs-site", spaces: ["docs-site"], why: {}, ci: { ok: 12, done: 12 }, speed_h: 1, merged: { total: 9, fixed: 0 }, weeks: [2, 3, 1, 4, 3, 2, 5, 3],
+        tokens: { week: 14e6, average: 14e6, span: 28e6, per_pr: 3.1e6 }, order: { branches: 4, prs: 0, unreleased: 11, dirty: false }, released_at: now - 41 * DAY },
+      { id: "p4", name: "notes", spaces: ["notes"], why: { ci: "noGithub", prs: "noGithub" }, ci: null, speed_h: null, merged: null, weeks: null,
+        tokens: { week: 3e6, average: null, span: 3e6 }, order: { branches: 0, prs: null, unreleased: null, dirty: true }, released_at: null },
+    ],
+  },
+  "hq.waits": {
+    at: now, open: {},
+    days: { "2026-12-01": {
+      "web-shop": { working: 6.6 * HOUR, blocked: 6.3 * HOUR, longest: 1.8 * HOUR }, "acme-api": { working: 14.8 * HOUR, blocked: 4.2 * HOUR, longest: 35 * 60e3 },
+      "docs-site": { working: 3 * HOUR, blocked: 25 * 60e3, longest: 9 * 60e3 },
+    } },
   },
 
   "hq.update": { at: now, current: "v0.2.0", latest: "v0.3.0", newer: true, source: "/tmp/herdr-agent-hq" },

@@ -7,7 +7,7 @@ import { P } from "./palette.js";
 const STRINGS = { en: { error: "ERROR", warning: "WARNING", success: "DONE", info: "INFO", copied: "COPIED", copy: "COPY", login: "Login required for {name}" }, tr: { error: "HATA", warning: "UYARI", success: "TAMAM", info: "BİLGİ", copied: "KOPYALANDI", copy: "KOPYALA", login: "{name} için giriş gerekli" } };
 const text = (key) => (STRINGS[shared("hq.lang")] ?? STRINGS.en)[key];
 
-const MONO = "JetBrains Mono, Menlo, monospace";
+const FONT = "Geist"; // toasts are overlays: they do not get the layout's ui_font
 const LEVEL_CONFIG = {
   error: { color: P.red },
   warning: { color: P.yellow },
@@ -96,7 +96,7 @@ export default class Toast extends View {
                         .min_w(0)
                         .truncate()
                         .tooltip(command)
-                        .font_family(MONO)
+                        .font_family(FONT)
                         .text_size(10)
                         .text_color(P.mut)
                         .child(command),

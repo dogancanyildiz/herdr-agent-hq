@@ -5,11 +5,25 @@ from __future__ import annotations
 import os
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import quota as quota_mod  # noqa: E402
 
 DAY = 86_400_000
+
+
+class Reading(unittest.TestCase):
+    def test_an_old_codex_log_is_marked(self):
+        with mock.patch.object(quota_mod, "which", return_value=None), mock.patch.object(quota_mod, "_codex_from_sessions", return_value={"id": "codex", "ok": True}):
+            self.assertTrue(quota_mod.fetch_codex(1)["stale"])
+
+    def test_the_time_is_taken_after_the_reads(self):
+        times, got = iter([1, 2]), []
+        off = {name: mock.Mock(return_value={}) for name in ("fetch_claude", "fetch_codex", "fetch_agy", "fetch_copilot")}
+        with mock.patch.multiple(quota_mod, now_ms=lambda: next(times), emit=got.append, **off):
+            quota_mod.main()
+        self.assertEqual(got[0]["at"], 2)
 
 
 class WeeklyModelForecast(unittest.TestCase):

@@ -177,6 +177,19 @@ class TokensTests(unittest.TestCase):
             spaces = [{"name": "Web Shop", "folders": [live]}]
             self.assertEqual(tokens_mod.match_project(nested, spaces), "Web Shop")
 
+    def test_match_project_worktree_belongs_to_its_repository(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo, tree = os.path.join(td, "repo"), os.path.join(td, "trees", "fix-1")
+            gitdir = os.path.join(repo, ".git", "worktrees", "fix-1")
+            os.makedirs(gitdir)
+            os.makedirs(tree)
+            for path, text in ((os.path.join(tree, ".git"), f"gitdir: {gitdir}\n"), (os.path.join(gitdir, "commondir"), "../..\n")):
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(text)
+            self.assertEqual(tokens_mod.match_project(tree, [{"name": "Shop", "folders": [repo]}]), "Shop")
+            self.assertEqual(tokens_mod.match_project(repo, [{"name": "Shop", "folders": [tree]}]), "Shop")
+            self.assertEqual(tokens_mod.match_project(tree, []), "repo")
+
     def test_match_project_git_root_basename(self):
         with tempfile.TemporaryDirectory() as td:
             root = os.path.join(td, "solo-app")
@@ -978,6 +991,14 @@ class QuotaTests(unittest.TestCase):
         self.assertEqual(by_id["weekly"]["used"], 15)
         self.assertEqual(by_id["session"]["used"], 12)
 
+    def test_agy_lists_an_untouched_group_without_a_reset(self):
+        buckets = [
+            {"id": "gemini-weekly", "remaining_fraction": 0.8, "reset_time": "2026-12-07T12:00:00Z"},
+            {"id": "3p-weekly", "remaining_fraction": 1},
+        ]
+        got = quota_mod._agy_limits(buckets, {b["id"]: b for b in buckets}, 0)
+        self.assertEqual([(l["id"], l["scope"], l["used"], "resets_at" in l) for l in got], [("weekly", "gemini", 20, True), ("weekly_model", "other_models", 0, False)])
+
     def test_agy_skips_epoch_reset_bucket(self):
         # Without the epoch filter, used 3p-weekly (remaining 0.5) would win over
         # unused x-weekly (remaining 1). Filter must skip epoch and pick x-weekly.
@@ -986,6 +1007,8 @@ class QuotaTests(unittest.TestCase):
             {"id": "x-weekly", "remaining_fraction": 1.0, "reset_time": "2026-12-07T12:00:00Z"},
         ]
         by_id = {b["id"]: b for b in buckets}
+        limits = quota_mod._agy_limits(buckets, by_id, 0)
+        self.assertEqual(sum(1 for l in limits if l["id"] == "weekly"), 1)
         picked = quota_mod._pick_agy_weekly(buckets, by_id)
         self.assertEqual(picked["id"], "x-weekly")
 

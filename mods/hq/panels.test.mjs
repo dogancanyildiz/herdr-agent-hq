@@ -53,6 +53,9 @@ describe("pickAlert", () => {
       { level: "down", text: "ssh down" },
     ]).level, "down");
   });
+  it("an unreachable machine comes before a full disk", () => {
+    assert.equal(pickAlert([{ level: "warn", code: "diskThreshold", value: 95 }, { level: "warn", code: "machineUnreachable" }]).code, "machineUnreachable");
+  });
   it("same level picks highest value", () => {
     assert.equal(pickAlert([
       { level: "warn", text: "disk %70" },

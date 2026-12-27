@@ -13,7 +13,7 @@ import { show } from "./nav.js";
 import { openAgentMenu } from "./agentmenu.js";
 import { openSpace, devRoot, folderName } from "./spaceops.js";
 import { addedDepartment, departmentZones, visibleAgentSeats, reorderDecision, projectDropDecision, spaceForFolder, remoteMachines, nextMachine, remoteProject } from "./treehelpers.js";
-import { t } from "./i18n/index.js";
+import { t, upper } from "./i18n/index.js";
 
 bindOrg({ spaces, agents, terminals, appHome, readTextFile, shared });
 
@@ -229,7 +229,7 @@ export default class Tree {
         })
         // Drag a header onto another to reorder departments; the order drives the floor's columns.
         .on_mouse_down("left", (e, cx) => { if (demo) return; cx.stop_propagation(); this.dragDept = { from: g.id, to: null, after: false, x: e.position.x, y: e.position.y }; this.handle?.focus(); })
-        .child(div().flex_1().min_w(0).truncate().font_semibold().text_color(ink(g.color)).child(g.name.toLocaleUpperCase(shared("hq.lang") === "tr" ? "tr" : "en")))
+        .child(div().flex_1().min_w(0).truncate().font_semibold().text_color(ink(g.color)).child(upper(g.name)))
         .when(hovered && !demo, (el) => el.child(div().id(`tree-addproj-${g.id}`).px(4).text_color(P.mut).cursor_pointer()
           .tooltip(t("tree.addProject")).hover((s) => s.text_color(P.accent))
           .on_click((_e, cx) => { cx.stop_propagation(); this.askProject(g.id, cx); }).child("+")))
@@ -332,7 +332,7 @@ export class Move {
     const space = spaces().find((s) => s.id === this.space);
     const natural = space ? naturalDept(space) : null;
     return v_flex().size_full().bg(P.raised).border(1).border_color(P.line2).p(6).gap(2).text_size(12).text_color(P.fg)
-      .child(div().px(6).py(4).text_size(10).text_color(P.dim).child(`${this.name} · ${t("tree.moveDepartment")}`.toLocaleUpperCase(shared("hq.lang") === "tr" ? "tr" : "en")))
+      .child(div().px(6).py(4).text_size(10).text_color(P.dim).child(upper(`${this.name} · ${t("tree.moveDepartment")}`)))
       .children(model.departments.map((d) => {
         const here = d.id === this.current;
         return h_flex().id(`move-${d.id}`).h(28).px(6).gap(8).items_center().cursor_pointer()

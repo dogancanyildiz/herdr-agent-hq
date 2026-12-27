@@ -12,21 +12,35 @@ Every value starts with `{ at: <epoch milliseconds>, ... }`, except `hq.update` 
 | `hq.ctx` | context-mode bytes kept out of agent context: `summary { calls, produced, returned, saved, pct, projects, skipped }`, `daily[] { date, saved }` (last 30 days), `tools[] { tool, count, saved, pct }` (top 8, saved > 0). `saved = max(0, produced − returned)` clamped per (session, agent, subagent) group for the total, per group and local day for `daily`, per tool for `tools`; the total matches `ctx_stats`, whose week chart differs (UTC days, hook redirects). `daily` lists days with activity only. Units are bytes, not tokens. If every db fails to read, the value is `{ at, error }`. | `~/.context-mode/projects/*/context.db` `events` table, opened read-only (undocumented schema) | 2 min |
 | `hq.skills` | Skillshare status | `skillshare ... --json` | 1 min while visible |
 | `hq.ops` | Machines, 24-hour history (30-minute marks: `ok`, `warn`, `down`, `gap`), alerts, local scheduled jobs in the next 24 hours | `exec(..., { on: machine })`; local `ops.py jobs` | 30 sec machines, 5 min jobs |
+| `hq.projects` | Raw numbers per local git repository for the PROJECTS board (see below) | `git` and `gh`, read only (no fetch); the token event cache | 30 min |
+| `hq.waits` | How long agents worked and waited for you, per local day and space: `{ at, days: { ["YYYY-MM-DD"]: { [space]: { working, blocked, longest } } }, open }` in ms | Herdr's live agent states (`waits.js`) | 30 s |
 | `hq.update` | Installed release vs the newest `vX.Y.Z` tag on the install's clone: `{ current, latest, newer, source }`. `{}` (no `at`) when `install.json` is absent. A failed check is `{ current, newer: false, error }` from the helper; the collector stores `{ at, error }` and does not publish `newer: true` for that failure. An older `newer: true` can remain for up to 15 min while a later error is held. `hq.updateAt` is the epoch ms of the last successful check; another check waits until that is 6 h old (a check up to 10 min early still runs). A failed check stores `now − 6 h + 30 min`, so the next try waits about 20 min (the 10 min early window) instead of running on every window show. | `helpers/update.py` (`git ls-remote --tags --refs origin`) | 6 h, skipped while `hq.updateAt` is younger |
 
 ## Quota data
 
-Credentials are never read directly. Claude Code uses `claude -p` with the `get_usage` control request (stream-json); its status-line tags are a fallback. Codex uses `codex app-server` JSON-RPC `account/rateLimits/read`, falling back to the latest `rate_limits` from `~/.codex/sessions/**/*.jsonl`. Antigravity uses `agy -p /usage --output-format json` (or `/quota` on older versions). Copilot uses `gh api /copilot_internal/user` (`gh` keeps the token; only the JSON is read): the `premium_interactions` snapshot becomes one limit `monthly` (`used` = 100 - `percent_remaining`, reset at `quota_reset_date_utc`, window = previous calendar month) with `role: "weekly"` so it fills the single long-window slot; `unlimited` snapshots are not limits. If `gh` is missing, not logged in, has no Copilot, or answers non-JSON, Copilot reports `ok: false` with a reason. Cursor is disabled and reported with `ok: false, reason: "off"`. No keychain or OAuth token is read; the Copilot endpoint is undocumented and is reached only through `gh`.
+Credentials are never read directly. Claude Code uses `claude -p` with the `get_usage` control request (stream-json); its status-line tags are a fallback. Codex uses `codex app-server` JSON-RPC `account/rateLimits/read`, falling back to the latest `rate_limits` from `~/.codex/sessions/**/*.jsonl`. Antigravity uses `agy -p /usage --output-format json` (or `/quota` on older versions); every model group keeps its own windows, told apart by `scope` (`gemini`, `other_models`), and the group that is not the provider's weekly one gets id `weekly_model`. Copilot uses `gh api /copilot_internal/user` (`gh` keeps the token; only the JSON is read): the `premium_interactions` snapshot becomes one limit `monthly` (`used` = 100 - `percent_remaining`, reset at `quota_reset_date_utc`, window = previous calendar month) with `role: "weekly"` so it fills the single long-window slot; `unlimited` snapshots are not limits. If `gh` is missing, not logged in, has no Copilot, or answers non-JSON, Copilot reports `ok: false` with a reason. Cursor is disabled and reported with `ok: false, reason: "off"`. No keychain or OAuth token is read; the Copilot endpoint is undocumented and is reached only through `gh`.
 
 A provider limit has `id`, `role`, `used`, `duration_ms`, and optional `elapsed`, `resets_at`, and `forecast`. `role` is `session`, `weekly`, or `model`. At most one limit per provider has role `weekly`; when no weekly window is supplied, the longest window takes that role. `duration_ms` is the window length. Model-scoped limits include a neutral `scope` string. Non-weekly day windows may include `days`. These are data fields; views compose localized labels. For one release, views also render a legacy cached `label` when present.
 
 `elapsed` is the percentage of the window that has passed. `forecast` is null during the first 10% of the window; otherwise it is the projected ending percentage (`used / elapsed * 100`), capped at 999.
 
+Codex also reports banked limit resets: `reset_credits: { available, expires_at[] }` (epoch ms, soonest first). It is read only; the mod never redeems one. Claude reports no such count, so those are entered by hand.
+
+### Limit history and resets
+
+The usage board computes its own forecasts in `limits.js`, because they leave out the quiet hours. Three shared values belong to it; none has `at`-based publishing.
+
+| Key | Contents | Written by |
+|---|---|---|
+| `hq.quotaLog` | `{ at, samples, events, held }`. `samples["<provider>:<limit id>:<scope>"] = { used, resets_at, points: [[ms, used]] }`, the current window only and only where `used` changed. `events[]` (60 days, at most 50): `{ at, provider, type: "reset" \| "used" \| "expired", limits?, kind?, count?, by: "me" \| "all" \| null }`. A fall of 5 points or more while the reset is over 10 minutes away is an early reset. `held` is the last `reset_credits` seen. | collector; the board, when a reset is claimed or a credit used |
+| `hq.resetCredits` | Resets entered by hand: `[{ id, provider, kind: "session" \| "weekly" \| "model" \| "full", count, expires, warned? }]`. The collector warns once in the last three days and moves lapsed ones to the history. | the board; collector |
+| `hq.quietHours` | `null` or `{ from, to }`, local hours, may pass midnight. Left out of forecasts for windows longer than a day. | the board |
+
 ## Token data
 
 Claude usage comes from `~/.claude/projects/<encoded-cwd>/*.jsonl` (`message.usage` and `message.model`). Codex usage comes from `~/.codex/sessions/**/rollout-*.jsonl` (`event_msg` / `token_count`). Antigravity usage comes from its local transcript logs under `~/.gemini/antigravity-cli/brain/**/.system_generated/logs/`; the working folder is resolved through local conversation history.
 
-Project names are matched to live Herdr spaces using `org.js` rules. Unmatched sessions use the neutral project id `other`; views translate that id. At most five named projects plus `other` are returned. API list-price cost is not a subscription bill. Events without known prices do not contribute to `cost`; their token counts are included in `totals.unpriced_tokens` and each project's `unpriced_tokens`.
+Project names are matched to live Herdr spaces using `org.js` rules. A git worktree counts as its main repository. Unmatched sessions use the neutral project id `other`; views translate that id. At most five named projects plus `other` are returned. API list-price cost is not a subscription bill. Events without known prices do not contribute to `cost`; their token counts are included in `totals.unpriced_tokens` and each project's `unpriced_tokens`.
 
 `hq.tokens.weekly[provider]` contains the provider's current weekly window as `[start, end)`, divided into 56 buckets. `bucket_ms = (end - start) // 56`. Each bucket is an array of project token counts, or `null` for a future or unavailable bucket. Project array indices match `projects`. `daily[].day` is a neutral weekday id (`sun` through `sat`); the view localizes it.
 
@@ -43,6 +57,21 @@ Helpers emit neutral codes; views translate them. The local machine name is `thi
 - `hq.skills.context[]` items are `{ provider: "claude" | "other", loading: "always" | "on_demand", tokens }`.
   `hq.skills.library[].source` is `local` or `github`; `reach_count` with `reach_type` (`targets` or `agents`).
 - Seat roles in the org model are stable codes: `lead`, `review`, `agent`, `helper`, `monitor`, `generalLead`, `onCall`, `break`, `Frontend`, `Backend`, `DevOps`, `Test`, and `Docs`; views translate them. Zone metadata may be `people:<n>`, `machines:<n>`, `remote:<machine>`, `generalWork`, `serverRoom`, `breakReview`, or `empty`.
+
+## Projects data
+
+`helpers/projects.py` takes the local spaces' folders as JSON and returns `{ at, projects[], skipped }`. Worktrees of one
+repository are one project; at most 12 are read, `skipped` counts the rest. Paths are not published.
+
+- `projects[]`: `{ id, name, spaces[], why, ci: { ok, done }, speed_h, merged: { total, fixed }, weeks[8], tokens: { week, average, span, per_pr }, order: { branches, prs, unreleased, dirty }, released_at }`, or with `error` when that project failed.
+- What could not be read is null and `why` holds the reason code: `why.ci`, `why.prs`, `why.git` = `missing`, `auth`, `offline`, `timeout`, `github`, `noGithub` or `git`.
+- `speed_h` is the median from the first commit's author date to the merge. `merged.fixed` counts PRs whose files a `fix` or `revert` touched within 3 days: an estimate from commit subjects and PR titles.
+- `tokens.average` is the weekly average of the four weeks before the last 7 days (fewer for a younger project), null without earlier use.
+- `projectscore.js` turns these into six 0-100 corners (`AXES` order). A corner without data is null: it is not 0 and is never the weakest. There is no combined score.
+- `hq.projects[].mixed`: its space holds more than one repository, so waiting time is not attributed. `kept_at`: CI and PR numbers are from that earlier read because GitHub was unreachable (a day at most). PRs opened from `main`, `master`, `dev` or `develop` are release PRs and not counted.
+- `~/.cache/hq/roots.json` maps a session folder to its main repository, so a deleted worktree's tokens stay with the project. Folders deleted before it existed stay unattributed.
+- `hq.quota.providers[].stale`: read from an old Codex session log; shown, but not used as evidence of a reset.
+- `hq.waits` keeps 14 days. An interval over 90 s between samples (sleep, closed app) is not counted, nor is demo mode. `open` holds the running wait per agent address. Terminal text is never stored.
 
 ## Organization (`org.js`)
 
@@ -80,6 +109,7 @@ The collector does not write these values.
 | `hq.voice` | Voice recording state `{ terminal, started, wav, pid?, status, since? }` | `voice.js` |
 | `hq.voiceReq`, `hq.move`, `hq.demoReq` | Stamped requests `{ ..., at }`; the nav copy runs each once | Buttons, agent menu, and `main.js` for key commands |
 | `hq.updateRun` | Epoch ms while an install is in progress; ignored after 5 min. Cleared with no notification when `update.status` is `0`. | Status bar update chip |
+| `hq.projectPick` | `id` of the project shown on the PROJECTS board | `projects.js` |
 | `hq.contrastWas` | `{ value }` while light mode has raised `minimum_contrast` in `settings.json`, else null; `value` null means the key was absent | `appearance.js`, run by the nav |
 | `hq.gitReq` | `{ at }`: a git or gh command just ran; the nav reads git and GitHub again on its next 2 s tick | Branch, sync and PR popups |
 

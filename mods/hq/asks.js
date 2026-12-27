@@ -73,11 +73,13 @@ export function choiceOptions(lines) {
   return best;
 }
 
+// "blocked" while a question holds the agent, "rest" once it finished; a reply waits for the state its card shows.
+export const stateOf = (status) => (status === "idle" || status === "done" ? "rest" : status);
 /** Why a reply must not go out ("demo", "empty", "notBlocked"), or null when it may. */
-export function sendBlock({ demo, text, status }) {
+export function sendBlock({ demo, text, status, want = "blocked" }) {
   if (demo) return "demo";
   if (!String(text ?? "").trim()) return "empty";
-  if (status !== "blocked") return "notBlocked";
+  if (stateOf(status) !== want) return "notBlocked";
   return null;
 }
 
@@ -111,8 +113,8 @@ export function menuOf(raw) {
  *  nothing here (answer it in the terminal). Free text ({ text }) only when no menu shows. Option 10 and up is
  *  no single key (`hc keys` refuses "10"): the highlight is moved there with arrows ({ key, press }), which
  *  needs a highlight to count from. */
-export function replyPlan({ demo, text, status, menu }) {
-  const why = sendBlock({ demo, text, status });
+export function replyPlan({ demo, text, status, menu, want }) {
+  const why = sendBlock({ demo, text, status, want });
   if (why) return { block: why };
   if (!menu) return { text };
   if (!menu.numbered) return { block: "menu" };
@@ -151,6 +153,7 @@ export const unmark = (lines) => Array.isArray(lines) ? lines.map((l) => l.repla
 export const sameLines = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((l, i) => l === b[i]);
 // </pure>
 
+const readTail = (raw) => ({ raw, lines: cleanAsk(raw), menu: menuOf(raw), draft: draftOf(raw) });
 let demoCards = null;
 
 export function openAsks() {
@@ -171,6 +174,7 @@ export class Asks {
     cx.timer.every(5000, (cx) => this.read(cx));
   }
 
+  wants() { return "blocked"; } // the state a card's agent must still be in when a reply goes out
   close() { if (this.p.overlay) closeOverlay(this.p.overlay); }
 
   cards() {
@@ -185,7 +189,7 @@ export class Asks {
   read(cx) {
     for (const c of this.cards()) { this.input(c.address); if (!this.seen.has(c.address)) this.seen.set(c.address, Date.now()); }
     if (demo()) {
-      for (const [address, raw] of Object.entries(FIXTURES["hq.demoAsks"])) if (!(address in this.text)) this.keep(address, { lines: cleanAsk(raw), menu: menuOf(raw) });
+      for (const [address, raw] of Object.entries(FIXTURES["hq.demoAsks"])) if (!(address in this.text)) this.keep(address, readTail(raw));
       return;
     }
     if (this.reading || window()?.visible === false) return;
@@ -217,7 +221,7 @@ export class Asks {
   // One read: the card's lines and the menu judged on the whole tail; null when the read failed.
   async tail(address) {
     const r = await hc(["read", address, "--lines", "40"]).catch(() => null);
-    return r?.code === 0 ? { lines: cleanAsk(r.stdout), menu: menuOf(r.stdout), draft: draftOf(r.stdout) } : null;
+    return r?.code === 0 ? readTail(r.stdout) : null;
   }
 
   keep(address, read) { this.text[address] = read?.lines ?? null; this.menus[address] = read?.menu ?? null; }
@@ -228,10 +232,10 @@ export class Asks {
     if (this.notes[address]?.key === "sending") return;
     const s = this.inputs.get(address), text = s?.value() ?? "";
     const live = () => agents().find((a) => a.address === address);
-    const plan = replyPlan({ demo: demo(), text, status: live()?.status, menu: this.menus[address] });
+    const plan = replyPlan({ demo: demo(), text, status: live()?.status, want: this.wants(address), menu: this.menus[address] });
     if (plan.block === "empty") return;
     if (plan.block) { this.notes[address] = { key: plan.block, detail: (plan.options ?? []).join(", ") }; cx.notify(); return; }
-    const shown = this.text[address], shownMenu = this.menus[address], since = this.since[address] ?? null;
+    const want = this.wants(address), shown = this.text[address], shownMenu = this.menus[address], since = this.since[address] ?? null;
     this.notes[address] = { key: "sending" };
     cx.notify();
     cx.spawn(async (cx) => {
@@ -239,9 +243,9 @@ export class Asks {
       const failed = (r) => note("failed", errText(r, t("pr.hcFailed")));
       const caught = (e) => ({ code: -1, stderr: String(e?.message ?? e) });
       // Same agent, same question: the screen must still show what the card showed.
-      const unchanged = (lines, a) => a?.status === "blocked" && (a.since ?? null) === since && sameLines(unmark(lines), unmark(shown));
+      const unchanged = (lines, a) => stateOf(a?.status) === want && (a.since ?? null) === since && sameLines(unmark(lines), unmark(shown));
       const now = await this.tail(address), a = live();
-      if (a?.status !== "blocked") return note("notBlocked");
+      if (stateOf(a?.status) !== want) return note("notBlocked");
       if (!unchanged(now?.lines, a)) { this.keep(address, now); this.since[address] = a.since ?? null; return note("changed"); }
       // The menu judged on this fresh read: free text never goes into a menu, even one the card missed.
       if (plan.text != null && now.menu) { this.keep(address, now); return note(now.menu.numbered ? "choice" : "menu", (now.menu.options ?? []).join(", ")); }

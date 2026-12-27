@@ -269,5 +269,18 @@ export default {
     "credits.kind.session": "5 saat", "credits.kind.weekly": "hafta", "credits.kind.model": "model", "credits.kind.full": "tümü",
     "resets.title": "Sıfırlama geçmişi", "resets.span": "son 60 gün", "resets.none": "Henüz erken sıfırlama görülmedi.", "resets.early": "{names} erken sıfırlandı, {from} → {to}", "resets.used": { one: "{n} hak kullanıldı", other: "{n} hak kullanıldı" }, "resets.expired": { one: "{n} hakkın süresi doldu", other: "{n} hakkın süresi doldu" }, "resets.wasted": "kullanılmadı", "resets.by.me": "sen kullandın", "resets.by.all": "herkese", "resets.ask.me": "Ben yaptım", "resets.ask.all": "Herkese",
     "usage.burnNone": "Son saatte harcama yok.", "usage.perDay": "Gün gün harcama", "usage.token": "token", "usage.where": "Nereye gitti",
+    "nav.today": "BUGÜN", "today.waiting": "{n} iş seni bekliyor, en eskisi {name} ({time}).", "today.onlyOrbit": "Orbit'te günü gelen {n} görev var.", "today.none": "Seni bekleyen iş yok.",
+    "today.red": "CI kırmızı: {names}.", "today.green": "Bütün CI'lar yeşil ya da sürüyor.", "today.yours": "Seni bekleyenler", "today.oldest": "en eskisi üstte",
+    "today.many": "{n} soru var, sekmede oku", "today.finished": "bitti, sonunda soru var", "today.blocked": "yanıt bekliyor", "today.write": "Yaz",
+    "today.open": "Aç ↗", "today.late": "günü geçti", "today.dueToday": "bugün", "today.orbitAuth": "Orbit anahtarı kabul etmedi. Yeni bir salt okunur anahtar oluştur.",
+    "today.orbitFailed": "Orbit okunamadı ({why}).", "today.pipeline": "Yayın hattı", "today.pipelineNote": "yalnız farklı olanlar renkli", "today.loading": "GitHub okunuyor…",
+    "today.failed": "GitHub okunamadı ({why}).", "today.noRepos": "Açık projelerin hiçbiri GitHub'da değil.", "today.project": "Proje", "today.ready": "Hazır PR",
+    "today.live": "Yayında", "today.unread": "okunamadı", "today.ci.ok": "yeşil", "today.ci.fail": "kırmızı",
+    "today.ci.run": "sürüyor", "today.noRelease": "sürüm yok", "today.behind": "{n} commit geride", "today.current": "güncel",
+    "today.runners": "Koşucular", "today.runner.idle": "boşta", "today.runner.busy": "çalışıyor", "today.runner.off": "kapalı",
+    "today.queue": "{n} iş {time} sırada", "today.queueOff": "{n} iş {time} sırada, koşucu kapalı", "today.queueStuck": "{n} iş {time} sırada, boştaki koşucu almıyor", "today.since": "Dünden bugüne",
+    "today.day": "son 24 saat", "today.merged": "Birleşen PR", "today.releases": "Kesilen sürüm", "today.waited": "Seni bekleme, bugün",
+    "measured.now": "şimdi okundu", "measured.ago": "{time} önce", "measured.stale": "bayat, {time} önce", "facts.title": "Yedekler ve sertifikalar",
+    "facts.ok": "sorunsuz", "facts.bad": "başarısız", "facts.days": "{n} gün kaldı",
   }
 };

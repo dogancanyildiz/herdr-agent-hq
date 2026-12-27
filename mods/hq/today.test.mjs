@@ -1,0 +1,112 @@
+// The TODAY board on the test double: what counts as a question, who is listed, and where a reply goes.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+
+const stubs = { herdr: "herdr.mjs", "gpui-kit": "gpui.mjs", "gpui-base": "gpui.mjs" };
+registerHooks({ resolve: (spec, ctx, next) => stubs[spec] ? { url: new URL(`./test-stubs/${stubs[spec]}`, import.meta.url).href, shortCircuit: true } : next(spec, ctx) });
+const H = (globalThis.__herdr = { shared: {}, spaces: [], agents: [], terminals: [], settings: { zoom: 1 }, calls: [] });
+const { default: Today, pipeline, queueState, waitedToday } = await import("./today.js");
+const { closingQuestion } = await import("./question.js");
+const { parseFacts, factState } = await import("./opsview.js");
+const { bindOrg } = await import("./org.js");
+const herdr = await import("./test-stubs/herdr.mjs");
+const { walk } = await import("./test-stubs/gpui.mjs");
+bindOrg({ spaces: herdr.spaces, agents: herdr.agents, terminals: herdr.terminals, shared: herdr.shared });
+const cx = () => ({ notify() {}, sleep: async () => {}, spawn: (fn) => { fn(cx()); }, timer: { every() {} } });
+const flush = async () => { for (let i = 0; i < 12; i += 1) await new Promise((r) => setImmediate(r)); };
+const words = (tree) => [...walk(tree)].flatMap((n) => n.kids ?? []).filter((k) => typeof k === "string");
+const byId = (tree, id) => [...walk(tree)].find((n) => n.props.id === id);
+const hc = (verb) => H.calls.filter((c) => c[0] === "hc" && c[1][0] === verb).map((c) => c[1]);
+const BOX = (text = "") => `\n────────────\n❯ ${text}\n────────────\n  Opus · 67% context`;
+
+test("the question an answer ends with", () => {
+  const q = (s) => closingQuestion(s);
+  assert.deepEqual(q(`❯ sürüm?\n\n⏺ Testler geçti.\n\n  Etiketi keseyim mi?\n\n✻ Baked for 2m 3s\n${BOX("evet, kes")}`), { text: "Etiketi keseyim mi?", count: 1, yes: "Evet" });
+  assert.deepEqual(q(`⏺ Done. Should I cut\n  the tag?${BOX()}`), { text: "Should I cut the tag?", count: 1, yes: "Yes" });
+  const two = q(`⏺ Kararlar:\n\n1. Başlık kalsın mı? (Önerim: evet.)\n2. Yayın günü değişsin mi?${BOX()}`);
+  assert.equal(two.count, 2); assert.equal(two.yes, null); assert.equal(two.text, "Yayın günü değişsin mi?");
+  assert.equal(q(`⏺ Eskisi mi, yoksa yenisi mi?${BOX()}`).yes, null); assert.equal(q(`⏺ Hangi gün olsun?${BOX()}`).yes, null);
+  assert.equal(q(`❯ bitti mi?\n\n⏺ Evet, birleşti.${BOX()}`), null, "your own question");
+  assert.equal(q(`⏺ Neden? Çünkü öyle.\n\n  a\n  b\n  c\n  d\n  e\n  Bitti.${BOX()}`), null, "asked and answered higher up");
+  assert.equal(q(`⏺ Bak: https://x.y/a?b=1 hazır.${BOX()}`), null); assert.equal(q(null), null);
+});
+
+const ASK = `⏺ Hazır.\n\n  Etiketi keseyim mi?${BOX()}`;
+async function board({ status = "idle", ago = 60e3, screen = ASK, parent = null, on = "today" } = {}) {
+  H.checking = false; H.calls = []; H.window = null; H.props = {}; H.shared = { "hq.lang": "tr" };
+  H.layout = { id: "root", children: [{ id: "stage", type: "stack", active: on, children: [] }] };
+  H.spaces = [{ id: "s", name: "acme", folder: "/x", tabs: [] }];
+  H.agents = [{ address: "t1", app: "claude-code", space: "s", space_name: "acme", status, since: Date.now() - ago }];
+  H.terminals = [{ address: "t1", parent, labels: {} }];
+  H.screen = screen; H.hc = (a) => (a[0] === "read" ? { code: 0, stdout: H.screen } : null);
+  const v = new Today(); v.init({}, cx()); await flush();
+  let value = ""; v.inputs.set("t1", { value: () => value, set_value: (s) => { value = s; }, on() {} });
+  return v;
+}
+
+test("a finished agent with a question is listed, and yes goes to that agent as typed text", async () => {
+  const v = await board(), tree = v.render(cx());
+  assert.ok(words(tree).includes("Etiketi keseyim mi?"));
+  byId(tree, "today-yes-0").handlers.on_click[0]({}, cx()); await flush();
+  assert.deepEqual(hc("send"), [["send", "--force", "--", "t1", "Evet"]]); assert.equal(hc("keys").length, 0);
+});
+
+test("no reply goes out once the agent works again, its screen changed or a person is typing there", async () => {
+  for (const change of [() => { H.agents[0].status = "working"; }, () => { H.screen = `⏺ Silinsin mi?${BOX()}`; }, () => { H.agents[0].since += 1; }, () => { H.screen = ASK.replace("❯ \n", "❯ bekle\n"); }]) {
+    const v = await board(), yes = byId(v.render(cx()), "today-yes-0"); change();
+    yes.handlers.on_click[0]({}, cx()); await flush();
+    assert.equal(hc("send").length, 0, String(change));
+  }
+});
+
+test("who is not listed: no question, a day old, a helper, still working; nothing is read on another screen", async () => {
+  for (const o of [{ screen: `⏺ Bitti.${BOX()}` }, { ago: 25 * 3600e3 }, { parent: "t0" }, { status: "working" }]) assert.equal((await board(o)).cards().length, 0, JSON.stringify(o));
+  await board({ on: "canvas" }); assert.equal(hc("read").length, 0);
+});
+
+test("a finished agent is read once, not on every tick", async () => {
+  const v = await board({ screen: `⏺ Bitti.${BOX()}` }); v.read(cx()); await flush(); v.read(cx()); await flush();
+  assert.equal(hc("read").length, 1);
+  H.agents[0].since += 1000; H.screen = ASK; v.read(cx()); await flush();
+  assert.equal(v.cards().length, 1);
+});
+
+test("a menu offers its own numbers, pressed as a key; no free text", async () => {
+  const v = await board({ status: "blocked", screen: " Bash command\n npm install detox\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n" }), tree = v.render(cx());
+  assert.equal(byId(tree, "today-write-0"), undefined); assert.equal(byId(tree, "today-yes-0"), undefined);
+  byId(tree, "today-pick-0-2").handlers.on_click[0]({}, cx()); await flush();
+  assert.deepEqual(hc("keys")[0], ["keys", "--", "t1", "2"]); assert.equal(hc("send").length, 0);
+});
+
+for (const lang of ["en", "tr"]) test(`sample data draws every word in ${lang} and sends nothing`, () => {
+  H.calls = []; H.shared = { "hq.demo": true, "hq.lang": lang };
+  const v = new Today(); v.init({}, cx()); const tree = v.render(cx()), all = words(tree);
+  assert.deepEqual(all.filter((w) => /(today|asks|measured|canvas)\.|\{|undefined|NaN|null/.test(w)), []);
+  assert.equal(v.cards().length, 4); assert.ok(all.includes("runner-3"));
+  byId(tree, `today-yes-${v.cards().findIndex((c) => c.kind === "rest")}`).handlers.on_click[0]({}, cx());
+  assert.equal(H.calls.filter((c) => c[0] === "hc" || c[0] === "exec").length, 0);
+});
+
+test("old GitHub numbers say so and lose their colour", () => {
+  H.shared = { "hq.lang": "en", "hq.today": { at: Date.now() - 3600e3, repos: [{ id: "a", name: "a", ci: { state: "fail" } }], runners: [] } }; H.agents = [];
+  const v = new Today(); v.init({}, cx()); const all = words(v.render(cx()));
+  assert.ok(all.some((w) => /^stale, 1 h old$/.test(w))); assert.ok(!all.some((w) => /CI is red/.test(w)));
+});
+
+test("order of the pipeline, a runner's queue and today's wait", () => {
+  const rows = pipeline([{ id: "a" }, { id: "b", ready: 1 }, { id: "c", ci: { state: "fail" } }, { id: "d" }], [{ id: "d", order: { unreleased: 9 } }]);
+  assert.deepEqual(rows.map((r) => r.id), ["c", "b", "d", "a"]);
+  const m = (state, queued, ago) => queueState({ list: [{ state }], queued, queued_since: 1 }, ago)?.key;
+  assert.deepEqual([m("idle", 0, 1), m("idle", 1, 60e3), m("idle", 1, 3600e3), m("busy", 1, 3600e3), m("off", 1, 1)], [undefined, "today.queue", "today.queueStuck", "today.queue", "today.queueOff"]);
+  const now = new Date(2026, 11, 27, 12).getTime();
+  assert.equal(waitedToday({ days: { "2026-12-27": { a: { blocked: 2 }, b: { blocked: 3 } }, "2026-12-26": { a: { blocked: 9 } } } }, now), 5);
+});
+
+test("server facts: broken files are nothing, an old good result is stale, a failure stays a failure", () => {
+  assert.deepEqual(["{", null, "[]", '{"items":[{"name":"x"},3]}'].map(parseFacts), [[], [], [], []]);
+  const [f] = parseFacts('{"items":[{"name":"db","kind":"backup","ok":true,"at":"2026-12-27T00:00:00Z"}]}'), H1 = 3600e3;
+  assert.deepEqual([f.at + H1, f.at + 27 * H1].map((now) => factState(f, now)), ["ok", "stale"]);
+  assert.equal(factState({ ...f, ok: false }, f.at + 99 * H1), "bad");
+  assert.equal(factState({ ...f, expires: f.at + 5 * 24 * H1 }, f.at), "soon"); assert.equal(factState({ ...f, expires: f.at }, f.at + 1), "bad");
+});

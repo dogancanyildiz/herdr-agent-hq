@@ -5,6 +5,7 @@ import { SAMPLE_MS, recordWaits } from "./waits.js";
 import {
   appHome, checking, exec, machines, notify, readTextFile, setShared, shared, spaces, agents, terminals, panes, window,
 } from "herdr";
+import { parseFacts } from "./opsview.js";
 import { logQuota, parseCredits, parseLog, sweepCredits } from "./limits.js";
 import { dateText, providerName } from "./usage.js";
 
@@ -20,6 +21,8 @@ const JOBS = [
   { key: "skills", script: "skills.py", every: 60e3, timeout: 180000 },
   { key: "ops", script: "ops.py", every: 30e3, timeout: 60000 },
   { key: "update", script: "update.py", every: 6 * 3600e3, timeout: 30000 },
+  { key: "today", script: "today.py", every: 3 * 60e3, timeout: 60000, args: () => [JSON.stringify(liveSpaceFolders(localSpaces()))] },
+  { key: "orbit", script: "orbit.py", every: 10 * 60e3, timeout: 60000 },
   { key: "projects", script: "projects.py", every: 30 * 60e3, timeout: 95000, args: () => [JSON.stringify(liveSpaceFolders(localSpaces()))] },
 ];
 
@@ -280,6 +283,8 @@ export default class Data {
     }
     // Also while the window is hidden: agents work and wait then too, and agents() runs no program.
     cx.timer.every(SAMPLE_MS, () => this.sampleWaits());
+    const facts = (cx) => cx.spawn(() => this.readFacts());
+    facts(cx); cx.timer.every(60e3, facts);
     cx.timer.every(2000, (cx2) => {
       const visible = window()?.visible !== false;
       if (visible && !this.visible) for (const job of JOBS) this.enqueue(job, cx2);
@@ -351,6 +356,13 @@ export default class Data {
     if (next.log !== log) setShared("hq.quotaLog", next.log);
     if (next.credits !== credits) setShared("hq.resetCredits", next.credits);
     if (next.warn.length) notify({ title: t("credits.soon"), body: next.warn.map((c) => `${providerName(c.provider)}: ${t("credits.until", { date: dateText(c.expires), n: Math.ceil((c.expires - Date.now()) / 864e5) })}`).join("\n"), level: "warning" });
+  }
+
+  // Backups, certificates and the like, measured by whoever keeps the servers and left in this file (docs/CONTRACT.md).
+  async readFacts() {
+    if (shared("hq.demo") === true || window()?.visible === false) return;
+    const facts = parseFacts(await readTextFile(`${appHome()}/hq-facts.json`).catch(() => null));
+    if (JSON.stringify(facts) !== JSON.stringify(shared("hq.facts") ?? [])) setShared("hq.facts", facts);
   }
 
   helper(name) {

@@ -20,3 +20,17 @@ export function alertMessage(alert, translate) {
 
 export function scheduledJobsEmpty(jobs) { return Array.isArray(jobs) && jobs.length === 0; }
 export function scheduledJobsLoading(jobs) { return jobs == null; }
+
+// hq-facts.json: { items: [{ name, kind: "backup" | "cert" | "other", ok, at, expires?, note?, fresh_h? }] }.
+export function parseFacts(text) {
+  let raw; try { raw = JSON.parse(text ?? "null"); } catch { return []; }
+  const time = (v) => { const ms = typeof v === "number" ? v : Date.parse(v); return Number.isFinite(ms) ? ms : null; };
+  return (Array.isArray(raw?.items) ? raw.items : []).filter((x) => x && typeof x.name === "string" && time(x.at) != null).slice(0, 30)
+    .map((x) => ({ name: x.name.slice(0, 60), kind: ["backup", "cert"].includes(x.kind) ? x.kind : "other", ok: x.ok === true, at: time(x.at), expires: time(x.expires), note: typeof x.note === "string" ? x.note.slice(0, 120) : null, fresh_h: x.fresh_h > 0 ? Number(x.fresh_h) : 26 }));
+}
+// "stale" wins over "ok": an old good result says nothing about now. A certificate warns two weeks ahead.
+export function factState(f, now) {
+  if (!f.ok || (f.expires != null && f.expires <= now)) return "bad";
+  if (now - f.at > f.fresh_h * 3600e3) return "stale";
+  return f.expires != null && f.expires - now < 14 * 864e5 ? "soon" : "ok";
+}

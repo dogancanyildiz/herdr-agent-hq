@@ -23,14 +23,14 @@ export function columns({ id, values, names, ticks = names, format, color = P.bl
     .children(values.map((_v, i) => div().id(`${id}-${i}`).relative().flex_1().h_full().flex().flex_col().justify_end().tooltip(`${names[i]}: ${format(values[i])}`)
       .child(div().w_full().h(at(s.heights[i])).rounded_t(3).bg(i === values.length - 1 ? color : tint(color, "99")))
       .when(i === s.peak, (el) => el.child(label(format(values[i]), P.fg).font_semibold().bottom(at(s.heights[i])).when(i <= values.length / 2, (l) => l.left(0)).when(i > values.length / 2, (l) => l.right(0))))));
-  const line = div().absolute().left(0).right(76).top(20).bottom(20)
-    .child(div().absolute().left(0).right(0).bottom(at(avg)).border_t(1).border_dashed().border_color(P.fg));
+  // Painted: gpui draws no dashes on a single border side.
+  const mean = div().absolute().left(0).right(76).top(20).bottom(20).child(line([[0, avg / 100], [1, avg / 100]], P.fg, { width: 1, dash: [3, 4] }));
   const side = div().absolute().right(0).w(70).top(20).bottom(20)
     .child(div().absolute().left(0).bottom(at(Math.min(avg, 82))).text_size(12).child(div().text_color(P.mut).child(average)).child(div().font_semibold().text_color(P.fg).child(format(s.average))));
   const under = div().absolute().left(0).right(76).bottom(0).h(16).flex().gap(values.length > 14 ? 2 : 4)
     .children(ticks.map((name, i) => div().flex_1().min_w(0).relative().h_full().when(Boolean(name), (el) => el.child(
       label(name, i === values.length - 1 ? P.fg : P.mut).when(values.length <= 14, (l) => l.left(0).right(0).text_center()).when(values.length > 14 && i === values.length - 1, (l) => l.right(0))))));
-  return div().relative().w_full().h(height).child(bars).child(line).child(side).child(under);
+  return div().relative().w_full().h(height).child(bars).child(mean).child(side).child(under);
 }
 
 // Where a limit runs out if the pace holds: 0..100 of its period, or null when it lasts.
@@ -49,7 +49,7 @@ export function runway({ used, elapsed, forecast, points = [], ticks = [], words
   const end = out == null ? [100, Math.min(100, forecast ?? used)] : [out, 100];
   const past = [...points.filter(([x]) => x < elapsed), [elapsed, used]].map(([x, y]) => [x / 100, y / 100]);
   const inner = div().absolute().left(42).right(6).top(22).bottom(22)
-    .when(out != null && out < 100, (el) => el.child(div().absolute().left(at(out)).right(0).top(0).bottom(0).bg(tint(color, "22")).flex().items_center().justify_center()
+    .when(out != null && out < 100, (el) => el.child(div().absolute().left(at(out)).right(0).top(0).bottom(0).bg(tint(color, "22")).flex().justify_center().pt(24)
       .when(100 - out > 9, (box) => box.child(div().text_size(12).font_semibold().text_color(color).child(words.gone)))))
     .children([0, 50].map((v) => div().absolute().left(0).right(0).bottom(at(v)).border_t(1).border_color(P.line)))
     .child(div().absolute().left(0).right(0).top(0).border_t(2).border_color(P.fg))

@@ -20,6 +20,8 @@ const live = () => !checking() && shared("hq.demo") !== true;
 const two = (n) => String(n).padStart(2, "0");
 const clock = (ms) => { const d = new Date(ms); return `${two(d.getHours())}:${two(d.getMinutes())}`; };
 export const dateText = (ms) => { const d = new Date(ms); return t("save.date", { d: d.getDate(), m: t("save.months").split(" ")[d.getMonth()] }); };
+// A weekday name says nothing once the reset is over a week away.
+const resetText = (ms, now) => (ms - now > 6 * DAY ? dateText(ms) : resetLabel(ms, now, t));
 const weekday = (ms) => t(`boards.weekday.${DAYS[new Date(ms).getDay()]}`);
 
 export const providerName = (id) => PROVIDERS.find(([p]) => p === id)?.[1] ?? id;
@@ -49,7 +51,7 @@ export function sentence(rows, now) {
   const spent = rows.filter((r) => verdict(r) === "out"), worst = riskiest(rows), state = worst && verdict(worst);
   const rest = rows.filter((r) => r !== worst && ["over", "edge"].includes(verdict(r))).map(limitName);
   const also = rest.length ? t("limits.also", { names: rest.join(", ") }) : null;
-  if (spent.length) return [t("limits.spent", { name: limitName(spent[0]), when: resetLabel(spent[0].resets_at, now, t) }), [...spent.slice(1), ...rows.filter((r) => ["over", "edge"].includes(verdict(r)))].map(limitName).join(", ")].map((s, i) => (i && s ? t("limits.also", { names: s }) : s));
+  if (spent.length) return [t("limits.spent", { name: limitName(spent[0]), when: resetText(spent[0].resets_at, now) }), [...spent.slice(1), ...rows.filter((r) => ["over", "edge"].includes(verdict(r)))].map(limitName).join(", ")].map((s, i) => (i && s ? t("limits.also", { names: s }) : s));
   if (state === "over") return [t("limits.over", { name: limitName(worst), value: pct(worst.forecast) }), also];
   if (state === "edge") return [t("limits.edge", { name: limitName(worst), value: pct(worst.forecast) }), also];
   return [t("limits.fine"), worst ? t("limits.fastest", { name: limitName(worst), value: pct(worst.forecast) }) : t("limits.early")];
@@ -86,7 +88,7 @@ export default class Usage {
           { child: meter(row.used, tone(row), row.due) },
           { w: 52, right: true, child: strong(pct(row.used)) },
           { w: 230, child: v_flex().child(div().text_color(ink).truncate().child(t(`limits.state.${state}`, { value: pct(row.forecast ?? 0) })))
-            .when(row.resets_at != null, (el) => el.child(div().text_size(12).child(muted(t("limits.resets", { when: resetLabel(row.resets_at, now, t) }))))) },
+            .when(row.resets_at != null, (el) => el.child(div().text_size(12).child(muted(t("limits.resets", { when: resetText(row.resets_at, now) }))))) },
         ).id(`limit-${row.key}`).px(6).cursor_pointer().when(row === current, (el) => el.bg(P.raised)).on_click((_e, cx) => { this.picked = row.key; cx.notify(); });
       }),
       unread.length > 0 && div().mt(8).child(muted(t("limits.unread", { names: unread.map((p) => `${shortProviderName(p.name)} (${p.reason || "—"})`).join(", ") }))),
@@ -96,7 +98,7 @@ export default class Usage {
   chart(row, now) {
     const state = verdict(row), when = row.outAt == null ? null : moment(row, row.outAt);
     const title = state === "out" ? t("limits.isOut") : when ? t("limits.runsOut", { when }) : state === "edge" ? t("limits.justEnough") : state === "new" ? t("limits.tooEarly") : t("limits.enough");
-    return box({ title: `${limitName(row)}: ${title}`, right: row.resets_at == null ? null : t("limits.resets", { when: resetLabel(row.resets_at, now, t) }) },
+    return box({ title: `${limitName(row)}: ${title}`, right: row.resets_at == null ? null : t("limits.resets", { when: resetText(row.resets_at, now) }) },
       row.start == null ? muted(t("limits.noWindow")) : runway({
         used: Math.min(100, row.used), elapsed: row.elapsed, forecast: row.forecast, points: row.points, ticks: ticks(row), color: tone(row),
         out: row.outAt == null ? null : (100 * (row.outAt - row.start)) / (row.resets_at - row.start),
@@ -107,7 +109,7 @@ export default class Usage {
   burning(tokens) {
     const list = Object.entries(tokens?.weekly ?? {}).flatMap(([id, w]) => (w?.burn ?? []).map((b) => ({ id, name: projectName(tokens.projects?.[b.project]), tokens: b.tokens })))
       .sort((a, b) => b.tokens - a.tokens).slice(0, 7);
-    return box({ title: t("usage.burnNow"), right: t("usage.lastHour") }, ...(list.length ? list.map((b) => line(
+    return box({ title: t("usage.burnNow") }, ...(list.length ? list.map((b) => line(
       { child: h_flex().gap(8).child(strong(b.name)).child(muted(providerName(b.id))) }, { w: 72, right: true, child: div().child(num(b.tokens)) })) : [muted(t("usage.burnNone"))]));
   }
 

@@ -12,7 +12,8 @@ const { default: Ops } = await import("./ops.js");
 const { bindOrg } = await import("./org.js");
 const { FIXTURES } = await import("./fixtures.js");
 const { default: en } = await import("./i18n/en.js");
-const { walk } = await import("./test-stubs/gpui.mjs");
+const { walk, div } = await import("./test-stubs/gpui.mjs");
+globalThis.window = { paint_path: () => div() };
 const herdr = await import("./test-stubs/herdr.mjs");
 bindOrg({ shared: herdr.shared, spaces: herdr.spaces, agents: herdr.agents, terminals: herdr.terminals });
 

@@ -59,7 +59,7 @@ function bigHexagon(s) {
 
 function listRow(p, s, i, on) {
   const low = s.low == null ? null : s.scores[s.low];
-  const state = p.error ? t("projects.unread") : s.low == null ? t("projects.noValue") : s.weak ? t("projects.weak", { n: s.weak }) : t("projects.fine");
+  const state = p.error ? t("projects.unread") : s.low == null ? t("projects.noValue") : s.weak ? t("projects.weak", { n: s.weak }) : s.scores.some((v) => v == null) ? t("projects.partly", { n: s.scores.filter((v) => v != null).length }) : t("projects.fine");
   return h_flex().id(`project-${i}`).w_full().px(10).py(8).gap(12).items_center().rounded(6).cursor_pointer()
     .when(on, (el) => el.bg(P.raised)).hover((el) => el.bg(P.raised)).on_click(() => setShared("hq.projectPick", p.id))
     .child(hexagon(s.scores, { size: 44, color: tone(low, P.accent) }))

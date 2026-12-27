@@ -42,7 +42,7 @@ function machineRow(m, alerts) {
   const over = (code) => alerts.some((a) => a.machine === m.name && a.code === code);
   const role = ROLE[m.role] ? t(`ops.${ROLE[m.role]}`) : m.role, uptime = fact(m, "uptime", "çalışma süresi");
   return line(
-    { child: v_flex().child(strong(nameOf(m.name))).child(m.online ? muted([role, uptime && t("ops.uptime", { time: uptime })].filter(Boolean).join(" · ")) : div().text_color(P.red).child(t("ops.unreachable"))) },
+    { child: v_flex().child(strong(nameOf(m.name))).child(m.online ? muted([role, uptime && t("ops.uptime", { time: String(uptime).replace(/(\d+)\s*([dhm])\b/g, (_, n, u) => `${n} ${t(`units.${{ d: "day", h: "hour", m: "minute" }[u]}`)}`) })].filter(Boolean).join(" · ")) : div().text_color(P.red).child(t("ops.unreachable"))) },
     { child: gauge(m.cpu) }, { child: gauge(m.mem, over("memoryThreshold")) }, { child: gauge(m.disk, over("diskThreshold")) },
     { w: 240, child: lastDay(m.history) },
     { w: 50, right: true, child: fact(m, "agents", "ajan") ?? "—" });

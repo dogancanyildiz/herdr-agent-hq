@@ -38,7 +38,7 @@ export const button = (id, text, act, { tip } = {}) => div().id(id).flex_none().
 // One of a few: [{ id, text }].
 export const choice = (name, options, current, pick) => h_flex().flex_none().border(1).border_color(P.line2).rounded(6).overflow_hidden()
   .children(options.map((o) => div().id(`${name}-${o.id}`).px(10).py(4).cursor_pointer().text_color(o.id === current ? P.fg : P.mut)
-    .when(o.id === current, (el) => el.bg(P.raised).font_semibold()).on_click((_e, cx) => pick(o.id, cx)).child(o.text)));
+    .when(o.id === current, (el) => el.bg(P.line).font_semibold()).on_click((_e, cx) => pick(o.id, cx)).child(o.text)));
 
 // Something needs doing: a word, a sentence, and the buttons that do it.
 export const notice = (word, text, ...buttons) => h_flex().flex_none().gap(12).items_center().px(14).py(10).bg(P.chrome).border(1).border_color(P.yellow).rounded(8)

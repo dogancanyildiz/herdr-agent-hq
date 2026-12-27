@@ -18,17 +18,29 @@ Every value starts with `{ at: <epoch milliseconds>, ... }`, except `hq.update` 
 
 ## Quota data
 
-Credentials are never read directly. Claude Code uses `claude -p` with the `get_usage` control request (stream-json); its status-line tags are a fallback. Codex uses `codex app-server` JSON-RPC `account/rateLimits/read`, falling back to the latest `rate_limits` from `~/.codex/sessions/**/*.jsonl`. Antigravity uses `agy -p /usage --output-format json` (or `/quota` on older versions). Copilot uses `gh api /copilot_internal/user` (`gh` keeps the token; only the JSON is read): the `premium_interactions` snapshot becomes one limit `monthly` (`used` = 100 - `percent_remaining`, reset at `quota_reset_date_utc`, window = previous calendar month) with `role: "weekly"` so it fills the single long-window slot; `unlimited` snapshots are not limits. If `gh` is missing, not logged in, has no Copilot, or answers non-JSON, Copilot reports `ok: false` with a reason. Cursor is disabled and reported with `ok: false, reason: "off"`. No keychain or OAuth token is read; the Copilot endpoint is undocumented and is reached only through `gh`.
+Credentials are never read directly. Claude Code uses `claude -p` with the `get_usage` control request (stream-json); its status-line tags are a fallback. Codex uses `codex app-server` JSON-RPC `account/rateLimits/read`, falling back to the latest `rate_limits` from `~/.codex/sessions/**/*.jsonl`. Antigravity uses `agy -p /usage --output-format json` (or `/quota` on older versions); every model group keeps its own windows, told apart by `scope` (`gemini`, `other_models`), and the group that is not the provider's weekly one gets id `weekly_model`. Copilot uses `gh api /copilot_internal/user` (`gh` keeps the token; only the JSON is read): the `premium_interactions` snapshot becomes one limit `monthly` (`used` = 100 - `percent_remaining`, reset at `quota_reset_date_utc`, window = previous calendar month) with `role: "weekly"` so it fills the single long-window slot; `unlimited` snapshots are not limits. If `gh` is missing, not logged in, has no Copilot, or answers non-JSON, Copilot reports `ok: false` with a reason. Cursor is disabled and reported with `ok: false, reason: "off"`. No keychain or OAuth token is read; the Copilot endpoint is undocumented and is reached only through `gh`.
 
 A provider limit has `id`, `role`, `used`, `duration_ms`, and optional `elapsed`, `resets_at`, and `forecast`. `role` is `session`, `weekly`, or `model`. At most one limit per provider has role `weekly`; when no weekly window is supplied, the longest window takes that role. `duration_ms` is the window length. Model-scoped limits include a neutral `scope` string. Non-weekly day windows may include `days`. These are data fields; views compose localized labels. For one release, views also render a legacy cached `label` when present.
 
 `elapsed` is the percentage of the window that has passed. `forecast` is null during the first 10% of the window; otherwise it is the projected ending percentage (`used / elapsed * 100`), capped at 999.
 
+Codex also reports banked limit resets: `reset_credits: { available, expires_at[] }` (epoch ms, soonest first). It is read only; the mod never redeems one. Claude reports no such count, so those are entered by hand.
+
+### Limit history and resets
+
+The usage board computes its own forecasts in `limits.js`, because they leave out the quiet hours. Three shared values belong to it; none has `at`-based publishing.
+
+| Key | Contents | Written by |
+|---|---|---|
+| `hq.quotaLog` | `{ at, samples, events, held }`. `samples["<provider>:<limit id>:<scope>"] = { used, resets_at, points: [[ms, used]] }`, the current window only and only where `used` changed. `events[]` (60 days, at most 50): `{ at, provider, type: "reset" \| "used" \| "expired", limits?, kind?, count?, by: "me" \| "all" \| null }`. A fall of 5 points or more while the reset is over 10 minutes away is an early reset. `held` is the last `reset_credits` seen. | collector; the board, when a reset is claimed or a credit used |
+| `hq.resetCredits` | Resets entered by hand: `[{ id, provider, kind: "session" \| "weekly" \| "model" \| "full", count, expires, warned? }]`. The collector warns once in the last three days and moves lapsed ones to the history. | the board; collector |
+| `hq.quietHours` | `null` or `{ from, to }`, local hours, may pass midnight. Left out of forecasts for windows longer than a day. | the board |
+
 ## Token data
 
 Claude usage comes from `~/.claude/projects/<encoded-cwd>/*.jsonl` (`message.usage` and `message.model`). Codex usage comes from `~/.codex/sessions/**/rollout-*.jsonl` (`event_msg` / `token_count`). Antigravity usage comes from its local transcript logs under `~/.gemini/antigravity-cli/brain/**/.system_generated/logs/`; the working folder is resolved through local conversation history.
 
-Project names are matched to live Herdr spaces using `org.js` rules. Unmatched sessions use the neutral project id `other`; views translate that id. At most five named projects plus `other` are returned. API list-price cost is not a subscription bill. Events without known prices do not contribute to `cost`; their token counts are included in `totals.unpriced_tokens` and each project's `unpriced_tokens`.
+Project names are matched to live Herdr spaces using `org.js` rules. A git worktree counts as its main repository. Unmatched sessions use the neutral project id `other`; views translate that id. At most five named projects plus `other` are returned. API list-price cost is not a subscription bill. Events without known prices do not contribute to `cost`; their token counts are included in `totals.unpriced_tokens` and each project's `unpriced_tokens`.
 
 `hq.tokens.weekly[provider]` contains the provider's current weekly window as `[start, end)`, divided into 56 buckets. `bucket_ms = (end - start) // 56`. Each bucket is an array of project token counts, or `null` for a future or unavailable bucket. Project array indices match `projects`. `daily[].day` is a neutral weekday id (`sun` through `sat`); the view localizes it.
 

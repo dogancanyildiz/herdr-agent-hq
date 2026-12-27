@@ -19,6 +19,11 @@ test("nothing saved: cards sit inside their frame and nothing overlaps", () => {
   assert.equal(out.frames.length, 3, "an empty project still has a frame");
 });
 
+test("nothing saved: many small projects make a block shaped like a window, not a strip", () => {
+  const { w, h } = bounds(layout(Array.from({ length: 16 }, (_, i) => frame(`p${i}`, `t${i}`)), EMPTY).frames);
+  assert.ok(w / h > 1 && w / h < 2.6, `${w} x ${h}`);
+});
+
 test("a saved place never moves when cards and frames arrive", () => {
   const store = parseStore({ frames: { a: { x: 500, y: 40 } }, cards: { t1: { x: 400, y: 300 } } });
   const before = layout([frame("a", "t1")], store), after = layout([frame("z", "t8"), frame("a", "t0", "t1", "t2")], store);

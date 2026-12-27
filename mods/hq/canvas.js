@@ -208,16 +208,17 @@ export default class Canvas {
         .child(div().max_w_full().px(3).truncate().font_semibold().child(titleOf(c)))
         .when(wait, (el) => el.child(div().max_w_full().px(3).truncate().text_size(10).child(word)));
     }
+    const text = font(11, z), row = text * 1.4, head = size * 2.2, fits = Math.max(1, Math.floor((CARD.h * z - head - 10 * z - 5) / row));
     const near = level === "near", time = near && c.since ? ago(c.since) : "";
     return root.bg(P.panel)
-      .child(h_flex().flex_none().h(size * 2.2).px(10 * z).gap(7 * z).items_center().bg(P.raised).text_size(size)
+      .child(h_flex().flex_none().h(head).px(10 * z).gap(7 * z).items_center().bg(P.raised).text_size(size)
         .child(div().w(7).h(7).flex_none().rounded(4).bg(color))
         .child(div().min_w(0).truncate().font_semibold().text_color(P.fg).child(titleOf(c)))
         .when(near && Boolean(c.app) && c.app !== titleOf(c), (el) => el.child(div().min_w(0).truncate().text_color(P.dim).child(c.app)))
         .child(div().flex_1())
         .child(div().flex_none().text_color(inkOf).child(time ? `${word} · ${time}` : word)))
-      .child(v_flex().flex_1().min_h(0).justify_end().overflow_hidden().px(10 * z).py(5 * z).text_size(font(11, z)).text_color(P.mut).font_family(String(settings()?.font_family ?? "JetBrains Mono"))
-        .children(got?.failed ? [div().text_color(P.dim).child(t("canvas.unreadable"))] : (got?.lines ?? []).map((l) => div().flex_none().whitespace_nowrap().child(l || " "))))
+      .child(v_flex().flex_1().min_h(0).justify_end().overflow_hidden().px(10 * z).py(5 * z).text_size(text).text_color(P.mut).font_family(String(settings()?.font_family ?? "JetBrains Mono"))
+        .children(got?.failed ? [div().text_color(P.dim).child(t("canvas.unreadable"))] : (got?.lines ?? []).slice(-fits).map((l) => div().flex_none().h(row).line_height(1.4).whitespace_nowrap().child(l || " "))))
       .when(c.ctx != null, (el) => el.child(div().flex_none().w_full().h(3).bg(P.line).child(div().h_full().w(`${Math.max(0, Math.min(100, c.ctx))}%`).bg(heat(c.ctx)))));
   }
 
@@ -268,8 +269,8 @@ export default class Canvas {
       .on_key_down((e, cx) => { if (this.drag && (e.key === "escape" || e.keystroke === "escape")) { cx.stop_propagation(); this.cancel(cx); } });
     if (this.handle) stage = stage.track_focus(this.handle);
     return stage
-      .children(order.map((f) => this.frameEl(f, boxes.get(f.id))))
       .children(model.links.map((l) => this.linkEl(l, at)))
+      .children(order.map((f) => this.frameEl(f, boxes.get(f.id))))
       .children(order.flatMap((f) => f.cards).filter((c) => this.onScreen(at.get(c.address))).map((c) => this.cardEl(c, at.get(c.address))))
       .child(this.toolbar(waiting));
   }

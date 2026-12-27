@@ -4,7 +4,7 @@
 
 export const CARD = { w: 310, h: 184 };
 export const HEAD = 34; // frame title row
-const PAD = 14, GAP = 14, FRAME_GAP = 36, ROW_W = 2200;
+const PAD = 14, GAP = 14, FRAME_GAP = 36, ASPECT = 2.4;
 const MIN_Z = 0.15, MAX_Z = 2;
 
 const isObj = (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v);
@@ -51,8 +51,10 @@ export function layout(frames, store) {
   const items = frames.map((f) => ({ id: f.id, at: store.frames[f.id] ?? null, ...inner(f, store) }));
   const boxAt = (it, at) => ({ x: at.x + it.box.x, y: at.y + it.box.y, w: it.box.w, h: it.box.h });
   const taken = items.filter((it) => it.at).map((it) => boxAt(it, it.at));
+  // Rows as long as a window-shaped block of all the frames is wide, so "fit" fills the screen.
+  const rowW = Math.sqrt(ASPECT * items.reduce((sum, it) => sum + (it.box.w + FRAME_GAP) * (it.box.h + FRAME_GAP), 0));
   for (const it of items.filter((it) => !it.at)) {
-    const spot = freeSpot({ w: it.box.w, h: it.box.h }, taken, FRAME_GAP, ROW_W, { x: 0, y: 0 });
+    const spot = freeSpot({ w: it.box.w, h: it.box.h }, taken, FRAME_GAP, rowW, { x: 0, y: 0 });
     it.at = { x: spot.x - it.box.x, y: spot.y - it.box.y };
     taken.push(boxAt(it, it.at));
   }

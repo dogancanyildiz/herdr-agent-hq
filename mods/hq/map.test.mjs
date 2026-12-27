@@ -179,3 +179,27 @@ test("sample data sends no message and saves no place", async () => {
   m.send(cx(), n.address); await settle(); await tick();
   assert.equal(m.notes[n.address].key, "demo"); assert.equal(H.shared["hq.map"], undefined); assert.equal(H.calls.filter((c) => c[0] === "hc" || c[0] === "exec").length, 0);
 });
+
+test("a list in an answer is no menu: a message and an answer go out; a real menu still stops them", async () => {
+  const list = `⏺ Plan:\n\n  1. Testler\n  2. Belge\n\n${ASK}`;
+  for (const status of ["working", "done", "idle"]) {
+    const { box, enter, sent } = await writing(status, status === "working" ? `${list}\n  çalışıyor` : list.replace("Keseyim mi?", "Bitti.")); box.v = "devam";
+    await enter(); assert.deepEqual(sent(), [["send", ...(status === "working" ? ["--if", "working"] : []), "--", "a1", "devam"]], status);
+  }
+  const { m, sent } = await writing("idle", list); byId(m.render(cx()), "wait-yes-a1").handlers.on_click[0]({}, cx()); await settle(); assert.equal(sent().length, 1);
+  for (const menu of [" Pick\n ❯ 1. Yes\n   2. No\n", " Pick\n ❯ Yes\n   No\n Enter to select\n"]) { const w = await writing("idle", menu); w.box.v = "x"; await w.enter(); assert.equal(w.sent().length, 0, menu); }
+});
+
+test("an answer held as changed is held again when the agent works again meanwhile", async () => {
+  const { m, box, enter, sent } = await writing("blocked", "Which name?\n"); await settle(); m.render(cx()); box.v = "ada";
+  H.text = "Which colour?\n"; await enter(); assert.equal(m.notes.a1.key, "changed");
+  Object.assign(H.agents[0], { status: "working", since: H.agents[0].since + 1000 }); m.render(cx());
+  await enter(); assert.equal(sent().length, 0); assert.equal(m.notes.a1.key, "moved");
+});
+
+test("an answer is held when one question follows another; an emptied field holds nothing", async () => {
+  const { m, box, enter, sent } = await writing("blocked", "Which name?\n"); await settle(); m.render(cx()); box.v = "ada";
+  const next = async () => { H.agents[0].since += 1000; H.text += "Which colour?\n"; m.read(cx()); await settle(); m.render(cx()); };
+  await next(); await enter(); assert.equal(sent().length, 0); assert.equal(m.notes.a1.key, "moved");
+  await next(); box.v = ""; m.render(cx()); box.v = "mavi"; await enter(); assert.equal(sent().length, 1);
+});

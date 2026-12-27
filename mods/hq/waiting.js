@@ -5,7 +5,7 @@ import { h_flex, v_flex, Input } from "gpui-base";
 import { agents, hc, window } from "herdr";
 import { P } from "./kit.js";
 import { FIXTURES } from "./fixtures.js";
-import { Asks, askCards } from "./asks.js";
+import { Asks, HINT, askCards, screenLines } from "./asks.js";
 import { orgSources } from "./org.js";
 import { closingQuestion } from "./question.js";
 import { lines, muted, strong } from "./panel.js";
@@ -89,6 +89,14 @@ export class Waiting extends Asks {
     });
   }
 
+  // Numbered lists and quoted prompts in an answer look like menus. An agent that is not blocked shows one only with a
+  // highlighted number, or with the keys to press named in its last lines.
+  async tail(address) {
+    const read = await super.tail(address);
+    if (!read?.menu || read.menu.selected || agents().find((a) => a.address === address)?.status === "blocked") return read;
+    return screenLines(read.raw).filter((l) => l.trim()).slice(-6).some((l) => HINT.test(l)) ? read : { ...read, menu: null };
+  }
+
   // The five-second read of a card that is on screen: its question can be gone (answered, cleared) or new.
   keep(address, read) {
     super.keep(address, read);
@@ -106,20 +114,21 @@ export class Waiting extends Asks {
   // was meant for the old one, so the first Enter after a change only says so.
   show(address, question) {
     const old = this.drawn[address], next = question ?? { want: "message", since: null };
+    if (!this.inputs.get(address)?.value().trim()) this.moved.delete(address);
     this.drawn[address] = next;
     if (!old || (old.want === next.want && old.since === next.since)) return;
-    if (this.notes[address]?.key !== "changed" && this.inputs.get(address)?.value().trim()) this.moved.add(address);
+    if (this.inputs.get(address)?.value().trim()) this.moved.add(address);
     if (question && ["sent", "late"].includes(this.notes[address]?.key)) delete this.notes[address]; // said about the one before
   }
 
   send(cx, address, given = null) {
-    if (given == null && this.notes[address]?.key !== "sending" && this.moved.delete(address) && this.inputs.get(address)?.value().trim()) { this.notes[address] = { key: "moved" }; return cx.notify(); }
+    if (given == null && this.notes[address]?.key !== "sending" && this.inputs.get(address)?.value().trim() && this.moved.delete(address)) { this.notes[address] = { key: "moved" }; return cx.notify(); }
     if (given == null && this.drawn[address]?.want === "message") return this.say(cx, address);
     super.send(cx, address, given);
   }
 
-  // A plain message. Without --force hc refuses to type into a program that waits for a choice, and --if stops it when
-  // the agent finished or began to work since the check here.
+  // A plain message. Without --force hc refuses to type into a program that waits for a choice; --if stops it when a
+  // working agent finished since the check here. A finished one gets no --if: hc knows "idle" but not "done".
   say(cx, address) {
     const field = this.inputs.get(address), text = field?.value() ?? "";
     if (!text.trim() || this.notes[address]?.key === "sending") return;
@@ -134,7 +143,7 @@ export class Waiting extends Asks {
       if (!now) return note("failed", t("asks.unreadable"));
       if (a.status === "blocked" || now.menu) return note("changed");
       if (now.draft && !this.overDraft("rest", JSON.stringify([address, "message", text, now.draft]))) return note("draftAgain", now.draft.slice(0, 80));
-      const r = await hc(["send", "--if", a.status === "working" ? "working" : "idle", "--", address, text]).catch((e) => ({ code: -1, stderr: String(e?.message ?? e) }));
+      const r = await hc(["send", ...(a.status === "working" ? ["--if", "working"] : []), "--", address, text]).catch((e) => ({ code: -1, stderr: String(e?.message ?? e) }));
       if (r?.code !== 0) return note("failed", errText(r, t("pr.hcFailed")));
       field.set_value("");
       note(Date.now() - from > 3000 ? "late" : "sent");

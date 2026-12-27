@@ -87,3 +87,15 @@ export function prune(store, liveCards, liveFrames, offline) {
 }
 
 export const detail = (z) => (z < 0.42 ? "far" : z < 0.85 ? "mid" : "near");
+
+// The store with every shown place written down, so new arrivals and a changed order move nothing. The same
+// object back when nothing is new.
+export function pinned(store, out) {
+  if (out.frames.every((f) => store.frames[f.id]) && out.cards.every((c) => store.cards[c.address])) return store;
+  const at = new Map(out.frames.map((f) => [f.id, { x: f.ox, y: f.oy }]));
+  return {
+    ...store,
+    frames: { ...store.frames, ...Object.fromEntries(at) },
+    cards: { ...store.cards, ...Object.fromEntries(out.cards.map((c) => [c.address, { x: c.x - at.get(c.frame).x, y: c.y - at.get(c.frame).y }])) },
+  };
+}

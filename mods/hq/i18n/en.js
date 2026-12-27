@@ -228,6 +228,8 @@ export default {
     "save.noSavingsCommands": "No savings from commands yet.",
     "save.oneSavingsCommand": "{first} accounts for most of the savings.",
     "save.twoSavingsCommands": "{first} and {second} account for most of the savings.",
+    "nav.canvas": "CANVAS", "canvas.hireTitle": "Open here", "canvas.terminal": "Terminal", "canvas.goToTab": "Go to tab", "canvas.unreadable": "could not be read",
+    "canvas.waiting": "Waiting for you {n}", "canvas.fit": "Fit", "canvas.tidy": "Tidy", "canvas.sure": "Are you sure?", "canvas.demoText": "Sample output",
     "theme.light": "light", "theme.dark": "dark", "theme.system": "Follow the Mac", "theme.menu": "Themes",
     "theme.toLight": "Switch to light", "theme.toDark": "Switch to dark",
     "theme.ice": "Ice", "theme.paper": "Paper", "theme.white": "White", "theme.night": "Night", "theme.macchiato": "Macchiato", "theme.emerald": "Emerald",

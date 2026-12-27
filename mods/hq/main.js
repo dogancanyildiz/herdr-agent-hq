@@ -1,7 +1,8 @@
 // HQ: one mod, many copies. The layout (layouts/agent-hq.json) gives each copy props { role }:
 //   nav     the screen switcher above the stage
 //   tree    the sidebar: departments > projects
-//   floor   ŞİRKET: the shared pixel office
+//   canvas  CANVAS: projects as frames, terminals as cards
+//   termbar the title bar of the floating terminal window
 //   usage   KULLANIM: quota and token boards
 //   save    TASARRUF: rtk savings and coverage
 //   skills  SKILLSHARE: distribution and library
@@ -10,7 +11,7 @@
 //   status  the bottom status bar
 //   pane    the header on every pane (the layout passes { pane, terminal })
 //   move    popup: move a project to another department
-//   hire    popup: start an agent at an empty desk
+//   hire    popup: start an agent or a terminal in a project
 //   agent   popup: move one agent via org.dept / org.project labels
 //   data    invisible: the single fetcher that fills shared("hq.*")
 //   branches  popup: the branch switcher (nav branch chip)
@@ -30,7 +31,9 @@ import { t } from "./i18n/index.js";
 import { targetAgent } from "./voice.js";
 import Nav from "./nav.js";
 import Tree, { Move } from "./tree.js";
-import Floor, { Hire } from "./floor.js";
+import Canvas from "./canvas.js";
+import { Hire } from "./hire.js";
+import { TermBar } from "./termwin.js";
 import Usage from "./usage.js";
 import Save from "./save.js";
 import Skills from "./skills.js";
@@ -43,7 +46,7 @@ import { PrPop } from "./prpop.js";
 import { Asks } from "./asks.js";
 import { ThemeMenu } from "./thememenu.js";
 
-const ROLES = { nav: Nav, tree: Tree, floor: Floor, usage: Usage, save: Save, skills: Skills, ops: Ops, data: Data, hire: Hire, move: Move, agent: AgentMenu, brand: Brand, status: Status, pane: Pane, brandmenu: BrandMenu, lang: LangPicker, branches: Branches, sync: Sync, pr: PrPop, asks: Asks, theme: ThemeMenu };
+const ROLES = { nav: Nav, tree: Tree, canvas: Canvas, termbar: TermBar, usage: Usage, save: Save, skills: Skills, ops: Ops, data: Data, hire: Hire, move: Move, agent: AgentMenu, brand: Brand, status: Status, pane: Pane, brandmenu: BrandMenu, lang: LangPicker, branches: Branches, sync: Sync, pr: PrPop, asks: Asks, theme: ThemeMenu };
 
 // Herdr hands a key-bound `hq.<command>` to just one copy of this mod, not necessarily the nav that does the
 // work. So every copy listens and turns the command into a stamped shared request; nav runs it. A second

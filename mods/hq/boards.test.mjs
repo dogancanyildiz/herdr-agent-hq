@@ -10,11 +10,10 @@ import {
   sliceShares,
   cumulativeLayers,
   resetLabel,
-  topTwoCommandsLine,
+  dailySeries,
+  setupGaps,
   weekDayLabels,
   shortProviderName,
-  rateTone,
-  coverageLabel,
   periodWords,
   quotaLabel,
   usageProviders,
@@ -197,18 +196,29 @@ describe("resetLabel", () => {
   });
 });
 
-describe("topTwoCommandsLine", () => {
-  const cmds = [{ cmd: "rtk read", saved: 100 }, { cmd: "rtk lint eslint", saved: 5100 }, { cmd: "rtk grep", saved: 1900 }];
-  it("localizes one, two, and no command savings", () => {
-    assert.equal(topTwoCommandsLine(cmds, trT), "lint ve grep toplam kazancın büyük kısmını getiriyor.");
-    assert.equal(topTwoCommandsLine([{ cmd: "rtk lint", saved: 10 }], trT), "lint toplam kazancın büyük kısmını getiriyor.");
-    assert.equal(topTwoCommandsLine([], trT), "Henüz komut kazancı yok.");
-    assert.equal(topTwoCommandsLine(cmds, enT), "lint and grep account for most of the savings.");
-    assert.equal(topTwoCommandsLine(null, enT), "No command savings yet.");
+describe("dailySeries", () => {
+  const at = new Date(2026, 11, 2, 9).getTime();
+  it("fills quiet days with zero up to today, across a month's end", () => {
+    const days = dailySeries([{ date: "2026-11-29", saved: 5 }, { date: "2026-12-01", saved: 7 }], at);
+    assert.deepEqual(days.map((x) => [x.day.getDate(), x.saved]), [[29, 5], [30, 0], [1, 7], [2, 0]]);
+  });
+  it("keeps the last n days; no data gives no days", () => {
+    assert.deepEqual(dailySeries([{ date: "2026-01-01", saved: 5 }, { date: "2026-12-02", saved: 1 }], at, 3).map((x) => x.saved), [0, 0, 1]);
+    assert.deepEqual([dailySeries([], at), dailySeries(null, at)], [[], []]);
   });
 });
 
-describe("weekDayLabels / shortProviderName / rateTone / coverageLabel", () => {
+describe("setupGaps", () => {
+  it("names partial and missing tools, leaves out agents with none of them", () => {
+    assert.deepEqual(setupGaps([
+      { agent: "Claude Code", rtk: "full", ponytail: "full", ctx: "full" }, { agent: "Cursor", rtk: "full", ponytail: "partial", ctx: "none" },
+      { agent: "opencode", rtk: "none", ponytail: "none", ctx: "none" }, { agent: "Codex", rtk: "full", ponytail: "full", ctx: undefined },
+    ]), [{ agent: "Cursor", missing: [["ponytail", "partial"], ["ctx", "none"]] }]);
+    assert.deepEqual(setupGaps(null), []);
+  });
+});
+
+describe("weekDayLabels / shortProviderName", () => {
   it("returns neutral weekday ids and localizes user-facing labels", () => {
     const thu = new Date(2026, 10, 26, 12, 0, 0);
     assert.deepEqual(weekDayLabels(thu.getTime()).slice(0, 3), ["thu", "fri", "sat"]);
@@ -219,14 +229,5 @@ describe("weekDayLabels / shortProviderName / rateTone / coverageLabel", () => {
     assert.equal(shortProviderName("Claude Code"), "Claude");
     assert.equal(shortProviderName("Codex"), "Codex");
     assert.equal(shortProviderName(""), "");
-    assert.equal(rateTone(99), "green"); assert.equal(rateTone(80), "yellow");
-    assert.equal(rateTone(40), "yellow"); assert.equal(rateTone(30), "peach"); assert.equal(rateTone(10), "peach");
-    assert.equal(coverageLabel("full", trT), "tam");
-    assert.equal(coverageLabel("partial", trT), "kısmi");
-    assert.equal(coverageLabel("none", trT), "yok");
-    assert.equal(coverageLabel("full", enT), "full");
-    assert.equal(coverageLabel("partial", enT), "partial");
-    assert.equal(coverageLabel("none", enT), "none");
-    assert.equal(coverageLabel(null, trT), "—");
   });
 });

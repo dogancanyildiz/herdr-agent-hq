@@ -185,13 +185,13 @@ export const FIXTURES = {
   "hq.ops": {
     at: now,
     machines: [
-      { name: "bu Mac", role: "yerel", online: true, cpu: 31, mem: 58, disk: 64, cpu_series: wave(60, 0.37, 31),
-        facts: [["yük", "2,1"], ["çalışma süresi", "6 gün"], ["ajan", "13"], ["terminal", "14"]], history: Array(48).fill("ok") },
-      { name: "build-01", role: "ssh · bağlı", online: true, cpu: 9, mem: 42, disk: 81, cpu_series: wave(60, 0.23, 9),
-        facts: [["yük", "0,4"], ["çalışma süresi", "41 gün"], ["ajan", "0"], ["herdr-core", "0.1.22"]],
+      { name: "thisComputer", role: "local", online: true, cpu: 31, mem: 58, disk: 64, cpu_series: wave(60, 0.37, 31),
+        facts: [["load", "2,1"], ["uptime", "6d"], ["agents", "13"], ["terminals", "14"]], history: Array(48).fill("ok") },
+      { name: "build-01", role: "sshConnected", online: true, cpu: 9, mem: 42, disk: 81, cpu_series: wave(60, 0.23, 9),
+        facts: [["load", "0,4"], ["uptime", "41d"], ["agents", "0"]],
         history: Array.from({ length: 48 }, (_, i) => ((i >= 30 && i <= 32) || i >= 44 ? "warn" : "ok")) },
     ],
-    alerts: [{ machine: "build-01", level: "warn", text: "disk %81, eşik %80" }],
+    alerts: [{ machine: "build-01", level: "warn", code: "diskThreshold", value: 81, threshold: 80 }],
     jobs: [{ name: "daily-backup", in_hours: 3.25, source: "launchagent" }, { name: "workspace-cleanup", in_hours: 9, source: "cron" }, { name: "system-maintenance.timer", in_hours: 14.5, source: "systemd" }],
   },
 

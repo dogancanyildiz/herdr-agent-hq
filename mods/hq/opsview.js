@@ -1,22 +1,15 @@
 // Pure value shaping for the Ops board.
-export function metricValue(value) {
-  return value == null ? null : Math.max(0, Math.min(100, Number(value) || 0));
+/** The worst thing the 24-hour marks say; null without marks. */
+export function dayVerdict(history) {
+  if (!history?.length) return null;
+  return history.includes("down") ? "outage" : history.includes("warn") ? "warning" : history.includes("gap") ? "gap" : "ok";
 }
 
-export function cpuSegments(values) {
-  const n = values.length;
-  const segments = [];
-  let segment = [];
-  values.forEach((value, i) => {
-    if (value == null) {
-      if (segment.length) segments.push(segment);
-      segment = [];
-    } else {
-      segment.push([n > 1 ? i / (n - 1) : 0, Math.max(0, Math.min(1, value / 100))]);
-    }
-  });
-  if (segment.length) segments.push(segment);
-  return segments;
+/** When a job runs: [i18n key, n]. A job whose last run is unknown only has its interval. */
+export function jobWhen(job) {
+  if (job.in_hours == null) return job.interval_hours >= 1 ? ["ops.everyHours", Math.round(job.interval_hours)] : ["ops.everyMinutes", Math.round(job.interval_hours * 60)];
+  const minutes = Math.max(0, Math.round(job.in_hours * 60));
+  return minutes < 60 ? ["ops.inMinutes", minutes] : ["ops.inHours", Math.round(minutes / 60)];
 }
 
 export function alertMessage(alert, translate) {

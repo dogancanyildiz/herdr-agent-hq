@@ -271,7 +271,7 @@ export default {
     "usage.burnNone": "Son saatte harcama yok.", "usage.perDay": "Gün gün harcama", "usage.token": "token", "usage.where": "Nereye gitti",
     "nav.today": "BUGÜN", "today.waiting": "{n} iş seni bekliyor, en eskisi {name} ({time}).", "today.onlyOrbit": "Orbit'te günü gelen {n} görev var.", "today.none": "Seni bekleyen iş yok.",
     "today.red": "CI kırmızı: {names}.", "today.green": "Bütün CI'lar yeşil ya da sürüyor.", "today.yours": "Seni bekleyenler", "today.oldest": "en eskisi üstte",
-    "today.many": "{n} soru var, sekmede oku", "today.finished": "bitti, sonunda soru var", "today.blocked": "yanıt bekliyor", "today.write": "Yaz",
+    "today.many": "{n} soru var, sekmede oku", "today.finished": "bitti, sonunda soru var", "today.blocked": "yanıt bekliyor", "asks.note.draftAgain": "Yazı kutusunda “{detail}” duruyor. Yalnız öneriyse göndermek için yeniden bas.", "today.write": "Yaz",
     "today.open": "Aç ↗", "today.late": "günü geçti", "today.dueToday": "bugün", "today.orbitAuth": "Orbit anahtarı kabul etmedi. Yeni bir salt okunur anahtar oluştur.",
     "today.orbitFailed": "Orbit okunamadı ({why}).", "today.pipeline": "Yayın hattı", "today.pipelineNote": "yalnız farklı olanlar renkli", "today.loading": "GitHub okunuyor…",
     "today.failed": "GitHub okunamadı ({why}).", "today.noRepos": "Açık projelerin hiçbiri GitHub'da değil.", "today.project": "Proje", "today.ready": "Hazır PR",

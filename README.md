@@ -10,6 +10,7 @@ Herdr Agent HQ is a Herdr desktop app mod and layout for seeing coding agents as
 
 | Screen | What it shows |
 |---|---|
+| Today | The first screen: agents waiting for you (also those that finished with a question) with guarded replies, CI, PRs ready to merge and unreleased commits per project, self-hosted runners, and due Orbit tasks. |
 | Work | Herdr terminals, tabs, panels, files, and changes, with agent role and status in pane headers. The side panel also holds a git history (commit graph, branch and tag labels, right-click actions) and the repository's GitHub issues. |
 | Company | Department columns: the first department in the middle, the others to its left and right; each column is the department's room card with its own decor, then its project cards. A meeting strip runs across the top, the lounge across the bottom; agent terminals are desks. Drag a project card onto another department's column to move it, or onto another card of its own department to reorder; the sidebar shows the same order. |
 | Usage | Claude, Codex, Antigravity, and Copilot quota windows and forecasts, plus tokens and estimated API list-price costs by project, day, and model. |
@@ -51,6 +52,16 @@ use. It is opt-in because Herdr stops adding its own new default shortcuts to a 
 | Voice prompt (ffmpeg `avfoundation` + whisper.cpp) | yes | hidden |
 | Spotify strip (AppleScript) | yes | hidden |
 | Dock badge for blocked agents | yes | where Herdr supports it |
+
+### Orbit tasks (optional, macOS)
+
+Create a read-only key (`tasks:read`) in Orbit and save it in the keychain; the command asks for the key, so it does not end up in your shell history:
+
+```sh
+security add-generic-password -s hq-orbit -a https://<your-orbit>/mcp -w
+```
+
+Agent HQ sends the key only to that address and reads only the task list. To disconnect: `security delete-generic-password -s hq-orbit`.
 
 ## Organisation model
 

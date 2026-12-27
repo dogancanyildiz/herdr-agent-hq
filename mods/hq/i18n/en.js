@@ -202,7 +202,7 @@ export default {
     "usage.burnNone": "Nothing in the last hour.", "usage.perDay": "Spending by day", "usage.token": "tokens", "usage.where": "Where it went",
     "nav.today": "TODAY", "today.waiting": "{n} waiting for you, the oldest is {name} ({time}).", "today.onlyOrbit": "{n} due in Orbit.", "today.none": "Nothing waits for you.",
     "today.red": "CI is red: {names}.", "today.green": "Every CI is green or running.", "today.yours": "Waiting for you", "today.oldest": "oldest first",
-    "today.many": "{n} questions, read them in the tab", "today.finished": "finished with a question", "today.blocked": "waiting for an answer", "today.write": "Write",
+    "today.many": "{n} questions, read them in the tab", "today.finished": "finished with a question", "today.blocked": "waiting for an answer", "asks.note.draftAgain": "The input box shows “{detail}”. If that is only a suggestion, press again to send.", "today.write": "Write",
     "today.open": "Open ↗", "today.late": "overdue", "today.dueToday": "due today", "today.orbitAuth": "Orbit refused the key. Create a new read-only one.",
     "today.orbitFailed": "Orbit could not be read ({why}).", "today.pipeline": "On the way out", "today.pipelineNote": "only what differs is coloured", "today.loading": "Reading GitHub…",
     "today.failed": "GitHub could not be read ({why}).", "today.noRepos": "No open project is on GitHub.", "today.project": "Project", "today.ready": "PR ready",

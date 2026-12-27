@@ -175,6 +175,7 @@ export class Asks {
   }
 
   wants() { return "blocked"; } // the state a card's agent must still be in when a reply goes out
+  overDraft() { return false; } // whether a reply may go out although the input box shows text
   close() { if (this.p.overlay) closeOverlay(this.p.overlay); }
 
   cards() {
@@ -249,7 +250,7 @@ export class Asks {
       if (!unchanged(now?.lines, a)) { this.keep(address, now); this.since[address] = a.since ?? null; return note("changed"); }
       // The menu judged on this fresh read: free text never goes into a menu, even one the card missed.
       if (plan.text != null && now.menu) { this.keep(address, now); return note(now.menu.numbered ? "choice" : "menu", (now.menu.options ?? []).join(", ")); }
-      if (plan.text != null && now.draft) { this.keep(address, now); return note("draft"); }
+      if (plan.text != null && now.draft && !this.overDraft(address, now.draft)) { this.keep(address, now); return note(want === "rest" ? "draftAgain" : "draft", now.draft.slice(0, 80)); }
       // A moved highlight is a different screen too: the key (or the arrow count) was chosen against the old one.
       // shortcut: one hc round trip between this read and the key stays unchecked; hc has no compare-and-press.
       if (plan.key && !sameMenu(now.menu, shownMenu)) { this.keep(address, now); return note("changed"); }
@@ -277,7 +278,7 @@ export class Asks {
         // hc waits (draft_wait, no per-call switch) while a person's draft sits in that terminal. A visible draft
         // was refused above; for one the screen did not show, say so when the send was slow.
         const started = Date.now();
-        const r = await hc(["send", "--force", "--", address, text]).catch(caught);
+        const r = await hc(["send", ...(want === "blocked" ? ["--force"] : []), "--", address, text]).catch(caught);
         if (r?.code !== 0) return failed(r);
         if (Date.now() - started > 3000) { s.set_value(""); return note("late"); }
       }

@@ -28,6 +28,7 @@ test("the question an answer ends with", () => {
   assert.equal(two.count, 2); assert.equal(two.yes, null); assert.equal(two.text, "Yayın günü değişsin mi?");
   assert.equal(q(`⏺ Eskisi mi, yoksa yenisi mi?${BOX()}`).yes, null); assert.equal(q(`⏺ Hangi gün olsun?${BOX()}`).yes, null);
   assert.equal(q(`❯ bitti mi?\n\n⏺ Evet, birleşti.${BOX()}`), null, "your own question");
+  assert.equal(q(`⏺ Bitti.\n\n✻ Worked for 32s · done 13:31\n\n※ recap: soru?\n● full  $49.96  27m 33s   new task?${BOX()}`), null, "a status line");
   assert.equal(q(`⏺ Neden? Çünkü öyle.\n\n  a\n  b\n  c\n  d\n  e\n  Bitti.${BOX()}`), null, "asked and answered higher up");
   assert.equal(q(`⏺ Bak: https://x.y/a?b=1 hazır.${BOX()}`), null); assert.equal(q(null), null);
 });
@@ -49,15 +50,24 @@ test("a finished agent with a question is listed, and yes goes to that agent as 
   const v = await board(), tree = v.render(cx());
   assert.ok(words(tree).includes("Etiketi keseyim mi?"));
   byId(tree, "today-yes-0").handlers.on_click[0]({}, cx()); await flush();
-  assert.deepEqual(hc("send"), [["send", "--force", "--", "t1", "Evet"]]); assert.equal(hc("keys").length, 0);
+  assert.deepEqual(hc("send"), [["send", "--", "t1", "Evet"]]); assert.equal(hc("keys").length, 0);
 });
 
-test("no reply goes out once the agent works again, its screen changed or a person is typing there", async () => {
-  for (const change of [() => { H.agents[0].status = "working"; }, () => { H.screen = `⏺ Silinsin mi?${BOX()}`; }, () => { H.agents[0].since += 1; }, () => { H.screen = ASK.replace("❯ \n", "❯ bekle\n"); }]) {
+test("no reply goes out once the agent works again, or its screen changed", async () => {
+  for (const change of [() => { H.agents[0].status = "working"; }, () => { H.screen = `⏺ Silinsin mi?${BOX()}`; }, () => { H.agents[0].since += 1; }]) {
     const v = await board(), yes = byId(v.render(cx()), "today-yes-0"); change();
     yes.handlers.on_click[0]({}, cx()); await flush();
     assert.equal(hc("send").length, 0, String(change));
   }
+});
+
+test("text in the input box is shown first; the same press again sends", async () => {
+  const v = await board({ screen: ASK.replace("❯ \n", "❯ evet, kes\n") });
+  const yes = async () => { byId(v.render(cx()), "today-yes-0").handlers.on_click[0]({}, cx()); await flush(); };
+  await yes(); assert.equal(hc("send").length, 0); assert.ok(words(v.render(cx())).some((w) => w.includes("“evet, kes”")));
+  H.screen = ASK.replace("❯ \n", "❯ dur\n"); await yes(); assert.equal(hc("send").length, 0, "another text");
+  await yes(); assert.equal(hc("send").length, 0, "the new text is shown first too");
+  await yes(); assert.equal(hc("send").length, 1);
 });
 
 test("who is not listed: no question, a day old, a helper, still working; nothing is read on another screen", async () => {

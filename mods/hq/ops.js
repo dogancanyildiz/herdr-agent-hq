@@ -87,7 +87,7 @@ export default class Ops {
     const machines = d.machines ?? [], facts = data("hq.facts") ?? [], now = live() ? Date.now() : d.at, fresh = measured(d.at, 30e3, now);
     return board(
       headline(d),
-      box({ title: t("ops.machines"), right: fresh.el }, ...(machines.length ? [
+      box({ title: t("ops.machines"), right: fresh.el() }, ...(machines.length ? [
         line({ child: muted(t("ops.machine")) }, { child: muted(t("ops.cpu")) }, { child: muted(t("ops.memory")) }, { child: muted(t("ops.disk")) }, { w: 240, child: muted(t("ops.last24Hours")) }, { w: 50, right: true, child: muted(t("ops.agents")) }),
         ...machines.map((m) => machineRow(m, d.alerts ?? [])),
       ] : [muted(t("ops.noMachines"))])),

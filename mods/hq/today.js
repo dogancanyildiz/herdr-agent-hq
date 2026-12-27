@@ -61,6 +61,15 @@ export default class Today extends Asks {
   close() {}
   wants(address) { return this.kinds?.get(address) ?? "blocked"; }
 
+  // A finished Claude Code shows its suggested next prompt in the box, and hc read cannot tell it from typed text.
+  // So the first press says what stands there, and a second one on the same text sends.
+  overDraft(address, draft) {
+    if (this.wants(address) !== "rest") return false;
+    const again = this.shownDraft?.address === address && this.shownDraft.draft === draft;
+    this.shownDraft = again ? null : { address, draft };
+    return again;
+  }
+
   cards() {
     const list = demo() ? FIXTURES["hq.demoOrg"].agents : orgSources().agents;
     const rest = this.finished(list).filter((a) => this.asked.get(a.address)?.since === (a.since ?? null) && this.asked.get(a.address).q);
@@ -143,9 +152,9 @@ export default class Today extends Asks {
     return board(
       says(!n ? t("today.none") : cards.length ? t("today.waiting", { n, name: cards[0].space, time: span(cards[0].waitMs) }) : t("today.onlyOrbit", { n }), sub),
       (n > 0 || orbit?.error) && box({ title: t("today.yours"), right: t("today.oldest") }, ...cards.map((c, i) => this.waitingRow(c, i)), ...due.map((x, i) => this.orbitRow(x, i, dayKey(now))),
-        orbit?.error && muted(t(orbit.error === "auth" ? "today.orbitAuth" : "today.orbitFailed", { why: orbit.error })), !orbit?.error && due.length > 0 && measured(orbit.at, ORBIT_EVERY, now).stale && measured(orbit.at, ORBIT_EVERY, now).el),
+        orbit?.error && muted(t(orbit.error === "auth" ? "today.orbitAuth" : "today.orbitFailed", { why: orbit.error })), !orbit?.error && due.length > 0 && measured(orbit.at, ORBIT_EVERY, now).stale && measured(orbit.at, ORBIT_EVERY, now).el()),
       beside([2, 1],
-        box({ title: t("today.pipeline"), note: t("today.pipelineNote"), right: fresh.el }, ...(!today ? [muted(t("today.loading"))] : today.error ? [muted(t("today.failed", { why: today.error }))] : !rows.length ? [muted(t("today.noRepos"))] : [
+        box({ title: t("today.pipeline"), note: t("today.pipelineNote"), right: fresh.el() }, ...(!today ? [muted(t("today.loading"))] : today.error ? [muted(t("today.failed", { why: today.error }))] : !rows.length ? [muted(t("today.noRepos"))] : [
           line({ child: muted(t("today.project")) }, { child: muted("CI") }, { w: 90, child: muted(t("today.ready")) }, { w: 170, right: true, child: muted(t("today.live")) }),
           ...rows.map((r, i) => line({ child: div().id(`today-repo-${i}`).cursor_pointer().on_click(() => { if (!demo()) openUrl(r.url); }).child(strong(r.name)) },
             { child: r.error ? muted(t("today.unread")) : !r.ci ? muted("–") : div().truncate().text_color(tone({ fail: P.red, run: P.yellow }[r.ci.state] ?? P.mut)).child(t(`today.ci.${r.ci.state}`) + (r.ci.check ? ` · ${r.ci.check}` : "")) },
@@ -153,7 +162,7 @@ export default class Today extends Asks {
             { w: 170, right: true, child: r.behind == null ? muted(t("today.noRelease")) : r.behind ? div().child(t("today.behind", { n: r.behind })) : muted(t("today.current")) })),
         ])),
         v_flex().gap(16)
-          .when(Boolean(today?.runners?.length), (el) => el.child(box({ title: t("today.runners"), right: fresh.el }, ...today.runners.flatMap((m) => {
+          .when(Boolean(today?.runners?.length), (el) => el.child(box({ title: t("today.runners"), right: fresh.el() }, ...today.runners.flatMap((m) => {
             const q = queueState(m, now);
             return [...m.list.map((r) => line({ child: v_flex().child(div().truncate().child(strong(r.name))).child(muted(m.repo)) }, { w: 90, right: true, child: r.state === "busy" ? div().text_color(tone(P.blue)).child(t("today.runner.busy")) : muted(t(`today.runner.${r.state}`)) })),
               q && line({ child: div().text_color(tone(q.tone)).child(t(q.key, { n: q.n, time: span(q.ms), name: m.repo })) })].filter(Boolean);

@@ -12,9 +12,12 @@ export function closingQuestion(raw) {
   let src = String(raw ?? "").replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "").replace(/\r/g, "").split("\n");
   // The input box may hold text (a suggested or half-typed prompt): it is not part of the message.
   for (let i = src.length - 1; i > 0; i -= 1) {
-    if (INPUT.test(src[i]) && src[i - 1].trim() && RULE.test(src[i - 1])) { if (src.slice(i + 1).filter((l) => l.trim() && !RULE.test(l)).length <= 6) src = src.slice(0, i); break; }
+    if (INPUT.test(src[i]) && src[i - 1].trim() && RULE.test(src[i - 1])) { if (src.slice(i + 1).filter((l) => l.trim() && !RULE.test(l)).length <= 12) src = src.slice(0, i); break; }
   }
-  let lines = cleanAsk(src.join("\n"), Infinity).filter((l) => !TIMER.test(l));
+  let lines = cleanAsk(src.join("\n"), Infinity);
+  // Under the timer come a recap and the person's status line ("● full … new task?"): not the answer.
+  const end = lines.findLastIndex((l) => TIMER.test(l));
+  if (end >= 0 && !lines.slice(end).some((l) => /^\s*⏺\s/.test(l))) lines = lines.slice(0, end);
   const own = lines.findLastIndex((l) => INPUT.test(l) && l.trim().length > 1); // what the person typed before this answer
   lines = lines.slice(own + 1);
   const start = lines.findLastIndex((l) => /^\s*[⏺●]\s/.test(l));

@@ -118,5 +118,5 @@ test("server facts: broken files are nothing, an old good result is stale, a fai
   const [f] = parseFacts('{"items":[{"name":"db","kind":"backup","ok":true,"at":"2026-12-27T00:00:00Z"}]}'), H1 = 3600e3;
   assert.deepEqual([f.at + H1, f.at + 27 * H1].map((now) => factState(f, now)), ["ok", "stale"]);
   assert.equal(factState({ ...f, ok: false }, f.at + 99 * H1), "bad");
-  assert.equal(factState({ ...f, expires: f.at + 5 * 24 * H1 }, f.at), "soon"); assert.equal(factState({ ...f, expires: f.at }, f.at + 1), "bad");
+  assert.deepEqual([20, 22].map((d) => factState({ ...f, expires: f.at + d * 24 * H1 }, f.at)), ["soon", "ok"]); assert.equal(factState({ ...f, expires: f.at }, f.at + 1), "bad");
 });

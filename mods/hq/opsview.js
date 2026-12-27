@@ -28,9 +28,9 @@ export function parseFacts(text) {
   return (Array.isArray(raw?.items) ? raw.items : []).filter((x) => x && typeof x.name === "string" && time(x.at) != null).slice(0, 30)
     .map((x) => ({ name: x.name.slice(0, 60), kind: ["backup", "cert"].includes(x.kind) ? x.kind : "other", ok: x.ok === true, at: time(x.at), expires: time(x.expires), note: typeof x.note === "string" ? x.note.slice(0, 120) : null, fresh_h: x.fresh_h > 0 ? Number(x.fresh_h) : 26 }));
 }
-// "stale" wins over "ok": an old good result says nothing about now. A certificate warns two weeks ahead.
+// "stale" wins over "ok": an old good result says nothing about now. A certificate warns three weeks ahead: automatic renewal usually comes 30 days before the end.
 export function factState(f, now) {
   if (!f.ok || (f.expires != null && f.expires <= now)) return "bad";
   if (now - f.at > f.fresh_h * 3600e3) return "stale";
-  return f.expires != null && f.expires - now < 14 * 864e5 ? "soon" : "ok";
+  return f.expires != null && f.expires - now < 21 * 864e5 ? "soon" : "ok";
 }

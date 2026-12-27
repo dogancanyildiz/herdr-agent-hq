@@ -281,6 +281,6 @@ export default {
     "today.queue": "{n} iş {time} sırada", "today.queueOff": "{n} iş {time} sırada, koşucu kapalı", "today.queueStuck": "{n} iş {time} sırada, boştaki koşucu almıyor", "today.since": "Dünden bugüne",
     "today.day": "son 24 saat", "today.merged": "Birleşen PR", "today.releases": "Kesilen sürüm", "today.waited": "Seni bekleme, bugün",
     "measured.now": "şimdi okundu", "measured.ago": "{time} önce", "measured.stale": "bayat, {time} önce", "facts.title": "Yedekler ve sertifikalar",
-    "facts.ok": "sorunsuz", "facts.bad": "başarısız", "facts.days": "{n} gün kaldı",
+    "facts.backupOk": "son yedek işi hatasız bitti", "facts.ok": "sorunsuz", "facts.bad": "başarısız", "facts.days": "{n} gün kaldı",
   }
 };

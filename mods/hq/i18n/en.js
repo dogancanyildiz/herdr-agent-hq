@@ -212,6 +212,6 @@ export default {
     "today.queue": "{n} queued for {time}", "today.queueOff": "{n} queued for {time}, the runner is off", "today.queueStuck": "{n} queued for {time}, a free runner does not take it", "today.since": "Since yesterday",
     "today.day": "last 24 hours", "today.merged": "PRs merged", "today.releases": "Releases", "today.waited": "Waited for you, today",
     "measured.now": "just read", "measured.ago": "{time} ago", "measured.stale": "stale, {time} old", "facts.title": "Backups and certificates",
-    "facts.ok": "fine", "facts.bad": "failed", "facts.days": "{n} days left",
+    "facts.backupOk": "the last job ended without an error", "facts.ok": "fine", "facts.bad": "failed", "facts.days": "{n} days left",
   }
 };

@@ -76,7 +76,7 @@ function factRows(facts, now) {
   const ink = { bad: P.red, stale: P.yellow, soon: P.yellow, ok: P.mut };
   return facts.map((f) => ({ ...f, state: factState(f, now) })).sort((a, b) => FACT_ORDER.indexOf(a.state) - FACT_ORDER.indexOf(b.state)).map((f) => line(
     { child: strong(f.name) },
-    { child: div().truncate().text_color(ink[f.state]).child([f.state === "bad" ? t("facts.bad") : f.expires != null ? t("facts.days", { n: Math.floor((f.expires - now) / 864e5) }) : t("facts.ok"), f.note].filter(Boolean).join(" · ")) },
+    { child: div().truncate().text_color(ink[f.state]).child([f.state === "bad" ? t("facts.bad") : f.expires != null ? t("facts.days", { n: Math.floor((f.expires - now) / 864e5) }) : t(f.kind === "backup" ? "facts.backupOk" : "facts.ok"), f.note].filter(Boolean).join(" · ")) },
     { w: 190, right: true, child: div().text_color(f.state === "stale" ? P.yellow : P.mut).child(t(f.state === "stale" ? "measured.stale" : "measured.ago", { time: span(now - f.at) })) }));
 }
 

@@ -123,3 +123,25 @@ test("Data.collectOps leaves jobs uncollected until the first successful collect
   await collect.call({ runOpsLocal: async () => ({}), mergeMachine() {}, publish: (_key, v) => { value = v; } });
   assert.equal(Object.hasOwn(value, "jobs"), false);
 });
+
+test("the projects read waits for its half hour on a window show, unless it has found nothing yet", () => {
+  const body = source.slice(source.indexOf("  enqueue(job, cx) {") + 20, source.indexOf("\n  }\n\n  pump("));
+  const queued = (value, age) => {
+    const ctx = { queue: [], lastOkAt: { "hq.projects": Date.now() - age }, pump() {} };
+    fn(["shared", "updateDue"], "job, cx", body)((key) => (key === "hq.projects" ? value : null), (at, now, gap) => now - at >= gap).call(ctx, { key: "projects", every: 30 * 60e3 }, null);
+    return ctx.queue.length;
+  };
+  const full = { projects: [{}] };
+  assert.deepEqual([queued(full, 60e3), queued(full, 31 * 60e3), queued({ projects: [] }, 60e3), queued(null, 60e3)], [0, 1, 1, 1]);
+});
+
+test("waits are sampled for local spaces only, and not in demo mode", () => {
+  const body = method("sampleWaits", "publish"), writes = [];
+  const run = (demo) => fn(["shared", "setShared", "localSpaces", "agents", "recordWaits"], "", body)(
+    (key) => (key === "hq.demo" ? demo : { at: 1 }), (k, v) => writes.push([k, v]), () => [{ id: "s1" }],
+    () => [{ address: "a", space: "s1" }, { address: "b", space: "far" }], (prev, list) => ({ prev, list })).call({});
+  run(true);
+  assert.deepEqual(writes, []);
+  run(false);
+  assert.deepEqual(writes, [["hq.waits", { prev: { at: 1 }, list: [{ address: "a", space: "s1" }] }]]);
+});

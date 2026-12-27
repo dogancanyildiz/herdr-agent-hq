@@ -142,7 +142,7 @@ const place = (c) => { c.keep(); return H.shared["hq.canvas"]; };
 test("a machine that comes online while another screen is up loses no places", () => {
   world();
   H.machines = [{ name: null, layout: "ready" }, { name: "vps", layout: "loading" }];
-  H.shared["hq.canvas"] = { frames: { "space:vps/s1": { x: 900, y: 0 } }, cards: { "vps/t1": { x: 20, y: 60, f: "space:vps/s1" } }, view: null };
+  H.shared["hq.canvas"] = { size: "m", frames: { "space:vps/s1": { x: 900, y: 0 } }, cards: { "vps/t1": { x: 20, y: 60, f: "space:vps/s1" } }, view: null };
   const { c } = make(); place(c);
   screen("workview"); H.machines = [{ name: null, layout: "ready" }, { name: "vps", layout: "ready" }];
   const kept = place(c);
@@ -154,7 +154,7 @@ test("a machine that comes online while another screen is up loses no places", (
 test("nothing is forgotten before the local layout has loaded; a closed terminal is, once it has", () => {
   world();
   H.machines = [{ name: null, layout: "loading" }];
-  H.shared["hq.canvas"] = { frames: {}, cards: { gone: { x: 1, y: 1 } }, view: null };
+  H.shared["hq.canvas"] = { size: "m", frames: {}, cards: { gone: { x: 1, y: 1 } }, view: null };
   const { c } = make(); assert.ok(place(c).cards.gone);
   H.machines = [{ name: null, layout: "ready" }]; c.render(cx());
   assert.equal(place(c).cards.gone, undefined);
@@ -162,7 +162,7 @@ test("nothing is forgotten before the local layout has loaded; a closed terminal
 
 test("leaving sample mode keeps the real places and the real view", () => {
   world();
-  const real = { frames: { "space:sk": { x: 50, y: 50 } }, cards: { a1: { x: 14, y: 48, f: "space:sk" } }, view: { x: 5, y: 6, z: 0.7 } };
+  const real = { size: "m", frames: { "space:sk": { x: 50, y: 50 } }, cards: { a1: { x: 14, y: 48, f: "space:sk" } }, view: { x: 5, y: 6, z: 0.7 } };
   H.shared["hq.canvas"] = real; H.shared["hq.demo"] = true;
   const { c } = make(); c.keep(); c.look({ x: 1, y: 1, z: 1 }, cx());
   H.shared["hq.demo"] = false; c.movedAt = 1;
@@ -224,7 +224,7 @@ const step = (c) => { c.render(cx()); c.keep(); return H.shared["hq.canvas"]; };
 
 test("a card that leaves its project for a moment comes back to its own place", () => {
   world(); H.machines = [{ name: null, layout: "ready" }];
-  H.shared["hq.canvas"] = { frames: {}, cards: { a1: { x: 700, y: 700, f: "space:sp" } }, view: null };
+  H.shared["hq.canvas"] = { size: "m", frames: {}, cards: { a1: { x: 700, y: 700, f: "space:sp" } }, view: null };
   H.terminals[0].labels = { "org.project": "pafa" };
   const { c } = make(); const here = { ...step(c).cards.a1 };
   H.terminals[0].labels = {}; assert.equal(step(c).cards.a1.f, "space:sk");
@@ -252,7 +252,7 @@ test("a plain terminal stays in its own project when the agent beside it is labe
 });
 
 test("a drag begun in sample mode never writes over the real places", () => {
-  world(); const real = { frames: { "space:sk": { x: 50, y: 50 } }, cards: { a1: { x: 14, y: 48, f: "space:sk" } }, view: null };
+  world(); const real = { size: "m", frames: { "space:sk": { x: 50, y: 50 } }, cards: { a1: { x: 14, y: 48, f: "space:sk" } }, view: null };
   H.shared["hq.canvas"] = real; H.shared["hq.demo"] = true;
   const { c, tree } = make(), drop = drag(c, tree, `frame-${c.out.frames[0].id}`, 60, 60);
   H.shared["hq.demo"] = false; drop();
@@ -261,7 +261,7 @@ test("a drag begun in sample mode never writes over the real places", () => {
 
 test("an empty department's frame keeps its place", () => {
   world(); H.machines = [{ name: null, layout: "ready" }]; H.terminals[0].labels = { "org.dept": "development" };
-  H.shared["hq.canvas"] = { frames: { "dept:development": { x: 900, y: 900 } }, cards: {}, view: null };
+  H.shared["hq.canvas"] = { size: "m", frames: { "dept:development": { x: 900, y: 900 } }, cards: {}, view: null };
   const { c } = make(); step(c);
   const a = H.agents.shift(); step(c); H.agents.unshift(a);
   assert.deepEqual(step(c).frames["dept:development"], { x: 900, y: 900 });
@@ -279,4 +279,29 @@ test("the view a person settled on is saved and comes back", () => {
   world(); const { c } = make(); c.look({ x: 5, y: 6, z: 0.7 }, cx()); c.movedAt = 1; c.keep();
   assert.deepEqual(H.shared["hq.canvas"].view, { x: 5, y: 6, z: 0.7 });
   assert.deepEqual(make().c.view, { x: 5, y: 6, z: 0.7 });
+});
+
+test("a card's corner sizes it, its neighbours keep their distance, and the size stays with the card", () => {
+  world();
+  const { c, tree } = make(), a = c.out.cards.find((k) => k.address === "a1"), z = c.view.z;
+  const mates = c.out.cards.filter((k) => k.frame === a.frame && k !== a);
+  drag(c, tree, "card-size-a1", 100 * z, 50 * z)(); c.render(cx()); c.keep(); c.render(cx());
+  const b = c.out.cards.find((k) => k.address === "a1");
+  assert.ok(Math.abs(b.w - a.w - 100) < 0.01 && Math.abs(b.h - a.h - 50) < 0.01); assert.equal(b.x, a.x);
+  for (const m of mates) { const n = c.out.cards.find((k) => k.address === m.address); assert.ok(n.x >= b.x + b.w || n.x + n.w <= b.x || n.y >= b.y + b.h || n.y + n.h <= b.y, m.address); }
+  assert.equal(calls("run").length, 0, "no click");
+  c.nextSize(cx()); c.render(cx()); assert.equal(c.out.cards.find((k) => k.address === "a1").w, b.w);
+});
+
+test("the size button goes round, keeps the zoom and ends where it began", () => {
+  world();
+  const { c } = make(), first = JSON.stringify(c.out.cards.map((k) => [Math.round(k.x), Math.round(k.y), k.w])), z = c.view.z, seen = [];
+  for (let i = 0; i < 3; i += 1) { byId(c.render(cx()), "canvas-size").handlers.on_click[0]({}, cx()); c.render(cx()); seen.push(H.shared["hq.canvas"].size); assert.equal(c.view.z, z); }
+  assert.deepEqual(seen, ["l", "s", "m"]); assert.equal(JSON.stringify(c.out.cards.map((k) => [Math.round(k.x), Math.round(k.y), k.w])), first);
+});
+
+test("places from before sizes are spread once, and the view shows all again", () => {
+  world(); H.shared["hq.canvas"] = { frames: { "space:sk": { x: 310, y: 184, m: true } }, cards: {}, view: { x: 1, y: 1, z: 1 } };
+  make(); const once = H.shared["hq.canvas"]; assert.equal(once.size, "m"); assert.equal(once.view, null);
+  assert.ok(Math.abs(once.frames["space:sk"].x - 380) < 0.01 && once.frames["space:sk"].m); make(); assert.equal(H.shared["hq.canvas"], once);
 });

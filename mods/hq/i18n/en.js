@@ -161,7 +161,7 @@ export default {
     "floor.meeting": "Meeting",
     "ops.machineCount": "{n} machines",
     "nav.canvas": "CANVAS", "canvas.hireTitle": "Open here", "canvas.terminal": "Terminal", "canvas.goToTab": "Go to tab", "canvas.unreadable": "could not be read",
-    "canvas.waiting": "Waiting for you {n}", "canvas.fit": "Fit", "canvas.tidy": "Tidy", "canvas.sure": "Are you sure?", "canvas.demoText": "Sample output",
+    "canvas.waiting": "Waiting for you {n}", "canvas.size.s": "Cards: small", "canvas.size.m": "Cards: medium", "canvas.size.l": "Cards: large", "canvas.fit": "Fit", "canvas.tidy": "Tidy", "canvas.sure": "Are you sure?", "canvas.demoText": "Sample output",
     "theme.light": "light", "theme.dark": "dark", "theme.system": "Follow the Mac", "theme.menu": "Themes",
     "theme.toLight": "Switch to light", "theme.toDark": "Switch to dark",
     "theme.ice": "Ice", "theme.paper": "Paper", "theme.white": "White", "theme.night": "Night", "theme.macchiato": "Macchiato", "theme.emerald": "Emerald",

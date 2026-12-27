@@ -1,22 +1,26 @@
 // Where everything sits on the canvas. Pure: no Herdr, no gpui. World units are logical px at 100%.
-//   store: { frames: { [frameId]: {x,y,m?} }, cards: { [address]: {x,y,f,old?} }, view: {x,y,z} | null }  (shared "hq.canvas")
+//   store: { size: "s"|"m"|"l", frames: { [frameId]: {x,y,m?} }, cards: { [address]: {x,y,f,old?,w?,h?} }, view: {x,y,z} | null }  (shared "hq.canvas")
+// `size` is every card's size; `w` and `h` are the one a person dragged that card to.
 // A card's place is relative to its frame's saved origin, so dragging a frame carries its cards. `f` is that
 // frame: in another project the place means nothing and the card is laid out afresh. `old` is its place in the
 // frame it was in before: a card can change projects for a moment (its machine drops, its agent restarts).
 // `m`: a person placed that frame; the others make room when one beside them grows.
 
-export const CARD = { w: 310, h: 184 };
+// `text`: the terminal lines' font size. Neighbours stay under 1.58 apart in height: resize() then keeps frames apart.
+export const SIZES = { s: { w: 320, h: 230, text: 11 }, m: { w: 380, h: 290, text: 12 }, l: { w: 500, h: 360, text: 14 } };
+const V04 = { w: 310, h: 184 }; // the only size before `size` was kept
+const MIN = { w: 240, h: 140 }, MAX = { w: 1200, h: 1000 };
 export const HEAD = 34; // frame title row
 const PAD = 14, GAP = 14, FRAME_GAP = 36, ASPECT = 2.4;
 const MIN_Z = 0.15, MAX_Z = 2;
 
 const isObj = (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v);
 const point = (p) => isObj(p) && Number.isFinite(p.x) && Number.isFinite(p.y);
-const points = (o) => Object.fromEntries(Object.entries(isObj(o) ? o : {}).filter(([, p]) => point(p)).map(([k, p]) => [k, { x: p.x, y: p.y, ...(typeof p.f === "string" && { f: p.f }), ...(p.m === true && { m: true }), ...(point(p.old) && typeof p.old.f === "string" && { old: { x: p.old.x, y: p.old.y, f: p.old.f } }) }]));
+const points = (o) => Object.fromEntries(Object.entries(isObj(o) ? o : {}).filter(([, p]) => point(p)).map(([k, p]) => [k, { x: p.x, y: p.y, ...(typeof p.f === "string" && { f: p.f }), ...(p.m === true && { m: true }), ...(p.w >= MIN.w && p.w <= MAX.w && p.h >= MIN.h && p.h <= MAX.h && { w: p.w, h: p.h }), ...(point(p.old) && typeof p.old.f === "string" && { old: { x: p.old.x, y: p.old.y, f: p.old.f } }) }]));
 
 export function parseStore(raw) {
   const s = isObj(raw) ? raw : {}, v = s.view;
-  return { frames: points(s.frames), cards: points(s.cards), view: point(v) && v.z >= MIN_Z && v.z <= MAX_Z ? { x: v.x, y: v.y, z: v.z } : null };
+  return { size: Object.hasOwn(SIZES, s.size ?? "") ? s.size : "m", frames: points(s.frames), cards: points(s.cards), view: point(v) && v.z >= MIN_Z && v.z <= MAX_Z ? { x: v.x, y: v.y, z: v.z } : null };
 }
 
 const overlaps = (a, b, gap) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
@@ -39,15 +43,16 @@ export function bounds(boxes) {
 
 // One frame around its own origin: its cards (relative) and the box that wraps them.
 function inner(frame, store) {
+  const base = SIZES[store.size], sizeOf = (c) => { const p = store.cards[c.address]; return { w: p?.w ?? base.w, h: p?.h ?? base.h }; };
   const placed = [], cols = Math.max(1, Math.ceil(Math.sqrt(frame.cards.length)));
   const saved = (c) => { const p = store.cards[c.address], own = p && [p, p.old].find((q) => q && (q.f ?? frame.id) === frame.id); return own ? { x: own.x, y: own.y } : null; };
-  for (const c of frame.cards.filter(saved)) placed.push({ address: c.address, ...saved(c), ...CARD });
+  for (const c of frame.cards.filter(saved)) placed.push({ address: c.address, ...saved(c), ...sizeOf(c) });
   for (const c of frame.cards.filter((c) => !saved(c)))
-    placed.push({ address: c.address, ...freeSpot(CARD, placed, GAP, cols * (CARD.w + GAP), { x: PAD, y: HEAD + PAD }), ...CARD });
-  const slot = { x: PAD, y: HEAD + PAD, w: CARD.w, h: frame.cards.length ? 0 : CARD.h / 2 };
+    placed.push({ address: c.address, ...freeSpot(sizeOf(c), placed, GAP, cols * (base.w + GAP), { x: PAD, y: HEAD + PAD }), ...sizeOf(c) });
+  const slot = { x: PAD, y: HEAD + PAD, w: base.w, h: frame.cards.length ? 0 : base.h / 2 };
   const b = bounds(placed.length ? placed : [slot]);
   const x = Math.min(0, b.x - PAD), y = Math.min(0, b.y - PAD - HEAD);
-  return { placed, box: { x, y, w: Math.max(b.x + b.w + PAD, CARD.w + 2 * PAD) - x, h: b.y + b.h + PAD - y } };
+  return { placed, box: { x, y, w: Math.max(b.x + b.w + PAD, (placed.length ? 0 : base.w) + 2 * PAD) - x, h: b.y + b.h + PAD - y } };
 }
 
 // `still`: leave overlapping frames where they are (a drag is under way).
@@ -69,7 +74,7 @@ export function layout(frames, store, still = false) {
   return {
     // ox/oy: the origin the store keeps (the box can start before it when a card was dragged out).
     frames: items.map((it) => ({ id: it.id, ox: it.at.x, oy: it.at.y, ...boxAt(it, it.at) })),
-    cards: items.flatMap((it) => it.placed.map((c) => ({ address: c.address, frame: it.id, x: it.at.x + c.x, y: it.at.y + c.y }))),
+    cards: items.flatMap((it) => it.placed.map((c) => ({ address: c.address, frame: it.id, x: it.at.x + c.x, y: it.at.y + c.y, w: c.w, h: c.h }))),
   };
 }
 
@@ -85,8 +90,37 @@ export function fit(box, w, h, max = 1, pad = 40) {
   return { x: w / 2 - (box.x + box.w / 2) * z, y: h / 2 - (box.y + box.h / 2) * z, z };
 }
 
-// "Tidy": forget every place; layout() then lays all of it out afresh.
-export const tidy = () => parseStore(null);
+// "Tidy": forget every place and dragged size; layout() then lays all of it out afresh.
+export const tidy = (store) => parseStore({ size: store?.size });
+
+// Every place spread or drawn together with the cards' size, so an arrangement a person made stays the same one.
+function scaled(store, from, size) {
+  const to = SIZES[size], kx = to.w / from.w, ky = to.h / from.h;
+  const inFrame = (p) => ({ ...p, x: PAD + (p.x - PAD) * kx, y: HEAD + PAD + (p.y - HEAD - PAD) * ky, ...(p.old && { old: inFrame(p.old) }) });
+  const each = (o, fn) => Object.fromEntries(Object.entries(o).map(([k, p]) => [k, fn(p)]));
+  return { ...store, size, frames: each(store.frames, (p) => ({ ...p, x: p.x * kx, y: p.y * ky })), cards: each(store.cards, inFrame) };
+}
+/** All cards in another size. The zoom stays, so bigger is bigger on screen; the middle of the view stays put. */
+export function resizeAll(store, size, view, w, h) {
+  const from = SIZES[store.size], next = scaled(store, from, size), kx = SIZES[size].w / from.w, ky = SIZES[size].h / from.h;
+  return { ...next, view: { z: view.z, x: w / 2 - (w / 2 - view.x) * kx, y: h / 2 - (h / 2 - view.y) * ky } };
+}
+/** A store written before sizes were kept, once: its places at today's size, and a view that shows all. */
+export const upgraded = (raw) => (isObj(raw) && !Object.hasOwn(SIZES, raw.size ?? "") ? { ...scaled(parseStore(raw), V04, "m"), view: null } : null);
+
+/** One card dragged to w x h. The cards right of it and below it in its frame keep their distance. */
+export function resizeCard(store, cards, address, w, h) {
+  const me = cards.find((c) => c.address === address), next = { ...store.cards };
+  const to = { w: Math.min(MAX.w, Math.max(MIN.w, w)), h: Math.min(MAX.h, Math.max(MIN.h, h)) }, dw = to.w - me.w, dh = to.h - me.h;
+  const wide = Math.max(to.w, me.w), high = Math.max(to.h, me.h);
+  for (const c of cards.filter((c) => c.frame === me.frame && c !== me)) {
+    const p = next[c.address];
+    if (c.x >= me.x + me.w && c.y < me.y + high && c.y + c.h > me.y) next[c.address] = { ...p, x: p.x + dw };
+    else if (c.y >= me.y + me.h && c.x < me.x + wide && c.x + c.w > me.x) next[c.address] = { ...p, y: p.y + dh };
+  }
+  next[address] = { ...next[address], ...to };
+  return { ...store, cards: next };
+}
 
 // Forget closed terminals and gone frames. An unreachable machine's terminals look closed but are not, and its
 // spaces cannot be told from deleted ones, so while a machine is offline its cards and every frame are kept.
@@ -108,6 +142,6 @@ export function pinned(store, out) {
   return {
     ...store,
     frames: { ...store.frames, ...Object.fromEntries(at) },
-    cards: { ...store.cards, ...Object.fromEntries(out.cards.map((c) => [c.address, { x: c.x - at.get(c.frame).x, y: c.y - at.get(c.frame).y, f: c.frame, ...(before(c) && { old: before(c) }) }])) },
+    cards: { ...store.cards, ...Object.fromEntries(out.cards.map((c) => [c.address, { x: c.x - at.get(c.frame).x, y: c.y - at.get(c.frame).y, f: c.frame, ...(store.cards[c.address]?.w && { w: c.w, h: c.h }), ...(before(c) && { old: before(c) }) }])) },
   };
 }

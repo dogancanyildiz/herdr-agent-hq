@@ -230,7 +230,7 @@ export default {
     "floor.meeting": "Toplantı",
     "ops.machineCount": "{n} makine",
     "nav.canvas": "CANVAS", "canvas.hireTitle": "Burada aç", "canvas.terminal": "Terminal", "canvas.goToTab": "Sekmeye git", "canvas.unreadable": "okunamadı",
-    "canvas.waiting": "Seni bekliyor {n}", "canvas.fit": "Sığdır", "canvas.tidy": "Düzenle", "canvas.sure": "Emin misin?", "canvas.demoText": "Örnek çıktı",
+    "canvas.waiting": "Seni bekliyor {n}", "canvas.size.s": "Kart: küçük", "canvas.size.m": "Kart: orta", "canvas.size.l": "Kart: büyük", "canvas.fit": "Sığdır", "canvas.tidy": "Düzenle", "canvas.sure": "Emin misin?", "canvas.demoText": "Örnek çıktı",
     "theme.light": "açık", "theme.dark": "koyu", "theme.system": "Mac'i izle", "theme.menu": "Temalar",
     "theme.toLight": "Açık temaya geç", "theme.toDark": "Koyu temaya geç",
     "theme.ice": "Buz", "theme.paper": "Kağıt", "theme.white": "Beyaz", "theme.night": "Gece", "theme.macchiato": "Macchiato", "theme.emerald": "Marka",

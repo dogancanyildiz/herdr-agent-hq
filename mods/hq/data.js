@@ -3,8 +3,10 @@ import { div } from "gpui-kit";
 import { t } from "./i18n/index.js";
 import { SAMPLE_MS, recordWaits } from "./waits.js";
 import {
-  appHome, checking, exec, machines, readTextFile, setShared, shared, spaces, agents, terminals, panes, window,
+  appHome, checking, exec, machines, notify, readTextFile, setShared, shared, spaces, agents, terminals, panes, window,
 } from "herdr";
+import { logQuota, parseCredits, parseLog, sweepCredits } from "./limits.js";
+import { dateText, providerName } from "./usage.js";
 
 const OPS_KEY = "hq.ops.hist";
 const LAST_OK_KEY = "hq.lastOkAt";
@@ -317,6 +319,16 @@ export default class Data {
     });
   }
 
+  // The limits' history and the banked resets: early resets seen, credits lapsed, one warning before that.
+  trackLimits(quota) {
+    if (shared("hq.demo") === true) return;
+    const log = parseLog(shared("hq.quotaLog")), credits = parseCredits(shared("hq.resetCredits"));
+    const next = sweepCredits(credits, logQuota(log, quota), Date.now());
+    if (next.log !== log) setShared("hq.quotaLog", next.log);
+    if (next.credits !== credits) setShared("hq.resetCredits", next.credits);
+    if (next.warn.length) notify({ title: t("credits.soon"), body: next.warn.map((c) => `${providerName(c.provider)}: ${t("credits.until", { date: dateText(c.expires), n: Math.ceil((c.expires - Date.now()) / 864e5) })}`).join("\n"), level: "warning" });
+  }
+
   helper(name) {
     return `${appHome()}/mods/hq/helpers/${name}`;
   }
@@ -334,6 +346,7 @@ export default class Data {
       return;
     }
     this.publish(`hq.${job.key}`, data);
+    if (job.key === "quota") this.trackLimits(data);
     if (job.key === "update") setShared("hq.updateAt", Date.now());
   }
 

@@ -2,6 +2,7 @@
 """Token + cost from local Claude/Codex session logs. Incremental via ~/.cache/hq/."""
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import os
@@ -99,6 +100,23 @@ def find_git_root(cwd: str | None) -> str | None:
     return found
 
 
+@functools.cache
+def canonical_root(folder: str | None) -> str | None:
+    """The main repository of a folder: every worktree of it gives the same path."""
+    root = find_git_root(folder)
+    dot = os.path.join(root, ".git") if root else ""
+    if not root or os.path.isdir(dot):
+        return root
+    try:
+        with open(dot, encoding="utf-8") as f:
+            gitdir = os.path.join(root, f.read().split("gitdir:", 1)[1].strip())
+        with open(os.path.join(gitdir, "commondir"), encoding="utf-8") as f:
+            common = os.path.realpath(os.path.join(gitdir, f.read().strip()))
+    except (OSError, IndexError):
+        return root  # a submodule has no commondir: it is its own project
+    return os.path.dirname(common) if os.path.basename(common) == ".git" else common
+
+
 def _under(path: str, root: str) -> bool:
     p = os.path.realpath(path.rstrip("/") or "/").lower()
     r = os.path.realpath(root.rstrip("/") or "/").lower()
@@ -121,7 +139,12 @@ def match_project(cwd: str | None, spaces: list[dict]) -> str:
             folder = s.get("folder")
             if folder and _under(str(folder), root):
                 return s.get("name") or "other"
-        return os.path.basename(root) or "other"
+        # A worktree belongs to the project its main repository, or any other worktree of it, is open in.
+        main = canonical_root(root) or root
+        for s in spaces:
+            if any(f and canonical_root(str(f)) == main for f in [*(s.get("folders") or []), s.get("folder")]):
+                return s.get("name") or "other"
+        return os.path.basename(main) or "other"
     c_l = c.lower()
     for s in spaces:
         for folder in s.get("folders") or []:

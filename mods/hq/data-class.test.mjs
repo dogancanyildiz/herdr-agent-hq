@@ -90,20 +90,20 @@ test("update job is skipped while the last check is younger than 6 h", () => {
 
 test("a successful update check records hq.updateAt", async () => {
   const body = method("collectScript", "collectTokens");
-  const sets = [];
+  const sets = [], tracked = [];
   const collect = fn(["exec", "JSON", "Date", "setShared"], "cx, job", body, true)(
     async () => ({ stdout: "{\"newer\":false,\"current\":\"v0.2.0\"}\n", stderr: "" }),
     JSON, { now: () => 50 }, (k, v) => sets.push([k, v]));
   await collect.call({ helper: () => "/h/update.py", publish() {} }, null, { key: "update", script: "update.py", timeout: 30 });
   assert.deepEqual(sets, [["hq.updateAt", 50]]);
   sets.length = 0;
-  await collect.call({ helper: () => "/h/update.py", publish() {} }, null, { key: "quota", script: "quota.py", timeout: 30 });
-  assert.deepEqual(sets, []);
+  await collect.call({ helper: () => "/h/update.py", publish() {}, trackLimits: (q) => tracked.push(q) }, null, { key: "quota", script: "quota.py", timeout: 30 });
+  assert.deepEqual(sets, []); assert.equal(tracked.length, 1);
 });
 
 test("a failed update check backs off 30 min and does not store a fresh stamp", async () => {
   const body = method("collectScript", "collectTokens");
-  const sets = [];
+  const sets = [], tracked = [];
   const every = 6 * 3600e3;
   const collect = fn(["exec", "JSON", "Date", "setShared"], "cx, job", body, true)(
     async () => ({ stdout: "{\"error\":\"offline\"}\n", stderr: "" }),
@@ -111,8 +111,8 @@ test("a failed update check backs off 30 min and does not store a fresh stamp", 
   await collect.call({ helper: () => "/h/update.py", publish() {} }, null, { key: "update", script: "update.py", every, timeout: 30 });
   assert.deepEqual(sets, [["hq.updateAt", 50 - every + 30 * 60e3]]);
   sets.length = 0;
-  await collect.call({ helper: () => "/h/update.py", publish() {} }, null, { key: "quota", script: "quota.py", every, timeout: 30 });
-  assert.deepEqual(sets, []);
+  await collect.call({ helper: () => "/h/update.py", publish() {}, trackLimits: (q) => tracked.push(q) }, null, { key: "quota", script: "quota.py", every, timeout: 30 });
+  assert.deepEqual(sets, []); assert.equal(tracked.length, 0);
 });
 
 test("Data.collectOps leaves jobs uncollected until the first successful collection", async () => {

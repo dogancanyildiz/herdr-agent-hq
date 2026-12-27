@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from _common import emit, fail, now_ms, run, to_epoch_ms
-from tokens import find_git_root, load_events
+from tokens import canonical_root, find_git_root, load_events
 
 DAY = 86_400_000
 WEEK = 7 * DAY
@@ -37,22 +37,6 @@ nodes{number title mergedAt updatedAt headRefName mergeCommit{oid} commits(first
 
 class Unread(Exception):
     """A git or gh read failed; the text is the reason code the board words."""
-
-
-def canonical_root(folder: str | None) -> str | None:
-    """The main repository of a folder: every worktree of it gives the same path."""
-    root = find_git_root(folder)
-    dot = os.path.join(root, ".git") if root else ""
-    if not root or os.path.isdir(dot):
-        return root
-    try:
-        with open(dot, encoding="utf-8") as f:
-            gitdir = os.path.join(root, f.read().split("gitdir:", 1)[1].strip())
-        with open(os.path.join(gitdir, "commondir"), encoding="utf-8") as f:
-            common = os.path.realpath(os.path.join(gitdir, f.read().strip()))
-    except (OSError, IndexError):
-        return root  # a submodule has no commondir: it is its own project
-    return os.path.dirname(common) if os.path.basename(common) == ".git" else common
 
 
 def find_projects(spaces: list[dict]) -> list[dict]:

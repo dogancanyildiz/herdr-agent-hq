@@ -177,6 +177,19 @@ class TokensTests(unittest.TestCase):
             spaces = [{"name": "Web Shop", "folders": [live]}]
             self.assertEqual(tokens_mod.match_project(nested, spaces), "Web Shop")
 
+    def test_match_project_worktree_belongs_to_its_repository(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo, tree = os.path.join(td, "repo"), os.path.join(td, "trees", "fix-1")
+            gitdir = os.path.join(repo, ".git", "worktrees", "fix-1")
+            os.makedirs(gitdir)
+            os.makedirs(tree)
+            for path, text in ((os.path.join(tree, ".git"), f"gitdir: {gitdir}\n"), (os.path.join(gitdir, "commondir"), "../..\n")):
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(text)
+            self.assertEqual(tokens_mod.match_project(tree, [{"name": "Shop", "folders": [repo]}]), "Shop")
+            self.assertEqual(tokens_mod.match_project(repo, [{"name": "Shop", "folders": [tree]}]), "Shop")
+            self.assertEqual(tokens_mod.match_project(tree, []), "repo")
+
     def test_match_project_git_root_basename(self):
         with tempfile.TemporaryDirectory() as td:
             root = os.path.join(td, "solo-app")
@@ -986,6 +999,8 @@ class QuotaTests(unittest.TestCase):
             {"id": "x-weekly", "remaining_fraction": 1.0, "reset_time": "2026-12-07T12:00:00Z"},
         ]
         by_id = {b["id"]: b for b in buckets}
+        limits = quota_mod._agy_limits(buckets, by_id, 0)
+        self.assertEqual(sum(1 for l in limits if l["id"] == "weekly"), 1)
         picked = quota_mod._pick_agy_weekly(buckets, by_id)
         self.assertEqual(picked["id"], "x-weekly")
 

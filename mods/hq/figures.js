@@ -43,10 +43,10 @@ export function runsOutAt({ used, elapsed, forecast }) {
 /**
  * A limit's period: what was used (solid), where the pace leads (dashed), the limit itself, and the part of the
  * period that would be left without any. `points`: [[elapsed %, used %]], may be empty. `ticks`: words, evenly spread.
- * `words`: { limit, now, end, gone } already translated.
+ * `words`: { limit, now, end, gone } already translated. `out`: where it runs out, when the caller knows better.
  */
-export function runway({ used, elapsed, forecast, points = [], ticks = [], words, color, height = 210 }) {
-  const out = runsOutAt({ used, elapsed, forecast }), end = out == null ? [100, Math.min(100, forecast ?? used)] : [out, 100];
+export function runway({ used, elapsed, forecast, points = [], ticks = [], words, color, height = 210, out = runsOutAt({ used, elapsed, forecast }) }) {
+  const end = out == null ? [100, Math.min(100, forecast ?? used)] : [out, 100];
   const past = [...points.filter(([x]) => x < elapsed), [elapsed, used]].map(([x, y]) => [x / 100, y / 100]);
   const inner = div().absolute().left(42).right(6).top(22).bottom(22)
     .when(out != null && out < 100, (el) => el.child(div().absolute().left(at(out)).right(0).top(0).bottom(0).bg(tint(color, "22")).flex().items_center().justify_center()

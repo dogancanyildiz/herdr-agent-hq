@@ -83,13 +83,14 @@ export const FIXTURES = {
         { id: "weekly", role: "weekly", duration_ms: 7 * DAY, used: 59, elapsed: 62, resets_at: now + 2.66 * DAY, forecast: 94 },
         { id: "weekly_model", role: "model", scope: "Fable", duration_ms: 7 * DAY, used: 74, elapsed: 62, resets_at: now + 2.66 * DAY },
       ] },
-      { id: "codex", name: "Codex", plan: "Plus", ok: true, limits: [
+      { id: "codex", name: "Codex", plan: "Plus", ok: true, reset_credits: { available: 1, expires_at: [now + 4 * DAY] }, limits: [
         { id: "session", role: "session", duration_ms: 5 * HOUR, used: 12, elapsed: 30, resets_at: now + 3.5 * HOUR },
         { id: "weekly", role: "weekly", duration_ms: 7 * DAY, used: 32, elapsed: 55, resets_at: now + 3.15 * DAY, forecast: 58 },
       ] },
       { id: "agy", name: "Antigravity", plan: "Pro", ok: true, limits: [
-        { id: "session", role: "session", used: 8, elapsed: 20, resets_at: now + 4 * HOUR, duration_ms: 5 * HOUR },
-        { id: "weekly", role: "weekly", scope: "other_models", used: 27, elapsed: 48, resets_at: now + 3.6 * DAY, forecast: 55, duration_ms: 7 * DAY },
+        { id: "session", role: "session", scope: "gemini", used: 8, elapsed: 20, resets_at: now + 4 * HOUR, duration_ms: 5 * HOUR },
+        { id: "weekly", role: "weekly", scope: "gemini", used: 27, elapsed: 48, resets_at: now + 3.6 * DAY, forecast: 55, duration_ms: 7 * DAY },
+        { id: "weekly_model", role: "model", scope: "other_models", used: 11, elapsed: 48, resets_at: now + 3.6 * DAY, forecast: 23, duration_ms: 7 * DAY },
       ] },
       { id: "copilot", name: "Copilot CLI", plan: "individual", ok: true, limits: [
         { id: "monthly", role: "weekly", days: 30, used: 38, elapsed: 50, resets_at: now + 15 * DAY, forecast: 76, duration_ms: 30 * DAY },
@@ -97,6 +98,18 @@ export const FIXTURES = {
       { id: "cursor", name: "Cursor", ok: false, reason: "off" },
     ],
   },
+
+  "hq.quotaLog": {
+    at: now,
+    samples: Object.fromEntries([["claude:session:", 5 * HOUR, 2.4 * HOUR, 38], ["claude:weekly:", 7 * DAY, 2.66 * DAY, 59], ["claude:weekly_model:Fable", 7 * DAY, 2.66 * DAY, 74], ["codex:weekly:", 7 * DAY, 3.15 * DAY, 32]]
+      .map(([key, span, left, used]) => [key, { used, resets_at: now + left, points: [0.04, 0.2, 0.35, 0.42, 0.6, 0.68, 0.9, 1].map((share, i) => [now - (span - left) * (1 - i / 7), Math.round(used * share)]) }])),
+    events: [
+      { at: now - 5 * DAY, provider: "claude", type: "reset", limits: [{ id: "weekly", scope: null, from: 81, to: 0 }], by: "me" },
+      { at: now - 18 * DAY, provider: "claude", type: "reset", limits: [{ id: "weekly", scope: null, from: 64, to: 0 }], by: null },
+      { at: now - 33 * DAY, provider: "codex", type: "expired", count: 1, by: null },
+    ],
+  },
+  "hq.resetCredits": [{ id: "sample", provider: "claude", kind: "model", count: 2, expires: now + 71 * DAY }],
 
   "hq.tokens": {
     at: now,

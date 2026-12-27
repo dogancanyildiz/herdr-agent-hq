@@ -2,13 +2,13 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import {
-  data, P, page, card, headline, empty, cap, num, pct,
+  data, P, live, tint, page, card, headline, empty, cap, num, pct,
 } from "./kit.js";
 import { plot, line, area, grid } from "./charts.js";
 import { rateTone, topTwoCommandsLine, coverageLabel } from "./boards.js";
 import { t, lang } from "./i18n/index.js";
 
-const TONE = { green: P.green, yellow: P.yellow, peach: P.peach };
+const TONE = live({ green: "green", yellow: "yellow", peach: "peach" });
 
 export default class Save {
   init() {}
@@ -142,8 +142,8 @@ export default class Save {
     const cell = (v) => {
       const label = coverageLabel(v, t);
       const color = v === "full" ? P.green : v === "partial" ? P.yellow : P.dim;
-      const bg = v === "full" ? "#a6e3a122" : v === "partial" ? "#f9e2af1c" : P.chrome;
-      const border = v === "full" ? "#a6e3a166" : v === "partial" ? "#f9e2af66" : P.line;
+      const bg = v === "full" ? tint(P.green, "22") : v === "partial" ? tint(P.yellow, "1c") : P.chrome;
+      const border = v === "full" ? tint(P.green, "66") : v === "partial" ? tint(P.yellow, "66") : P.line;
       return div().flex_1().h(20).border(1).border_color(border).bg(bg)
         .flex().items_center().justify_center()
         .text_size(10).text_color(color).child(label);

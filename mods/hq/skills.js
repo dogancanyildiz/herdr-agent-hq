@@ -4,14 +4,14 @@ import { div, PathBuilder } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { exec, notify, checking } from "herdr";
 import { t } from "./i18n/index.js";
-import { P, data, empty, page, card, headline, row, bar, swatch, cap, num } from "./kit.js";
+import { P, live, tint, data, empty, page, card, headline, row, bar, swatch, cap, num } from "./kit.js";
 import {
   equalitySentence, versionHeadline, contextBarRatios, hoursAgo, clock,
   distributionSubline,
 } from "./panels.js";
 
 const MARK = { full: "■", partial: "◧", none: "·" };
-const KIND_COLOR = { skill: P.blue, plugin: P.mauve, hook: P.green };
+const KIND_COLOR = live({ skill: "blue", plugin: "mauve", hook: "green" });
 
 const pctStr = (v) => `${(v * 100).toFixed(2)}%`;
 
@@ -52,8 +52,8 @@ function matrixGrid(rows) {
   const cell = (level) => {
     const mark = MARK[level] ?? MARK.none;
     const color = level === "full" ? P.green : level === "partial" ? P.yellow : P.dim;
-    const bg = level === "full" ? "#a6e3a122" : level === "partial" ? "#f9e2af1c" : null;
-    const bc = level === "full" ? "#a6e3a166" : level === "partial" ? "#f9e2af66" : P.line;
+    const bg = level === "full" ? tint(P.green, "22") : level === "partial" ? tint(P.yellow, "1c") : null;
+    const bc = level === "full" ? tint(P.green, "66") : level === "partial" ? tint(P.yellow, "66") : P.line;
     return div().flex_1().min_w(0).h(20).border(1).border_color(bc).when(bg, (el) => el.bg(bg))
       .flex().items_center().justify_center().text_size(13).text_color(color).child(mark);
   };
@@ -71,7 +71,7 @@ function matrixGrid(rows) {
 
 function contextCard(items) {
   const ratios = contextBarRatios(items);
-  const colors = [P.peach, "#fab38766", P.blue, "#89b4fa66"];
+  const colors = [P.peach, tint(P.peach, "66"), P.blue, tint(P.blue, "66")];
   return v_flex().gap(9).children([
     ...(items ?? []).map((c, i) =>
       v_flex().gap(2)

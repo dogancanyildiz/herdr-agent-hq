@@ -197,7 +197,7 @@ class InstallScriptTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as src:
             for rel in ("mods/hq", "mods/hq-tabs", "mods/hq-toast", "mods/hq-graph", "mods/hq-issues", "layouts", "bin", "themes"):
                 os.makedirs(os.path.join(src, rel))
-            for rel, text in (("layouts/agent-hq.json", "{}\n"), ("themes/agent-hq.json", "{}\n"), ("bin/hq-send", "#!/bin/sh\n")):
+            for rel, text in (("layouts/agent-hq.json", "{}\n"), ("themes/agent-hq-night.json", "{}\n"), ("bin/hq-send", "#!/bin/sh\n")):
                 with open(os.path.join(src, rel), "w", encoding="utf-8") as fh:
                     fh.write(text)
             with open(os.path.join(src, "layouts", "agent-hq.png"), "wb") as fh:

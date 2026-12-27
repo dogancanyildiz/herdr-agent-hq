@@ -6,7 +6,7 @@
 import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { layout, run, notify, shared, setShared, checking, spaces, panes, exec, window, openOverlay, settings } from "herdr";
-import { P, num, pct, data, weeklyOf } from "./kit.js";
+import { P, live, num, pct, data, weeklyOf } from "./kit.js";
 import { FIXTURES } from "./fixtures.js";
 import { gitInfo } from "./git.js";
 import { ghInfo, parsePr, parseRuns, ciVerdict } from "./gh.js";
@@ -67,7 +67,7 @@ export function barLevel(avail, parts) {
 // shortcut: width from character count (11 px UI font ≈ 6.6 px a character); measure chips if it misjudges.
 const textW = (s) => String(s ?? "").length * 6.6;
 const VALUE_MAX = 160; // repo and branch names are cut with an ellipsis past this
-const CHECK = { ok: "✓", fail: "✗", run: "●", none: "—" }, TONE = { ok: P.green, fail: P.red, run: P.yellow, none: P.dim };
+const CHECK = { ok: "✓", fail: "✗", run: "●", none: "—" }, TONE = live({ ok: "green", fail: "red", run: "yellow", none: "dim" });
 
 const chip = (label, value, color = P.fg, caret = false) =>
   h_flex().gap(6).items_center().px(8).h(24).flex_none().border(1).border_color(P.line).text_color(P.mut)

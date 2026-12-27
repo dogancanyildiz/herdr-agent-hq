@@ -7,14 +7,14 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { props, exec, hc, panes, agents, window, openOverlay, closeOverlay } from "herdr";
-import { P } from "./kit.js";
+import { P, live } from "./kit.js";
 import { FIXTURES } from "./fixtures.js";
 import { agentIn } from "./git.js";
 import { ghInfo, parsePr, parseRuns, mergeReadiness, mergeMethods, failedRunId, logTail, failureMessage, duration } from "./gh.js";
 import { demo, popProps, changed, errText, runIn, ageText, btn, frame, cap, note, footer, confirmBox, agentBadge } from "./gitpop.js";
 import { t } from "./i18n/index.js";
 
-const CHECK = { ok: "✓", fail: "✗", run: "●", skip: "–" }, TONE = { ok: P.green, fail: P.red, run: P.yellow, skip: P.dim };
+const CHECK = { ok: "✓", fail: "✗", run: "●", skip: "–" }, TONE = live({ ok: "green", fail: "red", run: "yellow", skip: "dim" });
 
 export function openPr(p) {
   openOverlay({ mod: "hq", kind: "popup", width: 470, height: p.pr ? 480 : 200, props: { ...p, role: "pr" } });

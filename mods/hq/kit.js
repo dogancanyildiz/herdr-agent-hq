@@ -1,9 +1,10 @@
-// Shared look and small builders for every HQ view. One palette (Ayu Dark),
-// one type scale, so the six screens read as one product. Views import from here only.
+// Shared look and small builders for every HQ view. One palette (the live
+// theme, palette.js), one type scale, so the six screens read as one product. Views import from here only.
 
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { shared, checking } from "herdr";
+import { P, live, ink, tint } from "./palette.js";
 import { FIXTURES } from "./fixtures.js";
 import { t, lang } from "./i18n/index.js";
 
@@ -11,18 +12,12 @@ import { t, lang } from "./i18n/index.js";
 // or in demo mode (shared("hq.demo") === true). Null means "not collected yet".
 export const data = (key) => (checking() || shared("hq.demo") === true ? FIXTURES[key] : shared(key)) ?? null;
 
-// Ayu Dark (ayu-theme/ayu-colors, themes/dark.yaml).
-export const P = {
-  bg: "#0b0e14", chrome: "#0d1017", panel: "#10141c", raised: "#141821", line: "#1b1f29", line2: "#2d3640",
-  fg: "#bfbdb6", mut: "#8a9199", dim: "#5a6673", accent: "#e6b450",
-  blue: "#59c2ff", green: "#aad94c", yellow: "#ffb454", red: "#f07178",
-  peach: "#ff8f40", mauve: "#d2a6ff", teal: "#95e6cb", pink: "#f29668",
-};
+export { P, live, ink, tint };
 
 // Project colours, in the order projects are ranked. Assigned by index, never by name.
-export const SERIES = [P.blue, P.peach, P.mauve, P.teal, P.pink, P.yellow];
+export const SERIES = live(["blue", "peach", "mauve", "teal", "pink", "yellow"]);
 
-export const STATUS = { working: P.blue, blocked: P.yellow, done: P.green, idle: P.line2 };
+export const STATUS = live({ working: "blue", blocked: "yellow", done: "green", idle: "line2" });
 export const STATUS_TR = { working: t("status.working"), blocked: t("status.blocked"), done: t("status.done"), idle: t("status.idle") };
 
 // Threshold colour for a 0..100 gauge (context, quota, disk).
@@ -74,7 +69,7 @@ export const row = (left, right) =>
 // Horizontal 0..100 bar. `mark` (0..100) draws the elapsed-time tick.
 export function bar(value, color = P.green, { h = 8, mark = null } = {}) {
   const v = Math.max(0, Math.min(100, value ?? 0));
-  return div().relative().w_full().h(h).bg("#00000066").border(1).border_color(P.line)
+  return div().relative().w_full().h(h).bg(P.raised).border(1).border_color(P.line)
     .child(div().absolute().left(0).top(0).h_full().w(`${v}%`).bg(color))
     .when(mark != null, (el) => el.child(div().absolute().top(-3).h(h + 4).w(2).left(`${mark}%`).bg(P.fg)));
 }

@@ -227,7 +227,7 @@ export default class Tree {
           const after = e.local_position.y > e.bounds.height / 2;
           if (dd.to !== g.id || dd.after !== after) { dd.to = g.id; dd.after = after; cx.notify(); }
         })
-        // Drag a header onto another to reorder departments; the order drives the floor's columns.
+        // Drag a header onto another to reorder departments; the canvas follows the order.
         .on_mouse_down("left", (e, cx) => { if (demo) return; cx.stop_propagation(); this.dragDept = { from: g.id, to: null, after: false, x: e.position.x, y: e.position.y }; this.handle?.focus(); })
         .child(div().flex_1().min_w(0).truncate().font_semibold().text_color(ink(g.color)).child(upper(g.name)))
         .when(hovered && !demo, (el) => el.child(div().id(`tree-addproj-${g.id}`).px(4).text_color(P.mut).cursor_pointer()

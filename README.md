@@ -2,9 +2,9 @@
 
 [Türkçe](README.tr.md)
 
-Herdr Agent HQ is a Herdr desktop app mod and layout for seeing coding agents as a pixel-art office, with quota, token, savings, skills, and machine dashboards. It works with Herdr's built-in panels; Pixel HQ is not required.
+Herdr Agent HQ is a Herdr desktop app mod and layout for running many coding agents at once: what waits for you, a canvas of live terminals, and project, quota, token, savings, skills, and machine dashboards. It works with Herdr's built-in panels; Pixel HQ is not required.
 
-![Company screen](docs/screens/company.png)
+![Canvas](docs/screens/canvas.png)
 
 ## Screens
 
@@ -12,13 +12,14 @@ Herdr Agent HQ is a Herdr desktop app mod and layout for seeing coding agents as
 |---|---|
 | Today | The first screen: agents waiting for you (also those that finished with a question) with guarded replies, CI, PRs ready to merge and unreleased commits per project, self-hosted runners, and due Orbit tasks. |
 | Work | Herdr terminals, tabs, panels, files, and changes, with agent role and status in pane headers. The side panel also holds a git history (commit graph, branch and tag labels, right-click actions) and the repository's GitHub issues. |
-| Company | Department columns: the first department in the middle, the others to its left and right; each column is the department's room card with its own decor, then its project cards. A meeting strip runs across the top, the lounge across the bottom; agent terminals are desks. Drag a project card onto another department's column to move it, or onto another card of its own department to reorder; the sidebar shows the same order. |
+| Canvas | Every project is a frame and every terminal a card with its last lines. Drag frames and cards, zoom, set all cards to small, medium or large, or drag a corner to size one card. A click opens the real terminal, a double click goes to its tab; lines join agents that work together. |
+| Projects | Six corners per project (tests, speed, lasting, autonomy, budget, order), the weakest one named, merged PRs per week. |
 | Usage | Claude, Codex, Antigravity, and Copilot quota windows and forecasts, plus tokens and estimated API list-price costs by project, day, and model. |
 | Savings | Tokens saved by [rtk](https://github.com/rtk-ai/rtk), by command and agent; bytes [context-mode](https://github.com/mksglu/context-mode) kept out of agent context, by day and tool; rtk, ponytail, and context-mode coverage per agent. |
 | Skillshare | Skill distribution, installed skills by agent, and their context cost. |
 | Ops | CPU, memory, disk and agents on connected machines, plus local scheduled jobs due in 24 hours. |
 
-The top bar also shows the active repository's branch, remote, ahead/behind counts, working-tree changes, and worktree count. Screenshots: [usage](docs/screens/usage.png), [savings](docs/screens/savings.png), [skills](docs/screens/skillshare.png), [ops](docs/screens/ops.png).
+The top bar also shows the active repository's branch, remote, ahead/behind counts, working-tree changes, and worktree count. Screenshots: [today](docs/screens/today.png), [projects](docs/screens/projects.png), [usage](docs/screens/usage.png), [savings](docs/screens/savings.png), [skills](docs/screens/skillshare.png), [ops](docs/screens/ops.png).
 
 ## Install
 
@@ -48,7 +49,7 @@ use. It is opt-in because Herdr stops adding its own new default shortcuts to a 
 
 | Feature | macOS | Linux / Windows |
 |---|---|---|
-| Office, sidebar, Usage, Savings, Skillshare, Ops | yes | yes (Ops CPU uses `ps`; a machine without it shows "—") |
+| Today, Canvas, Projects, sidebar, Usage, Savings, Skillshare, Ops | yes | yes (Ops CPU uses `ps`; a machine without it shows "—") |
 | Voice prompt (ffmpeg `avfoundation` + whisper.cpp) | yes | hidden |
 | Spotify strip (AppleScript) | yes | hidden |
 | Dock badge for blocked agents | yes | where Herdr supports it |
@@ -65,7 +66,7 @@ Agent HQ sends the key only to that address and reads only the task list. To dis
 
 ## Organisation model
 
-The office is derived from live Herdr spaces and agent terminal labels; it keeps no separate project registry. Ops areas and remote machine areas go under Ops, the Development area is its common room, and other areas become Development projects. `org.role` sets an agent's role; otherwise the tab name supplies it. An agent tagged `org.role=lead` leads its area, or the first Claude agent does. `org.dept` and `org.project` override automatic placement. The organisation sidebar can create departments, reorder them by dragging their headers (the order sets the Company floor's centre and wings), assign projects, drag project rows to reorder them within a department or move them to another, and move agents. Its shared assignments are stored as Herdr mod state; the mapping rules are described in [the data contract](docs/CONTRACT.md).
+The canvas and the sidebar are derived from live Herdr spaces and agent terminal labels; it keeps no separate project registry. Ops areas and remote machine areas go under Ops, the Development area is its common room, and other areas become Development projects. `org.role` sets an agent's role; otherwise the tab name supplies it. An agent tagged `org.role=lead` leads its area, or the first Claude agent does. `org.dept` and `org.project` override automatic placement. The organisation sidebar can create departments, reorder them by dragging their headers (the canvas follows the same order), assign projects, drag project rows to reorder them within a department or move them to another, and move agents. Its shared assignments are stored as Herdr mod state; the mapping rules are described in [the data contract](docs/CONTRACT.md).
 
 ## Data and privacy
 
@@ -97,7 +98,7 @@ Recordings are temporary and removed after transcription.
 
 The Spotify status strip is macOS-only. It reads and controls the running Spotify app through AppleScript; it does not use account credentials or a network API. macOS may ask you to allow Herdr to automate Spotify.
 
-Install `hq-send` with the project installer to label the receiving terminal with the sender and message time before sending. The Company screen uses that metadata to show a conversation badge between agents. The macOS Dock badge shows the number of blocked agents.
+Install `hq-send` with the project installer to label the receiving terminal with the sender and message time before sending. The canvas uses that metadata to draw a line between two agents that talked. The macOS Dock badge shows the number of blocked agents.
 
 ## Development
 

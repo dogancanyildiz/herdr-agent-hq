@@ -2,9 +2,9 @@
 
 [English](README.md)
 
-Herdr Agent HQ, kodlama ajanlarını piksel sanatlı bir ofiste gösteren; kota, token, tasarruf, beceri ve makine panoları sunan bir Herdr masaüstü uygulaması modu ve yerleşimidir. Herdr'ın yerleşik panolarıyla çalışır; Pixel HQ gerekmez.
+Herdr Agent HQ, çok sayıda kodlama ajanını birlikte yürütmek için: seni bekleyenler, canlı terminallerin canvas'ı ve proje, kota, token, tasarruf, beceri ve makine panoları sunan bir Herdr masaüstü uygulaması modu ve yerleşimidir. Herdr'ın yerleşik panolarıyla çalışır; Pixel HQ gerekmez.
 
-![Şirket ekranı](docs/screens/company.png)
+![Canvas](docs/screens/canvas.png)
 
 ## Ekranlar
 
@@ -12,7 +12,8 @@ Herdr Agent HQ, kodlama ajanlarını piksel sanatlı bir ofiste gösteren; kota,
 |---|---|
 | Bugün | Açılış ekranı: seni bekleyen ajanlar (sonunda soru sorup bitenler de) ve korumalı yanıt, proje başına CI, birleşmeye hazır PR ve yayınlanmamış commit, kendi koşucuların, günü gelen Orbit görevleri. |
 | Çalışma | Herdr terminalleri, sekmeleri, panoları, dosyaları ve değişiklikleri; pano başlıklarında ajan rolü ve durumu. Yan panelde git geçmişi (commit grafiği, dal ve etiket kartları, sağ tık işlemleri) ve deponun GitHub issue'ları da var. |
-| Şirket | Bölüm sütunları: ilk bölüm ortada, diğerleri sağında ve solunda; her sütunda üstte kendi dekoruyla bölüm odası kartı, altında proje kartları. En üstte toplantı şeridi, en altta mola alanı; ajan terminalleri masalardır. Bir proje kartını başka bir bölümün sütununa sürükleyip bırakarak taşıyabilir, kendi bölümündeki başka bir kartın üzerine bırakarak sıralayabilirsiniz; kenar çubuğu aynı sırayı gösterir. |
+| Canvas | Her proje bir çerçeve, her terminal son satırlarını gösteren bir karttır. Çerçeveleri ve kartları sürükleyebilir, yakınlaşabilir, bütün kartları küçük, orta ya da büyük yapabilir, tek kartı köşesinden boyutlandırabilirsiniz. Tık gerçek terminali açar, çift tık sekmesine gider; birlikte çalışan ajanlar çizgiyle bağlanır. |
+| Projeler | Proje başına altı köşe (test, hız, kalıcılık, özerklik, bütçe, düzen), en zayıfı adıyla; haftada birleşen PR. |
 | Kullanım | Claude, Codex, Antigravity ve Copilot kota pencereleri ve tahminleri; ayrıca proje, gün ve modele göre token ve tahmini API liste fiyatı maliyetleri. |
 | Tasarruf | [rtk](https://github.com/rtk-ai/rtk) ile komut ve ajan bazında kurtarılan tokenlar; [context-mode](https://github.com/mksglu/context-mode)'un ajan bağlamı dışında tuttuğu baytlar, gün ve araç bazında; ajan başına rtk, ponytail ve context-mode kapsamı. |
 | Skillshare | Beceri dağıtımı, ajanlarda kurulu beceriler ve bağlam maliyetleri. |
@@ -49,7 +50,7 @@ varsayılan kısayollarını artık eklemez.
 
 | Özellik | macOS | Linux / Windows |
 |---|---|---|
-| Ofis, kenar çubuğu, Kullanım, Tasarruf, Skillshare, Ops | var | var (Ops CPU'su `ps` kullanır; olmayan makinede "—") |
+| Bugün, Canvas, Projeler, kenar çubuğu, Kullanım, Tasarruf, Skillshare, Ops | var | var (Ops CPU'su `ps` kullanır; olmayan makinede "—") |
 | Sesle istem (ffmpeg `avfoundation` + whisper.cpp) | var | gizli |
 | Spotify şeridi (AppleScript) | var | gizli |
 | Bekleyen ajan için Dock rozeti | var | Herdr'ın desteklediği yerde |
@@ -66,7 +67,7 @@ Agent HQ anahtarı yalnız bu adrese gönderir ve yalnız görev listesini okur.
 
 ## Organizasyon modeli
 
-Ofis, Herdr'ın canlı alanlarından ve ajan terminal etiketlerinden oluşturulur; ayrı bir proje kaydı tutmaz. Ops alanları ve uzak makine alanları Ops altına, Development alanı ortak odasına, diğer alanlar Development projelerine girer. `org.role` ajanın rolünü belirler; yoksa sekme adı kullanılır. `org.role=lead` etiketli ajan alanı yönetir; yoksa ilk Claude ajanı yönetir. `org.dept` ve `org.project` otomatik yerleşimi geçersiz kılar. Organizasyon kenar çubuğundan bölüm oluşturabilir, bölüm başlıklarını sürükleyerek sıralayabilir (sıra Şirket ekranındaki merkez ve kanatları belirler), proje satırlarını sürükleyerek bölüm içinde sıralayabilir ya da başka bölüme taşıyabilir, proje atayabilir ve ajan taşıyabilirsiniz. Ortak atamalar Herdr mod durumunda tutulur; eşleme kuralları [veri sözleşmesinde](docs/CONTRACT.md) açıklanır.
+Canvas ve kenar çubuğu, Herdr'ın canlı alanlarından ve ajan terminal etiketlerinden oluşturulur; ayrı bir proje kaydı tutmaz. Ops alanları ve uzak makine alanları Ops altına, Development alanı ortak odasına, diğer alanlar Development projelerine girer. `org.role` ajanın rolünü belirler; yoksa sekme adı kullanılır. `org.role=lead` etiketli ajan alanı yönetir; yoksa ilk Claude ajanı yönetir. `org.dept` ve `org.project` otomatik yerleşimi geçersiz kılar. Organizasyon kenar çubuğundan bölüm oluşturabilir, bölüm başlıklarını sürükleyerek sıralayabilir (sıra Şirket ekranındaki merkez ve kanatları belirler), proje satırlarını sürükleyerek bölüm içinde sıralayabilir ya da başka bölüme taşıyabilir, proje atayabilir ve ajan taşıyabilirsiniz. Ortak atamalar Herdr mod durumunda tutulur; eşleme kuralları [veri sözleşmesinde](docs/CONTRACT.md) açıklanır.
 
 ## Veri ve gizlilik
 
@@ -98,7 +99,7 @@ Kayıtlar yazıya çevrildikten sonra silinir.
 
 Spotify durum şeridi yalnızca macOS'ta çalışır. Çalışan Spotify uygulamasını AppleScript ile okur ve kontrol eder; hesap kimlik bilgisi veya ağ API'si kullanmaz. macOS, Herdr'ın Spotify'ı denetlemesine izin vermenizi isteyebilir.
 
-Gönderen ajanı ve mesaj zamanını gönderimden önce alıcı terminaline etiketlemek için proje kurucusuyla `hq-send` aracını kurun. Şirket ekranı bu bilgiyi ajanlar arasındaki konuşma rozeti olarak gösterir. macOS Dock rozeti, engellenmiş ajanların sayısını gösterir.
+Gönderen ajanı ve mesaj zamanını gönderimden önce alıcı terminaline etiketlemek için proje kurucusuyla `hq-send` aracını kurun. Canvas bu bilgiyle konuşan iki ajanın arasına çizgi çeker. macOS Dock rozeti, engellenmiş ajanların sayısını gösterir.
 
 ## Geliştirme
 

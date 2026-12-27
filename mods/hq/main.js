@@ -18,7 +18,7 @@
 //   branches  popup: the branch switcher (nav branch chip)
 //   sync    popup: push / pull / fetch / stash (nav ⇅ chip)
 //   pr      popup: the branch's pull request and CI (nav PR and CI chips)
-//   asks    popup: what each waiting agent asks, with a reply field (status-bar blocked pill, floor banner)
+//   asks    popup: what each waiting agent asks, with a reply field (status-bar blocked pill)
 //   theme   popup: the light and dark themes (nav ▾ beside ☀/☾)
 // Views only read data (kit.js `data(key)`); only `data` runs programs. See docs/CONTRACT.md.
 //

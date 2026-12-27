@@ -6,6 +6,7 @@
 const HOUR = 3600e3, DAY = 24 * HOUR;
 const DROP = 5;          // a fall this deep is a reset, not a correction
 const SLACK = 10 * 60e3; // how far before the due time still counts as the ordinary reset
+const PAIR = 2 * HOUR; // "I used it" and the fall it caused are at most this far apart
 const EVENTS_FOR = 60 * DAY, WARN = 3 * DAY;
 const ORDER = ["claude", "codex", "agy", "copilot"];
 
@@ -69,25 +70,31 @@ export function parseLog(raw) {
 }
 export const parseCredits = (raw) => (Array.isArray(raw) ? raw : []).filter((c) => isObj(c) && c.id && c.provider && c.count > 0 && Number.isFinite(c.expires));
 
+const unclaimed = (events, provider, now) => events.find((e) => e.type === "reset" && e.provider === provider && e.by == null && now - e.at < PAIR);
+const spend = (credits, c) => credits.flatMap((x) => (x !== c ? [x] : c.count > 1 ? [{ ...c, count: c.count - 1 }] : []));
+
 /**
  * One more quota reading. A window's points are kept only where the percentage changed. Usage that falls well
  * before its reset is due was reset early. The same log back when the reading is not new.
  */
 export function logQuota(log, quota) {
   const at = quota?.at;
-  if (!at || quota.error || at <= log.at) return log;
+  // A record far ahead of the clock was written while the clock was wrong: it must not block new readings.
+  if (!at || quota.error || (at <= log.at && log.at - at < DAY)) return log;
   const samples = { ...log.samples }, events = [];
-  let held = log.held;
+  let held = log.held, past = log.events;
   for (const p of quota.providers ?? []) {
-    if (!p?.ok) continue;
+    if (!p?.ok || p.stale) continue;
     const early = [];
     for (const l of p.limits ?? []) {
-      if (l?.used == null || l.resets_at == null) continue;
-      const key = limitKey(p.id, l), was = samples[key], start = l.resets_at - (l.duration_ms ?? 0);
+      if (l?.used == null) continue;
+      const key = limitKey(p.id, l), was = samples[key];
+      if (l.resets_at == null && !(was?.used - l.used >= DROP)) continue; // an untouched window has no reset time
+      const start = l.resets_at == null ? at : l.resets_at - (l.duration_ms ?? 0);
       const fell = was ? was.used - l.used : 0, over = was && was.resets_at - at <= SLACK;
       if (fell >= DROP && !over) early.push({ id: l.id, scope: l.scope ?? null, from: was.used, to: l.used });
-      const kept = !was || fell >= DROP || over ? [] : was.points.filter(([t]) => t >= start);
-      samples[key] = { used: l.used, resets_at: l.resets_at, points: kept.length && kept.at(-1)[1] === l.used ? kept : [...kept, [at, l.used]] };
+      const kept = !was || fell >= DROP ? [] : was.points.filter(([t]) => t >= start);
+      samples[key] = { used: l.used, resets_at: l.resets_at ?? null, points: kept.length && kept.at(-1)[1] === l.used ? kept : [...kept, [at, l.used]] };
     }
     let by = null;
     if (p.reset_credits) {
@@ -95,34 +102,43 @@ export function logQuota(log, quota) {
       if (gone > 0) {
         const expired = Math.min(gone, (held.expires_at ?? []).filter((e) => e <= at).length);
         if (expired) events.push({ at, provider: p.id, type: "expired", count: expired, by: null });
-        if (gone > expired) { by = "me"; if (!early.length) events.push({ at, provider: p.id, type: "used", count: gone - expired, by }); }
+        if (gone > expired) {
+          by = "me";
+          const seen = early.length ? null : unclaimed(past, p.id, at); // the fall came one reading before the count
+          if (seen) past = past.map((e) => (e === seen ? { ...e, by } : e));
+          else if (!early.length) events.push({ at, provider: p.id, type: "used", count: gone - expired, by });
+        }
       }
       held = p.reset_credits;
     }
     if (early.length) events.push({ at, provider: p.id, type: "reset", limits: early, by });
   }
   // "I used it" was pressed before the fall was seen: one event, not two.
-  const mine = (e) => events.find((n) => n.type === "reset" && n.provider === e.provider && e.type === "used" && at - e.at < 2 * HOUR);
-  const before = log.events.filter((e) => { const n = mine(e); if (n) n.by = "me"; return !n; });
+  const mine = (e) => events.find((n) => n.type === "reset" && n.provider === e.provider && e.type === "used" && at - e.at < PAIR);
+  const before = past.filter((e) => { const n = mine(e); if (n) n.by = "me"; return !n; });
   return { at, samples, held, events: [...events, ...before].filter((e) => at - e.at < EVENTS_FOR).slice(0, 50) };
 }
 
-// One credit spent. A reset seen in the last day that nobody has claimed is that one.
+// One credit spent. A reset seen just before that nobody has claimed is that one.
 export function useCredit(credits, log, id, now) {
   const c = credits.find((x) => x.id === id);
   if (!c) return { credits, log };
-  const seen = log.events.find((e) => e.type === "reset" && e.provider === c.provider && e.by == null && now - e.at < DAY);
+  const seen = unclaimed(log.events, c.provider, now);
   return {
-    credits: credits.flatMap((x) => (x !== c ? [x] : c.count > 1 ? [{ ...c, count: c.count - 1 }] : [])),
+    credits: spend(credits, c),
     log: { ...log, events: seen ? log.events.map((e) => (e === seen ? { ...e, by: "me" } : e)) : [{ at: now, provider: c.provider, type: "used", kind: c.kind, count: 1, by: "me" }, ...log.events] },
   };
 }
 
-// Whose doing an early reset was. "me" also spends the credit that runs out first, when one was entered.
+// Whose doing an early reset was. "me" also spends the credit that runs out first, when one was entered, unless
+// "I used it" already spent it in the day before (the window was hidden and the fall was seen late).
 export function claimReset(credits, log, at, provider, by) {
-  const next = { ...log, events: log.events.map((e) => (e.at === at && e.provider === provider && e.type === "reset" ? { ...e, by } : e)) };
-  const c = by === "me" ? credits.filter((x) => x.provider === provider).sort((a, b) => a.expires - b.expires)[0] : null;
-  return { log: next, credits: c ? credits.flatMap((x) => (x !== c ? [x] : c.count > 1 ? [{ ...c, count: c.count - 1 }] : [])) : credits };
+  const it = log.events.find((e) => e.at === at && e.provider === provider && e.type === "reset" && e.by == null);
+  if (!it) return { credits, log };
+  const paid = by === "me" ? log.events.find((e) => e.type === "used" && e.provider === provider && e.at <= at && at - e.at < DAY) : null;
+  const next = { ...log, events: log.events.filter((e) => e !== paid).map((e) => (e === it ? { ...e, by } : e)) };
+  const c = by === "me" && !paid ? credits.filter((x) => x.provider === provider).sort((a, b) => a.expires - b.expires)[0] : null;
+  return { log: next, credits: c ? spend(credits, c) : credits };
 }
 
 // Lapsed credits leave the list and enter the history; those close to it are returned once in `warn`.

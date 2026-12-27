@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from _common import emit, fail, now_ms, run, to_epoch_ms
-from tokens import canonical_root, find_git_root, load_events
+from tokens import canonical_root, find_git_root, known_roots, load_events, standing
 
 DAY = 86_400_000
 WEEK = 7 * DAY
@@ -42,19 +42,24 @@ class Unread(Exception):
 def find_projects(spaces: list[dict]) -> list[dict]:
     found: dict[str, dict] = {}
     for space in spaces:
-        name, first = str(space.get("name") or ""), True
+        name, first, inside = str(space.get("name") or ""), True, set()
         for folder in space.get("folders") or []:
             root = canonical_root(str(folder))
             if not root:
                 continue
             # A space's first repository carries the space's name, any other one its own.
-            p = found.setdefault(root, {"root": root, "name": name if first and name else os.path.basename(root), "spaces": [], "trees": []})
+            p = found.setdefault(root, {"root": root, "name": name if first and name else os.path.basename(root), "spaces": [], "trees": [], "mixed": False})
+            inside.add(root)
             first = False
             if name not in p["spaces"]:
                 p["spaces"].append(name)
             tree = find_git_root(str(folder))
             if tree not in p["trees"]:
                 p["trees"].append(tree)
+        # Waiting time is kept per space: with two repositories in one it cannot be told whose it was.
+        if len(inside) > 1:
+            for root in inside:
+                found[root]["mixed"] = True
     return list(found.values())
 
 
@@ -115,7 +120,8 @@ def pull_requests(r: Reader, slug: tuple[str, str], now: int) -> tuple[list[dict
         nodes = repo["merged"]["nodes"]
         for n in nodes:
             at = to_epoch_ms(n["mergedAt"])
-            if at is None or at < now - 8 * WEEK:
+            # A release PR (dev into main) carries work that was already counted.
+            if at is None or at < now - 8 * WEEK or n["headRefName"] in LANDING:
                 continue
             first = n["commits"]["nodes"]
             merged.append({
@@ -196,7 +202,7 @@ def token_use(events: list[dict], root: str, now: int) -> dict:
 
 def read_project(p: dict, events: list[dict], now: int, total_until: float) -> dict:
     out: dict = {
-        "id": hashlib.sha1(p["root"].encode()).hexdigest()[:12], "name": p["name"], "spaces": p["spaces"], "why": {},
+        "id": hashlib.sha1(p["root"].encode()).hexdigest()[:12], "name": p["name"], "spaces": p["spaces"], "mixed": p["mixed"], "why": {},
         "ci": None, "speed_h": None, "merged": None, "weeks": None, "tokens": None, "order": None, "released_at": None,
     }
     try:
@@ -258,11 +264,12 @@ def main() -> None:
     now = now_ms()
     shown = projects[:MAX_PROJECTS]
     roots: dict[str, str | None] = {}
+    saved = known_roots()
     events = []
     for e in load_events(now - 5 * WEEK) if shown else []:
         cwd = e.get("cwd") or ""
         if cwd not in roots:
-            roots[cwd] = canonical_root(cwd)
+            roots[cwd] = canonical_root(standing(cwd, saved))
         events.append({"t": e["t"], "tokens": e.get("tokens"), "root": roots[cwd]})
     with ThreadPoolExecutor(WORKERS) as pool:
         out = list(pool.map(lambda p: read_project(p, events, now, until), shown))

@@ -94,3 +94,41 @@ test("broken saved values are read as nothing", () => {
   assert.deepEqual(parseCredits([{ id: "x" }, null, { ...credit, count: 0 }, credit]), [credit]); assert.deepEqual(parseCredits("x"), []);
   assert.deepEqual(parseLog([1]), { at: 0, samples: {}, events: [], held: null });
 });
+
+test("one reset never costs two credits", () => {
+  const fell = feed(feed(EMPTY, T, 81), T + HOUR, 0);
+  const mine = claimReset([credit], fell, T + HOUR, "claude", "me");
+  assert.deepEqual(claimReset(mine.credits, mine.log, T + HOUR, "claude", "me"), { credits: mine.credits, log: mine.log }, "pressed twice");
+  // Pressed hours after someone else's reset: a new one, which the fall that follows belongs to.
+  const late = useCredit([credit], fell, "c1", T + 6 * HOUR);
+  assert.deepEqual(late.log.events.map((e) => e.type), ["used", "reset"]); assert.equal(late.log.events[1].by, null);
+  // The fall was seen only after three hours of sleep.
+  const used = useCredit([credit], feed(EMPTY, T, 81), "c1", T + 60e3), seen = feed(used.log, T + 3 * HOUR, 0);
+  assert.equal(seen.events.length, 2);
+  const claimed = claimReset(used.credits, seen, T + 3 * HOUR, "claude", "me");
+  assert.equal(claimed.credits[0].count, 1); assert.deepEqual(claimed.log.events.map((e) => [e.type, e.by]), [["reset", "me"]]);
+  assert.equal(useCredit([{ ...credit, provider: "codex" }], fell, "c1", T + 2 * HOUR).log.events.length, 2, "another provider's reset");
+});
+
+test("a reset without a new reset time is seen, an old Codex log line is no evidence", () => {
+  const log = feed(EMPTY, T, 81), bare = { at: T + HOUR, providers: [{ id: "claude", ok: true, limits: [{ id: "weekly", used: 0, duration_ms: 7 * DAY }] }] };
+  const next = logQuota(log, bare);
+  assert.equal(next.events[0].type, "reset"); assert.equal(feed(next, T + 2 * HOUR, 6, 7 * DAY).events.length, 1);
+  assert.deepEqual(logQuota(log, { ...bare, at: T + 4 * DAY }).events, [], "it was due");
+  assert.equal(feed(log, T + HOUR, 10, 3 * DAY, { stale: true }).events.length, 0);
+});
+
+test("the limits of what counts as an early reset", () => {
+  assert.equal(feed(feed(EMPTY, T, 81), T + 3 * DAY - 30 * 60e3, 0).events.length, 1, "half an hour before it was due");
+  assert.equal(feed(feed(EMPTY, T, 81), T + 3 * DAY - 5 * 60e3, 0, 10 * DAY).events.length, 0);
+  assert.equal(feed(feed(EMPTY, T, 10), T + HOUR, 3).events.length, 1);
+  let log = feed(feed(EMPTY, T, 10), T + HOUR, 12); log = feed(log, T + 3 * DAY - 5 * 60e3, 13);
+  assert.equal(log.samples["claude:weekly:"].points.length, 3, "the chart keeps its line to the end");
+});
+
+test("the count that drops one reading after the fall makes no second event; a wrong clock does not freeze the record", () => {
+  const held = (n) => ({ reset_credits: { available: n, expires_at: [T + 9 * DAY] } });
+  const log = feed(feed(feed(EMPTY, T, 60, 3 * DAY, held(2)), T + HOUR, 0, 3 * DAY, held(2)), T + HOUR + 300e3, 0, 3 * DAY, held(1));
+  assert.deepEqual(log.events.map((e) => [e.type, e.by]), [["reset", "me"]]);
+  assert.equal(feed({ ...EMPTY, at: T + 40 * DAY }, T, 5).at, T);
+});

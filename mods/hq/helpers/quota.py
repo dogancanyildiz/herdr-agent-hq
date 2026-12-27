@@ -382,7 +382,7 @@ def fetch_codex(now: int) -> dict:
                 return got
     fallback = _codex_from_sessions(now)
     if fallback:
-        return fallback
+        return {**fallback, "stale": True}  # an old log line: shown, but no evidence of a reset
     return {"id": "codex", "name": "Codex", "ok": False, "reason": "no reply"}
 
 
@@ -511,6 +511,7 @@ def fetch_copilot(now: int) -> dict:
 
 def main() -> None:
     now = now_ms()
+    # `at` is taken after the reads: the computer may sleep through a reset while one of them runs.
     providers = [
         fetch_claude(now),
         fetch_codex(now),
@@ -518,7 +519,7 @@ def main() -> None:
         fetch_copilot(now),
         {"id": "cursor", "name": "Cursor", "ok": False, "reason": "off"},
     ]
-    emit({"at": now, "providers": providers})
+    emit({"at": now_ms(), "providers": providers})
 
 
 if __name__ == "__main__":

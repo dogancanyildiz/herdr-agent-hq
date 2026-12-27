@@ -6,6 +6,7 @@ const stubs = { herdr: "herdr.mjs", "gpui-kit": "gpui.mjs", "gpui-base": "gpui.m
 registerHooks({ resolve: (spec, ctx, next) => stubs[spec] ? { url: new URL(`./test-stubs/${stubs[spec]}`, import.meta.url).href, shortCircuit: true } : next(spec, ctx) });
 const H = (globalThis.__herdr = { shared: {}, spaces: [], agents: [], terminals: [], settings: { zoom: 1 }, calls: [] });
 const { default: Projects, reasons, span } = await import("./projects.js");
+const { scoreProject } = await import("./projectscore.js");
 const { walk, div } = await import("./test-stubs/gpui.mjs");
 globalThis.window = { paint_path: () => div() };
 const draw = (shared) => { H.shared = shared; H.calls = []; const tree = new Projects().render(); assert.deepEqual(H.calls, [], "render must not write"); return tree; };
@@ -53,4 +54,15 @@ test("reasons: one per corner, in the hexagon's order", () => {
   assert.deepEqual(r, ["1 CI run, green", "no data: the read took too long", "no data: the read took too long", "waited for you 25% of the time (20 m)",
     "1.4 times its own average tokens", "1 old branch, 2 unreleased commits, uncommitted changes, open PRs could not be read"]);
   assert.deepEqual([25 * 60e3, 380 * 60e3, 3600e3, 72 * 3600e3].map(span), ["25 m", "6 h 20 m", "1 h", "3 days"]);
+});
+
+test("two projects in one space share a wait nobody can split: not measured", () => {
+  H.shared = { "hq.lang": "en" };
+  const waits = { days: { d: { a: { working: 10, blocked: 90, longest: 90 } } } }, p = { spaces: ["a"] };
+  assert.match(reasons(p, waits)[3], /90%/); assert.match(reasons({ ...p, mixed: true }, waits)[3], /more than one project/);
+  assert.equal(scoreProject(p, waits).scores[3], 10); assert.equal(scoreProject({ ...p, mixed: true }, waits).scores[3], null);
+});
+
+test("numbers kept from an earlier read say how old they are", () => {
+  said(draw({ "hq.lang": "en", "hq.projects": { at: 2 * 3600e3, projects: [{ id: "a", name: "a", spaces: [], why: {}, kept_at: 0 }] } }), "from 2 h ago");
 });

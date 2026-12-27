@@ -58,6 +58,30 @@ export function publishDecision(prev, value, lastOkMs, nowMs, holdMs = HOLD_MS) 
   return { write: true, touchOk };
 }
 
+const PASSING = ["offline", "timeout", "github"]; // failures that pass by themselves
+/**
+ * The projects read with what GitHub said last kept for up to a day where it could not be reached this time.
+ * late: something was unreachable, so the next window show reads again.
+ */
+export function keepProjects(prev, next) {
+  const old = new Map((prev?.projects ?? []).map((p) => [p.id, p]));
+  let late = false;
+  const projects = (next.projects ?? []).map((p) => {
+    const was = old.get(p.id), ci = PASSING.includes(p.why?.ci), prs = PASSING.includes(p.why?.prs), kept_at = was?.kept_at ?? prev?.at;
+    if (ci || prs) late = true;
+    const keepCi = ci && was?.ci, keepPrs = prs && was?.merged;
+    if ((!keepCi && !keepPrs) || !(next.at - kept_at < 24 * 3600e3)) return p;
+    const out = { ...p, kept_at, why: { ...p.why } };
+    if (keepCi) { out.ci = was.ci; delete out.why.ci; }
+    if (keepPrs) {
+      Object.assign(out, { speed_h: was.speed_h, merged: was.merged, weeks: was.weeks, tokens: p.tokens && { ...p.tokens, per_pr: was.tokens?.per_pr ?? null }, order: p.order && { ...p.order, prs: was.order?.prs ?? null } });
+      delete out.why.prs;
+    }
+    return out;
+  });
+  return { late, value: { ...next, projects } };
+}
+
 /** Apply publishDecision.touchOk to the lastOkAt map. */
 export function withTouchOk(lastOkAt, key, touchOk, nowMs) {
   if (!touchOk) return lastOkAt || {};
@@ -291,7 +315,7 @@ export default class Data {
     // Window show and reload enqueue every job; ls-remote stays on the 6 h gap.
     if (job.key === "update" && !updateDue(shared("hq.updateAt"), Date.now(), job.every)) return;
     // The projects read is heavy: a window show only repeats it when it is due or found nothing yet.
-    if (job.key === "projects" && shared("hq.projects")?.projects?.length && !updateDue(this.lastOkAt["hq.projects"], Date.now(), job.every)) return;
+    if (job.key === "projects" && !this.projectsLate && shared("hq.projects")?.projects?.length && !updateDue(this.lastOkAt["hq.projects"], Date.now(), job.every)) return;
     if (this.queue.some((j) => j.key === job.key)) return;
     this.queue.push(job);
     this.pump(cx);
@@ -345,6 +369,7 @@ export default class Data {
       if (job.key === "update") setShared("hq.updateAt", Date.now() - job.every + 30 * 60e3);
       return;
     }
+    if (job.key === "projects") { const kept = keepProjects(shared("hq.projects"), data); this.projectsLate = kept.late; data = kept.value; }
     this.publish(`hq.${job.key}`, data);
     if (job.key === "quota") this.trackLimits(data);
     if (job.key === "update") setShared("hq.updateAt", Date.now());

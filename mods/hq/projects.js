@@ -5,8 +5,7 @@ import { shared, setShared } from "herdr";
 import { P, data, empty, num, pct } from "./kit.js";
 import { board, says, box, beside, line, strong, muted } from "./panel.js";
 import { columns, corner, hexagon } from "./figures.js";
-import { AXES, BAD, WEAK, budgetRatio, neediest, orderParts, scoreProject } from "./projectscore.js";
-import { waitTotals } from "./waits.js";
+import { AXES, BAD, WEAK, budgetRatio, neediest, orderParts, scoreProject, waitsOf } from "./projectscore.js";
 import { t, lang } from "./i18n/index.js";
 
 const W = 380, H = 300, R = 104; // the big hexagon's box and radius
@@ -26,13 +25,13 @@ const missing = (why, none) => t("projects.noData", { why: t(why ? `projects.why
 
 // One sentence per corner, in AXES order: the raw numbers behind the score, or why there is none.
 export function reasons(p, waits) {
-  const w = waitTotals(waits, p.spaces), ratio = budgetRatio(p.tokens), why = p.why ?? {};
+  const w = waitsOf(p, waits), ratio = budgetRatio(p.tokens), why = p.why ?? {};
   const order = p.order && [...orderParts(p.order).map((o) => t(`projects.order.${o.key}`, { n: o.n })), p.order.prs == null && t("projects.order.noPrs")].filter(Boolean);
   return [
     !p.ci?.done ? missing(why.ci, "ci") : t(p.ci.ok === p.ci.done ? "projects.ciGreen" : "projects.ciRed", { n: p.ci.done, red: p.ci.done - p.ci.ok }),
     p.speed_h == null ? missing(why.prs, "prs") : t("projects.speed", { time: span(p.speed_h * 3600e3) }),
     !p.merged?.total ? missing(why.prs ?? (p.merged ? null : why.git), "prs") : t(p.merged.fixed ? "projects.fixed" : "projects.noFix", { n: p.merged.total, fixed: p.merged.fixed }),
-    !w ? missing(null, "waits") : t("projects.waited", { share: pct((100 * w.blocked) / (w.working + w.blocked)), time: span(w.blocked) }),
+    !w ? missing(null, p.mixed ? "mixed" : "waits") : t("projects.waited", { share: pct((100 * w.blocked) / (w.working + w.blocked)), time: span(w.blocked) }),
     ratio == null ? missing(null, "tokens") : t(ratio < 1.05 ? "projects.budgetOk" : "projects.budgetOver", { x: decimal(ratio) }),
     !order ? missing(why.git ?? "git") : order.length ? order.join(", ") : t("projects.clean"),
   ];
@@ -67,13 +66,14 @@ function listRow(p, s, i, on) {
     .when(low != null, (el) => el.child(v_flex().flex_none().items_end().child(muted(axis(s.low))).child(strong(String(low), tone(low, P.fg)))));
 }
 
-function detail(p, s, waits) {
+function detail(p, s, waits, at) {
   if (p.error) return box({ title: p.name }, muted(t("projects.unreadLong", { why: p.error })));
   const why = reasons(p, waits);
   const order = AXES.map((_, i) => i).sort((a, b) => (s.scores[a] ?? 101) - (s.scores[b] ?? 101)); // unmeasured last
   return box({ title: s.low == null ? p.name : t("projects.weakest", { name: p.name, axis: axis(s.low).toLowerCase() }), right: t("projects.scale") },
     h_flex().flex_wrap().gap(14).items_center().child(bigHexagon(s))
-      .child(v_flex().flex_1().min_w(260).children(order.map((i) => line({ w: 78, child: strong(axis(i), tone(s.scores[i], P.fg)) }, { child: muted(why[i]) })))));
+      .child(v_flex().flex_1().min_w(260).children(order.map((i) => line({ w: 78, child: strong(axis(i), tone(s.scores[i], P.fg)) }, { child: muted(why[i]) })))),
+    p.kept_at != null && muted(t("projects.kept", { time: span(at - p.kept_at) })));
 }
 
 function shipped(p) {
@@ -83,7 +83,7 @@ function shipped(p) {
 }
 
 function others(p, waits, at) {
-  const w = waitTotals(waits, p.spaces), none = t("projects.noValue"), row = (key, value) => line({ child: muted(t(key)) }, { w: 130, right: true, child: strong(value) });
+  const w = waitsOf(p, waits), none = t("projects.noValue"), row = (key, value) => line({ child: muted(t(key)) }, { w: 130, right: true, child: strong(value) });
   return box({ title: t("projects.others"), right: t("projects.twoWeeks") },
     row("projects.perPr", p.tokens?.per_pr == null ? none : num(p.tokens.per_pr)),
     row("projects.waitTotal", w ? span(w.blocked) : none),
@@ -110,7 +110,7 @@ export default class Projects {
     const picked = list.findIndex((p) => p.id === shared("hq.projectPick")), at = picked >= 0 ? picked : top ?? 0, p = list[at];
     return board(sentence(list, scored, top),
       beside([1, 2.6], box({ title: t("projects.title"), right: t("projects.lowest") }, ...list.map((x, i) => listRow(x, scored[i], i, i === at)),
-        got.skipped > 0 && muted(t("projects.skipped", { n: got.skipped }))), detail(p, scored[at], waits)),
+        got.skipped > 0 && muted(t("projects.skipped", { n: got.skipped }))), detail(p, scored[at], waits, got.at)),
       !p.error && beside([1, 1], shipped(p), others(p, waits, got.at)));
   }
 }

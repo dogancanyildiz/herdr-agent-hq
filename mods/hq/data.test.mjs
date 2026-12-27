@@ -24,6 +24,7 @@ const {
   migrateOpsHistory,
   weeklyWindows,
   updateDue,
+  keepProjects,
 } = await import(pathToFileURL(tmp).href);
 try { fs.unlinkSync(tmp); } catch {}
 
@@ -268,4 +269,18 @@ test("weeklyOf prefers role weekly over id weekly", () => {
   const w = weeklyOf(provider);
   assert.equal(w.id, "win_43200");
   assert.equal(w.used, 99);
+});
+
+test("what GitHub said last is kept while it cannot be reached, for a day at most", () => {
+  const good = { at: 1000, projects: [{ id: "a", why: {}, ci: { ok: 1, done: 2 }, speed_h: 3, merged: { total: 4, fixed: 1 }, weeks: [4], tokens: { week: 1, per_pr: 9 }, order: { branches: 0, prs: 2 } }] };
+  const blind = (at, why) => ({ at, projects: [{ id: "a", why: { ci: why, prs: why }, ci: null, speed_h: null, merged: null, weeks: null, tokens: { week: 5 }, order: { branches: 7, prs: null } }] });
+  const first = keepProjects(good, blind(2000, "offline")), [p] = first.value.projects;
+  assert.equal(first.late, true);
+  assert.deepEqual(p, { ...good.projects[0], why: {}, kept_at: 1000, tokens: { week: 5, per_pr: 9 }, order: { branches: 7, prs: 2 } });
+  assert.equal(keepProjects(first.value, blind(3000, "timeout")).value.projects[0].kept_at, 1000);
+  assert.equal(keepProjects(first.value, blind(1000 + 24 * 3600e3, "offline")).value.projects[0].ci, null);
+  const auth = keepProjects(good, blind(2000, "auth"));
+  assert.equal(auth.late, false); assert.equal(auth.value.projects[0].ci, null);
+  assert.deepEqual(keepProjects(null, blind(2000, "offline")).value.projects[0].merged, null);
+  assert.deepEqual(keepProjects(first.value, good), { late: false, value: good });
 });

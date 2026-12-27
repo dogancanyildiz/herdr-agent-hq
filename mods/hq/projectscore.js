@@ -33,9 +33,12 @@ export function orderParts(order) {
 }
 export const orderScore = (order) => (order ? clamp(100 - orderParts(order).reduce((a, p) => a + p.cost, 0)) : null);
 
+// A space with two repositories in it has one shared record: whose wait it was cannot be told.
+export const waitsOf = (p, waits) => (p.mixed ? null : waitTotals(waits, p.spaces));
+
 /** `p`: one hq.projects entry; `waits`: hq.waits. → { scores, low: weakest corner's index or null, weak: how many }. */
 export function scoreProject(p, waits) {
-  const w = waitTotals(waits, p.spaces);
+  const w = waitsOf(p, waits);
   const scores = [
     share(p.ci?.ok, p.ci?.done), speedScore(p.speed_h), share(p.merged?.total - p.merged?.fixed, p.merged?.total),
     share(w?.working, w ? w.working + w.blocked : 0), budgetScore(budgetRatio(p.tokens)), orderScore(p.order),

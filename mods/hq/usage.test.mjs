@@ -91,3 +91,9 @@ test("the collector keeps the history, warns once about a lapsing reset and stay
   track(50, Date.now() + HOUR);
   assert.deepEqual(H.calls, []);
 });
+
+test("sample mode saves no claim", () => {
+  const board = open({ "hq.demo": true, "hq.quotaLog": null });
+  board.change(() => ({ credits: [], log: {} }));
+  assert.equal(H.shared["hq.quotaLog"], null);
+});

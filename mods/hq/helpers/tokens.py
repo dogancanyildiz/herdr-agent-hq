@@ -117,6 +117,35 @@ def canonical_root(folder: str | None) -> str | None:
     return os.path.dirname(common) if os.path.basename(common) == ".git" else common
 
 
+def roots_path() -> str:
+    return os.path.join(cache_dir(), "roots.json")
+
+
+def known_roots(cwds=()) -> dict[str, str]:
+    """{folder: main repository}, kept on disk: a deleted worktree can no longer be asked whose it was."""
+    try:
+        with open(roots_path(), encoding="utf-8") as f:
+            saved = json.load(f)
+    except (OSError, ValueError):
+        saved = {}
+    saved = saved if isinstance(saved, dict) else {}
+    found = {c: r for c in cwds if c and os.path.isdir(c) and (r := canonical_root(c))}
+    if any(saved.get(c) != r for c, r in found.items()):
+        saved.update(found)
+        try:
+            with open(roots_path() + ".tmp", "w", encoding="utf-8") as f:
+                json.dump(saved, f)
+            os.replace(roots_path() + ".tmp", roots_path())
+        except OSError:
+            pass
+    return saved
+
+
+def standing(cwd: str | None, roots: dict[str, str]) -> str | None:
+    """The folder itself, or the repository it belonged to when it is gone."""
+    return cwd if not cwd or os.path.isdir(cwd) else roots.get(cwd, cwd)
+
+
 def _under(path: str, root: str) -> bool:
     p = os.path.realpath(path.rstrip("/") or "/").lower()
     r = os.path.realpath(root.rstrip("/") or "/").lower()
@@ -723,8 +752,9 @@ def build(range_key: str, spaces: list[dict], weekly_windows: dict) -> dict:
                 pass
 
     events_all = load_events(load_since)
+    roots = known_roots({e.get("cwd") for e in events_all})
     for e in events_all:
-        e["project"] = match_project(e.get("cwd"), spaces)
+        e["project"] = match_project(standing(e.get("cwd"), roots), spaces)
 
     period = [e for e in events_all if since is None or e["t"] >= since]
     keep = top_projects(period)

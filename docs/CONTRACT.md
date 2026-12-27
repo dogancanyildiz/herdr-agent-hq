@@ -68,6 +68,9 @@ repository are one project; at most 12 are read, `skipped` counts the rest. Path
 - `speed_h` is the median from the first commit's author date to the merge. `merged.fixed` counts PRs whose files a `fix` or `revert` touched within 3 days: an estimate from commit subjects and PR titles.
 - `tokens.average` is the weekly average of the four weeks before the last 7 days (fewer for a younger project), null without earlier use.
 - `projectscore.js` turns these into six 0-100 corners (`AXES` order). A corner without data is null: it is not 0 and is never the weakest. There is no combined score.
+- `hq.projects[].mixed`: its space holds more than one repository, so waiting time is not attributed. `kept_at`: CI and PR numbers are from that earlier read because GitHub was unreachable (a day at most). PRs opened from `main`, `master`, `dev` or `develop` are release PRs and not counted.
+- `~/.cache/hq/roots.json` maps a session folder to its main repository, so a deleted worktree's tokens stay with the project. Folders deleted before it existed stay unattributed.
+- `hq.quota.providers[].stale`: read from an old Codex session log; shown, but not used as evidence of a reset.
 - `hq.waits` keeps 14 days. An interval over 90 s between samples (sleep, closed app) is not counted, nor is demo mode. `open` holds the running wait per agent address. Terminal text is never stored.
 
 ## Organization (`org.js`)

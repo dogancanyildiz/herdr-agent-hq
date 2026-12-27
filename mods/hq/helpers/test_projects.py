@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -114,6 +115,45 @@ class Projects(unittest.TestCase):
         self.assertNotIn(self.tmp, json.dumps(got))
         with open(f"{self.tmp}/fake/calls") as f:
             self.assertEqual(sorted({line.split()[0] for line in f if line.startswith(("api", "run"))}), ["api", "run"])
+
+    def test_a_deleted_worktree_still_counts_for_its_project(self):
+        self.repo("shop", remote=None)
+        self.git("shop", "worktree", "add", os.path.join(self.tmp, "wt"), "-b", "x")
+        self.write("home/.cache/hq/tokens_events.jsonl", json.dumps({"provider": "claude", "cwd": f"{self.tmp}/wt", "t": (NOW - DAY) * 1000, "tokens": 300}) + "\n")
+        code = f"import sys; sys.path.insert(0, {HERE!r}); import tokens; print(tokens.known_roots([{self.tmp + '/wt'!r}]))"
+        subprocess.run([sys.executable, "-I", "-c", code], env=self.env, check=True, capture_output=True)
+        self.git("shop", "worktree", "remove", os.path.join(self.tmp, "wt"))
+        [p] = self.collect(("Shop", ["shop"]))["projects"]
+        self.assertEqual(p["tokens"]["week"], 300)
+
+    def test_two_repositories_in_one_space_are_marked(self):
+        for name in ("a", "b", "c"):
+            self.repo(name, remote=None)
+        got = self.collect(("Dev", ["a", "b"]), ("C", ["c"]))["projects"]
+        self.assertEqual([p["mixed"] for p in got], [True, True, False])
+
+    def test_every_page_is_read_and_release_prs_are_not_counted(self):
+        pages = [{"open": {"nodes": []}, "merged": {"pageInfo": {"hasNextPage": more, "endCursor": "c1"}, "nodes": nodes}}
+                 for more, nodes in ((True, [pr(1, DAY, 1, ["a"]), pr(2, DAY, 90, ["a"], head="dev")]), (False, [pr(3, 2 * DAY, 1, ["a"])]))]
+        r = mock.Mock()
+        r.gh.side_effect = [{"data": {"repository": page}} for page in pages]
+        merged, _ = mod.pull_requests(r, ("a", "b"), NOW * 1000)
+        self.assertEqual([x["number"] for x in merged], [1, 3])
+        self.assertIn("after=c1", r.gh.call_args.args)
+
+    def test_a_fix_counts_for_three_days(self):
+        p = {"at": 0, "oid": "m", "number": 1, "files": {"a"}}
+        fix = lambda days: [{"oid": "f", "at": days * DAY * 1000, "files": {"a"}}]
+        self.assertEqual([mod.needed_fix(p, [], fix(d)) for d in (2, 4)], [True, False])
+
+    def test_time_limits(self):
+        seen = []
+        p = {"root": self.tmp, "name": "x", "spaces": [], "trees": [], "mixed": False}
+        with mock.patch.object(mod, "Reader", side_effect=lambda _root, until: seen.append(until - time.monotonic()) or mock.Mock(call=lambda _a: (1, "", ""), git=lambda *_a, **_k: "")):
+            for total in (5, 500):
+                mod.read_project(p, [], NOW * 1000, time.monotonic() + total)
+        self.assertAlmostEqual(seen[0], 5, delta=1)
+        self.assertAlmostEqual(seen[1], 35, delta=1)
 
     def test_gh_trouble_leaves_the_git_corners(self):
         self.repo("shop")

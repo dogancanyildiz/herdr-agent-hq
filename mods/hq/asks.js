@@ -21,20 +21,16 @@ import { t } from "./i18n/index.js";
 // <pure>
 const ANSI = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-_]/g;
 const BOX = /[─-▟]/g;
-const PROMPT = /^\s*[❯>]\s*$/;
 const FOOTER = /^\s*(?:\? for shortcuts|⏵⏵)|\b(?:esc to (?:cancel|interrupt)|shift\+tab|enter to select|ctrl\+[a-z] to)\b/i;
 
 /** The question in a terminal tail: no ANSI, box drawing, `[hc]` notes, input box or footer; blank runs
  *  collapsed; the last `max` non-blank lines, common indent removed. */
 export function cleanAsk(raw, max = 12) {
-  const src = String(raw ?? "").replace(ANSI, "").replace(/\r/g, "").split("\n").filter((l) => !l.startsWith("[hc]"));
-  const rule = src.map((l) => l.trim() !== "" && !l.replace(BOX, "").trim());
+  let src = screenLines(raw);
+  // An empty input box and the status lines under it are not the question.
+  const box = inputBox(src);
+  if (box && box.text == null) src = src.slice(0, box.top);
   let lines = src.map((l) => l.replace(BOX, " ").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "").trimEnd());
-  // The input box near the bottom (an empty prompt line right under a ruled line): it and the status lines
-  // under it are not the question. A lone ">" in the question itself has no rule above it and stays.
-  let p = lines.length - 1;
-  while (p >= 0 && !(PROMPT.test(lines[p]) && rule[p - 1])) p -= 1;
-  if (p >= 0 && lines.slice(p + 1).filter((l) => l.trim()).length <= 4) lines = lines.slice(0, p);
   while (lines.length && (!lines[lines.length - 1].trim() || FOOTER.test(lines[lines.length - 1]))) lines.pop();
   lines = lines.filter((l, i) => l.trim() || (i > 0 && lines[i - 1].trim()));
   let start = lines.length;
@@ -139,14 +135,16 @@ export function draftOf(raw) {
 }
 export const screenLines = (raw) => String(raw ?? "").replace(ANSI, "").replace(/\r/g, "").split("\n").filter((l) => !l.startsWith("[hc]"));
 const ruleAt = (l) => Boolean(l?.trim()) && !l.replace(BOX, "").trim();
-/** The agent's input box in screenLines(): { at: its line, text: what stands in it or null }, or null. Between two
+// The box's upper rule can carry the session's name: "──────── Ops ─".
+const topRule = (l) => ruleAt(l) || /^\s*[─━╭].*[─━╮]\s*$/.test(l ?? "");
+/** The agent's input box in screenLines(): { top: its first line, text: what stands in it or null }, or null. Between two
  *  rules it is the box whatever status lines and helpers are listed below; without the lower rule only near the end. */
 export function inputBox(src) {
   for (let i = src.length - 1; i > 0; i -= 1) {
-    const m = /^\s*([❯>›])(?:\s+(\S.*))?$/.exec(src[i].replace(BOX, " ").trimEnd()), ruled = ruleAt(src[i - 1]);
+    const m = /^\s*([❯>›])(?:\s+(\S.*))?$/.exec(src[i].replace(BOX, " ").trimEnd()), ruled = topRule(src[i - 1]);
     if (!m || !(ruled || (m[1] === "›" && m[2]))) continue;
     const below = src.slice(i + 1), close = ruled ? below.findIndex(ruleAt) : -1;
-    if (below.slice(close + 1).filter((l) => l.trim()).length <= (close < 0 ? 4 : 30)) return { at: i, text: m[2] ?? null };
+    if (below.slice(close + 1).filter((l) => l.trim()).length <= (close < 0 ? 4 : 30)) return { top: ruled ? i - 1 : i, text: m[2] ?? null };
   }
   return null;
 }

@@ -99,6 +99,36 @@ test("a press answers the drawn question, not one that was read since", async ()
   assert.equal(hc("keys").length, 0); assert.equal(v.notes.t1.key, "changed");
 });
 
+test("the popup's card is answered as drawn too", async () => {
+  const menu = (cmd) => ` Bash command\n ${cmd}\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n`;
+  const v = await board({ status: "blocked", screen: menu("npm test") }); v.card(v.cards()[0], 0, Date.now());
+  H.screen = menu("rm -rf data"); v.read(cx()); await flush();
+  v.inputs.get("t1").set_value("1"); v.send(cx(), "t1"); await flush();
+  assert.equal(hc("keys").length, 0); assert.equal(v.notes.t1.key, "changed");
+});
+
+test("a box with the session's name on its upper rule", async () => {
+  for (const timer of ["", "✻ Baked for 2m 3s\n\n"]) {
+    const screen = (text) => `⏺ Hazır.\n\n  Keseyim mi?\n\n${timer}──────────── Ops oturumu ─\n❯ ${text}\n────────────\n  Opus`;
+    for (const text of ["", "benim taslağım"]) {
+      const v = await board({ screen: screen(text) }), tree = v.render(cx());
+      assert.ok(words(tree).includes("Keseyim mi?"), timer + text); assert.ok(!v.text.t1.includes("Ops oturumu") || text);
+      byId(tree, "today-yes-0").handlers.on_click[0]({}, cx()); await flush();
+      assert.equal(hc("send").length, text ? 0 : 1, timer + text);
+      if (!text) continue;
+      v.answer(cx(), "t1", "Yes"); await flush(); assert.equal(hc("send").length, 0, "another answer asks again");
+    }
+  }
+});
+
+test("agents that cannot be read do not hold the queue", async () => {
+  const v = await board({ on: "canvas" }); H.layout.children[0].active = "today";
+  H.agents = Array.from({ length: 9 }, (_, i) => ({ ...H.agents[0], address: `t${i}` })); H.terminals = [];
+  H.hc = (a) => (a[0] === "read" ? { code: 1 } : null);
+  v.read(cx()); await flush(); v.read(cx()); await flush();
+  assert.equal(new Set(hc("read").map((c) => c[1])).size, 9);
+});
+
 test("a button leaves a half-written reply in its field", async () => {
   const v = await board(); v.inputs.get("t1").set_value("yarım");
   byId(v.render(cx()), "today-yes-0").handlers.on_click[0]({}, cx()); await flush();
@@ -108,7 +138,10 @@ test("a button leaves a half-written reply in its field", async () => {
 test("names with a dot, choices and negated questions", () => {
   const q = (s) => { const r = closingQuestion(`⏺ ${s}${BOX()}`); return r && [r.text, r.yes]; };
   for (const [s, yes] of [["Should I cut v1.4?", "Yes"], ["v1.4.2 etiketini keseyim mi?", "Evet"], ["notlar.md dosyasını sileyim mi?", "Evet"],
-    ["Etiketi keseyim mi, bekleyeyim mi?", null], ["Eskisini mi silelim, yenisini mi?", null], ["Silmeyeyim mi?", null], ["Bu doğru değil mi?", null]]) assert.deepEqual(q(s), [s, yes]);
+    ["Etiketi keseyim mi, bekleyeyim mi?", null], ["Eskisini mi silelim, yenisini mi?", null], ["Bugün ya da yarın keseyim mi?", null], ["A veya B'yi kurayım mı?", null], ["Silmeyeyim mi?", null], ["Bu doğru değil mi?", null]]) assert.deepEqual(q(s), [s, yes]);
+  assert.deepEqual(q("(Önerim: evet.) Keseyim mi?"), ["Keseyim mi?", "Evet"]);
+  const from = performance.now(); assert.equal(q("a?b".repeat(20000) + "\n\nKeseyim mi?")[0], "Keseyim mi?"); q("a".repeat(60000) + "\n\nKeseyim mi?");
+  assert.ok(performance.now() - from < 1000, "long text without sentence ends");
   assert.deepEqual(q("Bitti. Keseyim mi?"), ["Keseyim mi?", "Evet"]);
   assert.equal(q("Durum:\n\n* Derleme 32 s sürüyor\n\nBekleyeyim mi?")[0], "Bekleyeyim mi?");
 });

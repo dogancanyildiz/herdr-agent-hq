@@ -2,8 +2,8 @@
 
 A light or dark window for running many coding agents at once. A 232px sidebar on the left lists
 departments, projects and agents with a status dot each. On the right, a row of eight screen buttons
-(TODAY, WORK, CANVAS, USAGE, PROJECTS, SAVINGS, SKILLSHARE, OPS) switches the big stage: what waits for you,
-the normal Herdr terminals with role-aware pane headers, a canvas with every terminal as a card, quota and
+(TODAY, MAP, WORK, USAGE, PROJECTS, SAVINGS, SKILLSHARE, OPS) switches the big stage: release state per project,
+the normal Herdr terminals with role-aware pane headers, a map of who works with whom and who waits for you, quota and
 token boards, project health, rtk and context-mode savings, Skillshare distribution and machine health. A status bar along the bottom
 counts working, blocked, done and idle agents, and holds a voice button and a Spotify strip. The
 interface is in English by default, with Turkish available.
@@ -44,7 +44,7 @@ folder and runs programs.
 | `osascript -e <script>` talking to the Spotify app | `spotify.js` | now playing, prev/play-pause/next | every 2 s while visible (every ~30 s after a permission denial), plus clicks |
 | `sh -c` → `ffmpeg -f avfoundation -i :default -ac 1 -ar 16000 -t 120 <wav>`; `ps -p`, `kill -INT/-0/-KILL`, `test -f`, `mkdir -p`, `rm -f` | `voice.js` | voice prompt recording | only when the person presses a voice button |
 | `whisper-cli` (Homebrew path, else PATH) `-m ~/.cache/whisper/ggml-large-v3-turbo.bin -l <UI language> -nt -np -f <wav> --prompt <names>` | `voice.js` | transcription | after a recording stops |
-| `herdr-app do tab.new --name <role> --space <id> --argv <agent run> --focus false` | Canvas, hire popup | start an agent in a project | on click only |
+| `herdr-app do tab.new --name <role> --space <id> --argv <agent run> --focus false` | Map, hire popup | start an agent in a project | on click only |
 | `hc label <terminal> org.role=… / org.dept=… / org.project=…` | pane header, hire popup, move menu | write organisation labels | on click only |
 | `mkdir -p ~/Development/<name>` | sidebar | folder for a new department room | on click only |
 | `hc label <receiver> hq.msg.from=… hq.msg.at=…` then `hc send` | `bin/hq-send` (agents call it, not the mod) | conversation badges | when an agent uses `hq-send` |
@@ -105,24 +105,28 @@ The screens (all boards use a 16px-padded `#10141c` page with 1px `#1b1f29` bord
 
 | Button | Stack child | Content |
 |---|---|---|
-| TODAY (default) | `today` | waiting list (blocked agents and agents that finished with a question, oldest first) with numbered, yes, write and go buttons; release pipeline per project; own runners and their queue; last 24 hours; due Orbit tasks |
+| TODAY (default) | `today` | release pipeline per project; own runners and their queue; last 24 hours; due Orbit tasks |
 | WORK | `workview` | 42px tab strip (`hq-tabs`), then the active tab's panes (8px gap, `#10141c`, 1px `#1b1f29` border, `#e6b450` when focused, 16×14 terminal padding) and a hidden 368px Files / Changes / history panel (min 280, max 900); the history child `graph` is `hq-graph`, a renamed copy of [herdr-git-graph](https://github.com/rabeeh-ta/herdr-git-graph) (MIT) without its update check, in HQ's language; the issues child `issues` is `hq-issues`, a renamed copy of [herdr-issues](https://github.com/jankeesvw/herdr-issues) (MIT) that opens links with the platform's opener and fetches body images only from GitHub's hosts. Each pane has a 36px header (`hq` role `pane`) |
-| CANVAS | `canvas` | every project a frame in its colour, every terminal a card with its last lines; see Canvas details |
+| MAP | `map` | every agent a card at its own place, lines between those that wrote to each other, waiting list (blocked agents and agents that finished with a question, oldest first) with numbered, yes and write replies; see Map details |
 | PROJECTS | `projects` | list with a small six-corner figure per project, the picked project's big hexagon with the reason beside each corner, merged PRs per week, other numbers |
 | USAGE | `usage` | per provider: big forecast headline (22px semibold, green/yellow/red bar), a 30px weekly bar split by project colour with a yellow hatched forecast tail and a 2px elapsed tick, weekday labels; cumulative burn charts; a breakdown card with a 24h / 7d / 30d / all range switch, tokens and API list-price cost, per-project sparkline rows, daily stacked bars, per-model bars, unavailable providers |
 | SAVINGS | `save` | rtk: total saved headline, top-two commands, a 34px output-vs-trimmed bar, daily savings area chart, trim rate per command (dots on a 0–100% line), top commands bars; context-mode (`hq.ctx`): bytes kept out of context headline, daily curve, top tools; rtk / ponytail / context-mode coverage per agent |
 | SKILLSHARE | `skills` | distribution flow map (source box with curves to each target, green synced / yellow not), Dashboard and Sync buttons, agent × (skill, ponytail, rtk, hook) matrix with ■ ◧ ·, context cost bars, library, today's log |
 | OPS | `ops` | machines online and alert headlines; per machine: last-hour CPU area chart and three 70px rings (CPU, memory, disk; green ≤65, yellow ≤85, red above); last 24 hours strips (48 cells of 30 min: ok green, warn yellow, down red, gap grey); duty list (agents in the space named "Ops"); scheduled jobs |
 
-Canvas details (`canvas.js`; `canvaslayout.js` and `canvasmodel.js` are pure and tested): the view pans with the wheel,
-zooms with ⌘-wheel or pinch (15% to 200%) and until something is moved keeps showing everything. Frames fill rows
-of a window-shaped block; dragging a frame carries its cards, a card dragged out stretches its frame, and frames nobody
-placed by hand make room. Cards come in three sizes for all (`SIZES`: 320×230, 380×290, 500×360, text 11, 12 and 14px;
-the toolbar button goes round and keeps the zoom), or one card is sized from its corner and its neighbours keep their distance.
-Lines wrap and the newest stay at the bottom. Under 85% the program and the time go, under 42% a card is its status
-colour and name. Lines join parents and helpers and agents that wrote to each other. Places live in `hq.canvas`; terminal
-text never does. A click opens the live terminal in a floating window, a double click goes to its tab, a right click
-opens the agent menu, or on empty canvas the "open here" popup. Tidy (pressed twice) forgets places and dragged sizes.
+Map details (`map.js`; `maplayout.js` and `mapmodel.js` are pure and tested; the waiting list is `waiting.js`): no pan and
+no zoom, everybody is in view. Cards stand on a grid that fits the window; a place is saved in `hq.map` as a share of
+the map, so a newcomer moves nobody. It goes beside those it wrote with, off the lines, else to the free edge; a new tab
+takes its project's old place. Drag moves a card to a cell (whoever stood there swaps), the corner stretches it over up to
+3×3 cells and shows its last messages there, the button makes all cards small, medium or large (206×106 at medium). When
+rows run out the cards get short. States: waits for you (blocked, or finished with a question), may be stuck (working, but
+nothing in its log for 10 minutes), waits for another agent (its question has no answer), working, finished, idle. Idle for
+30 minutes without a line, a running helper or a stretched card means resting: a chip under the map. Lines are the last
+hour's messages, thicker with their number; dashed mauve with the waiting time while a question is open. A click dims the
+unrelated and turns the side column (350px) to that agent, a double click goes to its tab, a right click opens the agent
+menu, N goes to the next one waiting, Esc back. Text left in a reply field when the agent's
+state changes is held once before it goes out. Messages and helpers come from `helpers/talk.py` every 15 seconds while the
+map shows; their text stays in the view's memory and is never written to shared state.
 
 Figures (`pets.js`, drawn from rectangles): Claude → orange crab `#D97757`, Codex → blue robot
 `#5B6CF0`, OpenCode → penguin, Antigravity (`agy`) → blue/orange arch, Hermes → herald with wings,
@@ -144,12 +148,12 @@ DONE green, INFO blue), bold title in that colour, one muted body line.
 
 **Agent statuses**
 
-| Status | Colour | Sidebar / status bar | Canvas | Pane header / tab |
+| Status | Colour | Sidebar / status bar | Map | Pane header / tab |
 |---|---|---|---|---|
-| working | `#59c2ff` | blue square | blue dot and word | blue WORKING tag; ◌ on the tab |
-| blocked | `#ffb454` | yellow square; Dock badge shows the blocked count; the brand mark's fourth window blinks amber (0.9s) | 2px yellow border; a "Waiting for you n" button goes to the first one | yellow BLOCKED tag; ! on the tab |
-| done | `#aad94c` | green square | green dot and word | green DONE tag; ✓ on the tab |
-| idle | `#2d3640` square (`#5a6673` tag) | grey square | grey dot and word | grey IDLE tag |
+| working | `#59c2ff` | blue square | blue edge and word; red "may be stuck", mauve "waits for another agent" | blue WORKING tag; ◌ on the tab |
+| blocked | `#ffb454` | yellow square; Dock badge shows the blocked count; the brand mark's fourth window blinks amber (0.9s) | yellow edge and word, a card in the waiting list | yellow BLOCKED tag; ! on the tab |
+| done | `#aad94c` | green square | green edge and word | green DONE tag; ✓ on the tab |
+| idle | `#2d3640` square (`#5a6673` tag) | grey square | grey edge and word, or a chip while resting | grey IDLE tag |
 
 A project row's square shows its most urgent agent (blocked, then done, working, idle). The brand mark
 lights one of its four windows blue per working agent (up to four).
@@ -194,7 +198,7 @@ lights one of its four windows blue per working agent (up to four).
 - Sidebar: drag a department header onto another to reorder departments (`hq.org.order`): over the upper
   half of a header it lands before it, over the lower half after it, shown by an accent edge on that side.
   Releasing off every header, Esc or a press under 4px cancels; demo mode never writes. The order drives
-  the canvas's frames. "Choose existing folder…" files a space already on that folder (trailing slashes
+  the project lists. "Choose existing folder…" files a space already on that folder (trailing slashes
   ignored, symlinks resolved with `realpath`) under the department; a department room's folder is only
   selected (toast), and a space that never appears gives an error toast.
 - Sidebar: drag a project row (4px threshold, Esc cancels, a press under it is still a click that selects the
@@ -202,11 +206,11 @@ lights one of its four windows blue per working agent (up to four).
   before, lower half after, shown by an accent edge on that side. Over another department's header or rows it
   moves there (`moveSpace`, the header lights up). Its own header or room row, or released off every row,
   writes nothing; demo mode never writes. The ▸, ⇄ and right click keep working.
-- Project order (`hq.org.projectOrder: { [deptId]: [spaceId…] }`) is applied in `org()`, so the sidebar and
-  the canvas show the same order. Projects missing from a list follow in the default order (busiest first);
+- Project order (`hq.org.projectOrder: { [deptId]: [spaceId…] }`) is applied in `org()`, so every list
+  shows the same order. Projects missing from a list follow in the default order (busiest first);
   unknown ids are ignored; a move drops the project from the old list and appends it to the new one (when
   that department has a list); a store without it keeps the default order.
-- Canvas: "+ open agent" on a frame → hire popup (260×340) listing a plain terminal and the installed agents
+- Map: "+ open agent" beside a picked agent → hire popup (260×340) listing a plain terminal and the installed agents
   (`knownAgents()`), which starts one in that space.
 - Pane header: click the name to rename (`pane.rename`); click the role tag to type a role or pick one of
   seven chips (Lead, Frontend, Backend, DevOps, Test, Docs, Review), written as `org.role`. A failed write
@@ -232,7 +236,7 @@ dialog "Choose your language / Dilini seç" offers English and Türkçe; it appe
 (`hq.langPromptDismissed`). Later: brand menu → **Language…**. Turkish switches number format too
 (`2,93M`, `%42`). `hq-tabs` and `hq-toast` follow `hq.lang` with their own small string tables.
 
-**Demo mode.** `herdr-app do hq.demo` flips `hq.demo`. Every board, the canvas, sidebar and nav then draw
+**Demo mode.** `herdr-app do hq.demo` flips `hq.demo`. Every board, the map, sidebar and nav then draw
 `fixtures.js` (nine sample agents, repo "acme-api" on "main"); the collector stops publishing and every
 write (moves, hires, renames, labels, voice) is disabled. Run it again to leave.
 
@@ -276,7 +280,7 @@ root row (padding 8, gap 8, divider 0)
   │ │   ├ main   {tab:"active", pane:{header:{content: hq {role:"pane"}, reveal:"always", height:36, position:"top"}, gap 8, lone:true}}
   │ │   └ panel column 368px hidden → panel-body stack [files (mod files), changes (mod changes), graph (mod hq-graph), issues (mod hq-issues)]
   │ ├ today   block hq {role:"today"}
-  │ ├ canvas  block hq {role:"canvas"}
+  │ ├ map     block hq {role:"map"}
   │ ├ projects block hq {role:"projects"}
   │ ├ usage   block hq {role:"usage"}
   │ ├ save    block hq {role:"save"}
@@ -287,7 +291,7 @@ root row (padding 8, gap 8, divider 0)
     └ hq-data  block hq {role:"data"}    0px (invisible collector)
 ```
 
-**`hq` roles** (`main.js`): `nav`, `tree`, `today`, `canvas`, `usage`, `projects`, `save`, `skills`, `ops`, `brand`
+**`hq` roles** (`main.js`): `nav`, `tree`, `today`, `map`, `usage`, `projects`, `save`, `skills`, `ops`, `brand`
 (+`footer`), `status`, `pane` (any props with `pane`), `data`, and overlay roles `hire`, `move`,
 `agent`, `brandmenu`, `lang`, `branches`, `sync`, `pr`, `asks`. Each role is a plain class with `init(props, cx)` / `render(cx)`. With no
 role during `herdr-app check`, `main.js` builds every role except `pane` and renders each at 1200×800

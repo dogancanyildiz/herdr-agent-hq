@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { addDepartment, removeDepartment, moveSpace, slug, emptyStore, reorderDepartments, departmentOrder, reorderProjects, projectsInOrder } from "./orgstore.js";
 import { buildOrg, mergeConfig } from "./org.js";
 import { departmentZones } from "./treehelpers.js";
-import { canvasModel } from "./canvasmodel.js";
 
 test("adding a department gives it a slug id and ignores blanks, duplicates and built-in names", () => {
   let s = addDepartment(emptyStore(), "  Müşteri İşleri ");
@@ -167,21 +166,6 @@ test("moving a project to another department drops it from the old list and appe
   assert.deepEqual(moveSpace(s, "a", "development", "development").projectOrder, s.projectOrder, "the same department keeps its place");
   assert.deepEqual(moveSpace(s, "a", "sec", "development").projectOrder, { development: ["b"], ops: ["o"] }, "no saved list there: default order");
   assert.equal(moveSpace({ assign: {} }, "a", "ops", "development").projectOrder, undefined, "legacy store stays legacy");
-});
-
-test("the sidebar and the canvas list a department's projects in the same saved order", () => {
-  const spaces = ["p1", "p2", "p3"].map((n) => space(`s${n}`, n));
-  const agents = spaces.map((s, i) => agent(`a${i}`, s));
-  const terminals = agents.map((a) => ({ address: a.address, labels: {} }));
-  const projects = (m) => m.zones.filter((z) => z.kind === "project" && z.dept === "development").map((z) => z.space);
-  const plain = buildOrg({ spaces, agents, terminals, config: {} });
-  const config = reorderProjects({}, "development", "sp3", "sp1", "before", projects(plain));
-  const m = buildOrg({ spaces, agents, terminals, config });
-  const tree = departmentZones(m.zones, "development").filter((z) => z.kind === "project").map((z) => z.space);
-  const canvas = canvasModel(m, { spaces, agents, terminals }).frames.map((f) => f.space).filter((id) => tree.includes(id));
-  assert.deepEqual(tree, ["sp3", "sp1", "sp2"]);
-  assert.deepEqual(canvas, tree);
-  assert.deepEqual(projects(plain), ["sp1", "sp2", "sp3"], "legacy: today's order");
 });
 
 test("reordering keeps the saved slot of a project that is not shown right now", () => {

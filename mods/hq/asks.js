@@ -79,7 +79,7 @@ export function sendBlock({ demo, text, status, want = "blocked" }) {
   return null;
 }
 
-const HINT = /enter to (?:select|confirm)|↑\s*\/?\s*↓|esc to cancel|[([]y\/n[)\]]/i;
+export const HINT = /enter to (?:select|confirm)|↑\s*\/?\s*↓|esc to cancel|[([]y\/n[)\]]/i;
 const MARKED = /^(\s*)[❯›>]\s+\S/;
 const indentOf = (l) => l.length - l.trimStart().length;
 /** A select menu without numbers in a raw terminal tail: a footer hint (enter to select, ↑/↓, esc to cancel,

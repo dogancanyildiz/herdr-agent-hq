@@ -33,8 +33,8 @@ export class TermBar {
   init(p, cx) {
     this.p = props() ?? p ?? {};
     if (checking()) return;
-    // The window belongs to the canvas and is real: leaving the screen or turning sample data on closes it.
-    cx.timer.every(300, () => { if (this.p.overlay && (activeScreen() !== "canvas" || demo())) closeOverlay(this.p.overlay); });
+    // The window belongs to the map and is real: leaving the screen or turning sample data on closes it.
+    cx.timer.every(300, () => { if (this.p.overlay && (activeScreen() !== "map" || demo())) closeOverlay(this.p.overlay); });
   }
 
   render() {

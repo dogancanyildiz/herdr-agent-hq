@@ -19,7 +19,7 @@ import { openThemes } from "./thememenu.js";
 import { t, lang } from "./i18n/index.js";
 
 export const SCREENS = [
-  ["today", "nav.today"], ["workview", "nav.workview"], ["canvas", "nav.canvas"], ["usage", "nav.usage"], ["projects", "nav.projects"],
+  ["today", "nav.today"], ["map", "nav.map"], ["workview", "nav.workview"], ["usage", "nav.usage"], ["projects", "nav.projects"],
   ["save", "nav.save"], ["skills", "nav.skills"], ["ops", "nav.ops"],
 ];
 let languagePrompted = false;

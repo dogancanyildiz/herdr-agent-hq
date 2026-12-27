@@ -1,0 +1,133 @@
+// Drives the real map through its own handlers, with Herdr and gpui replaced by test-stubs/.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+
+const stubs = { herdr: "herdr.mjs", "gpui-kit": "gpui.mjs", "gpui-base": "gpui.mjs" };
+registerHooks({ resolve: (spec, ctx, next) => stubs[spec] ? { url: new URL(`./test-stubs/${stubs[spec]}`, import.meta.url).href, shortCircuit: true } : next(spec, ctx) });
+const H = (globalThis.__herdr = { shared: {}, spaces: [], agents: [], terminals: [], settings: { zoom: 1 }, calls: [] });
+const { default: MapBoard } = await import("./map.js");
+const { walk, div } = await import("./test-stubs/gpui.mjs");
+globalThis.window = { paint_path: () => div() };
+
+const S = "3ba735fd-e2cc-41e3-beaa-bb8552185aa1", MIN = 60e3;
+let timers = [];
+const cx = () => ({ notify() {}, stop_propagation() {}, sleep: async () => {}, focus_handle: () => ({ focus() {} }), timer: { every: (ms, fn) => timers.push({ ms, fn }), after() {} }, spawn: (fn) => { fn(cx()); } });
+const settle = async () => { for (let i = 0; i < 12; i += 1) await new Promise((r) => setImmediate(r)); };
+const byId = (tree, id) => [...walk(tree)].find((n) => n.props.id === id);
+const words = (tree) => [...walk(tree)].flatMap((n) => n.kids).filter((k) => typeof k === "string");
+const calls = (name) => H.calls.filter((c) => c[0] === name);
+const screen = (active) => { H.layout = { id: "root", children: [{ id: "stage", type: "stack", active, children: [] }] }; };
+const at = (x, y) => ({ position: { x, y }, pressed_button: "left" });
+const K = (n) => `s${n}/tab${n}`;
+
+function world({ status = ["working", "working", "working"], messages = [], zoom = 1, spaces = 3 } = {}) {
+  timers = []; H.checking = false; H.window = null; H.props = {}; H.machines = []; H.hc = null; H.appHome = "/app"; H.settings = { zoom };
+  H.shared = { "hq.lang": "en" }; H.calls = []; screen("map");
+  H.spaces = Array.from({ length: spaces }, (_, i) => ({ id: `s${i + 1}`, name: `p${i + 1}`, folder: "/x", tabs: [] }));
+  H.agents = H.spaces.map((s, i) => ({ address: `a${i + 1}`, space: s.id, space_name: s.name, app: "claude-code", status: status[i] ?? "working", since: Date.now() - 5 * MIN, tab: `tab${i + 1}`, title: "" }));
+  H.terminals = H.agents.map((a) => ({ address: a.address, labels: { "revive.session": S } }));
+  H.exec = (cmd, args) => (args?.[1]?.endsWith("talk.py") ? { code: 0, stdout: JSON.stringify({ at: Date.now(), messages: messages.map(([from, to, min, asks]) => ({ from, to, at: Date.now() - min * MIN, text: "SECRET words", asks: Boolean(asks) })), agents: {} }) } : { code: 0, stdout: "{}" });
+}
+const tick = async () => { for (const x of timers.filter((t) => t.ms === 1000)) x.fn(cx()); await settle(); };
+async function make(o) { world(o); const m = new MapBoard(); m.init({}, cx()); m.render(cx()); await tick(); return { m, tree: m.render(cx()) }; }
+const cellOf = (m, n) => { const { c, r } = m.at.get(K(n)); return `${c},${r}`; };
+function drag(m, tree, id, dx, dy, drop = true) {
+  byId(tree, id).handlers.on_mouse_down[0](at(100, 100), cx());
+  const stage = byId(tree, "map");
+  stage.handlers.on_window_mouse_move[0](at(100 + dx, 100 + dy), cx());
+  const mid = m.render(cx()); // drawn while it is held
+  if (drop) stage.handlers.on_window_mouse_up[0](at(100 + dx, 100 + dy), cx());
+  return mid;
+}
+
+for (const zoom of [1, 1.5]) test(`a dragged card stands where it is dropped and stays there, at app zoom ${zoom}`, async () => {
+  const { m, tree } = await make({ zoom }), from = m.at.get(K(1)), g = m.grid, to = from.c === 0 ? 1 : -1;
+  const others = [2, 3].map((n) => cellOf(m, n));
+  drag(m, tree, `map-card-${K(1)}`, to * (m.size.w / g.cols) * zoom, 0); m.render(cx());
+  assert.equal(cellOf(m, 1), `${from.c + to},${from.r}`);
+  if (!others.includes(cellOf(m, 1))) assert.deepEqual([2, 3].map((n) => cellOf(m, n)), others);
+  const again = new MapBoard(); again.init({}, cx()); again.render(cx()); assert.equal(cellOf(again, 1), cellOf(m, 1));
+});
+
+test("the corner stretches a card over whole cells and back", async () => {
+  const { m, tree } = await make(), g = m.grid, dy = m.size.h / g.rows;
+  drag(m, tree, `map-size-${K(1)}`, 0, dy); let t = m.render(cx()); assert.equal(m.at.get(K(1)).h, 2);
+  drag(m, t, `map-size-${K(1)}`, 0, -dy); m.render(cx()); assert.equal(m.at.get(K(1)).h, 1);
+});
+
+test("Esc during a drag, and a released button outside, write nothing", async () => {
+  const { m, tree } = await make(), was = cellOf(m, 1), n = calls("setShared").length;
+  drag(m, tree, `map-card-${K(1)}`, 300, 200, false); byId(tree, "map").handlers.on_key_down[0]({ key: "escape" }, cx()); byId(tree, "map").handlers.on_window_mouse_up[0](at(0, 0), cx());
+  drag(m, tree, `map-card-${K(1)}`, 300, 200, false); byId(tree, "map").handlers.on_window_mouse_move[0]({ ...at(9, 9), pressed_button: null }, cx());
+  m.render(cx()); assert.equal(cellOf(m, 1), was); assert.equal(calls("setShared").length, n);
+});
+
+test("a new project moves nobody; a deleted one is forgotten, but not while a machine is out of reach", async () => {
+  const { m } = await make(), was = [1, 2, 3].map((n) => cellOf(m, n));
+  H.spaces.push({ id: "s0", name: "new", folder: "/x", tabs: [] }); H.agents.unshift({ ...H.agents[0], address: "a0", space: "s0", space_name: "new", tab: "tab0" });
+  m.render(cx()); assert.deepEqual([1, 2, 3].map((n) => cellOf(m, n)), was); await tick();
+  assert.ok(H.shared["hq.map"].places["s0/tab0"]);
+  H.spaces = H.spaces.filter((s) => s.id !== "s0"); H.agents = H.agents.filter((a) => a.space !== "s0");
+  H.machines = [{ name: null, layout: "ready" }, { name: "far", layout: "connecting" }]; m.render(cx()); await tick(); assert.ok(H.shared["hq.map"].places["s0/tab0"]);
+  H.machines = [{ name: null, layout: "ready" }]; m.render(cx()); await tick(); assert.equal(H.shared["hq.map"].places["s0/tab0"], undefined);
+});
+
+test("message text is drawn but never written to shared state", async () => {
+  const { m, tree } = await make({ messages: [["a1", "a2", 3, true]] });
+  assert.ok(words(tree).some((w) => w.includes("SECRET"))); assert.ok(byId(tree, `map-link-${K(1)}-${K(2)}`));
+  await tick(); assert.ok(calls("setShared").length > 0); assert.ok(!JSON.stringify(H.shared).includes("SECRET") && !JSON.stringify(calls("setShared")).includes("SECRET"));
+  assert.ok(m.talk);
+});
+
+test("nothing is read on another screen or behind a hidden window, and the logs not more than every 15 seconds", async () => {
+  await make(); assert.equal(calls("exec").length, 1); await tick(); assert.equal(calls("exec").length, 1);
+  for (const hide of [() => screen("usage"), () => { H.window = { visible: false }; }]) { world(); hide(); const m = new MapBoard(); m.init({}, cx()); await tick(); assert.equal(calls("exec").length, 0); }
+});
+
+test("a failed read keeps the old messages and says so", async () => {
+  const { m } = await make({ messages: [["a1", "a2", 3]] });
+  H.exec = () => ({ code: 1, stdout: "" }); m.talkAt = 0; await tick(); const tree = m.render(cx());
+  assert.ok(byId(tree, `map-link-${K(1)}-${K(2)}`)); assert.ok(words(tree).some((w) => /could not be read/.test(w)));
+});
+
+test("a click shows one agent and dims the unrelated; Esc brings all back; a second quick click opens its tab", async () => {
+  const { m, tree } = await make({ messages: [["a1", "a2", 3]] }), click = (t, n) => { byId(t, `map-card-${K(n)}`).handlers.on_mouse_down[0](at(5, 5), cx()); byId(t, "map").handlers.on_window_mouse_up[0](at(5, 5), cx()); };
+  click(tree, 1); let t = m.render(cx());
+  assert.deepEqual([1, 2, 3].map((n) => byId(t, `map-card-${K(n)}`).props.opacity), [undefined, undefined, 0.28]); assert.ok(byId(t, "map-send"));
+  byId(t, "map").handlers.on_key_down[0]({ key: "escape" }, cx()); t = m.render(cx()); assert.equal(byId(t, "map-send"), undefined);
+  m.last = null; click(t, 2); click(m.render(cx()), 2);
+  assert.ok(calls("run").some((c) => c[1] === "agent.focus" && c[2].terminal === "a2"));
+});
+
+test("a plain message goes to the agent picked, unforced, and the field empties only once it is sent", async () => {
+  const { m } = await make(); m.pick(K(1), cx()); let value = "merhaba"; m.inputs.set("a1", { value: () => value, set_value: (s) => { value = s; }, on() {} });
+  const send = async () => { byId(m.render(cx()), "map-send").handlers.on_click[0]({}, cx()); await settle(); }, sent = () => calls("hc").filter((c) => c[1][0] === "send").map((c) => c[1]);
+  H.hc = () => ({ code: 1, stderr: "blocked" }); await send(); assert.equal(value, "merhaba"); assert.equal(m.notes.a1.key, "failed");
+  H.hc = () => ({ code: 0 }); await send(); assert.equal(value, ""); assert.deepEqual(sent().at(-1), ["send", "--", "a1", "merhaba"]);
+});
+
+test("the answer to a question never becomes a plain message once the agent works again", async () => {
+  world({ status: ["idle"] }); H.hc = (a) => (a[0] === "read" ? { code: 0, stdout: "⏺ Keseyim mi?\n\n────────────\n❯ \n────────────\n  Opus" } : { code: 0 });
+  const m = new MapBoard(); m.init({}, cx()); await settle();
+  const yes = byId(m.render(cx()), "wait-yes-a1"); assert.ok(yes, "asked");
+  H.agents[0].status = "working"; yes.handlers.on_click[0]({}, cx()); m.pick(K(1), cx()); m.render(cx()); yes.handlers.on_click[0]({}, cx()); await settle();
+  assert.equal(calls("hc").filter((c) => c[1][0] === "send").length, 0);
+});
+
+test("N goes through everybody waiting, from the oldest", async () => {
+  const { m } = await make({ status: ["blocked", "working", "blocked"] }), n = (tree) => byId(tree, "map").handlers.on_key_down[0]({ key: "n" }, cx());
+  H.agents[2].since -= 60 * MIN; const seen = []; for (let i = 0; i < 3; i += 1) { n(m.render(cx())); seen.push(m.sel); }
+  assert.deepEqual(seen, [K(3), K(1), K(3)]);
+});
+
+test("sample data: everybody placed, dragging stays out of the saved places", () => {
+  world(); H.shared["hq.demo"] = true; const m = new MapBoard(); m.init({}, cx()); const tree = m.render(cx());
+  assert.equal(m.at.size, m.model.nodes.length); assert.ok(m.model.links.some((l) => l.open)); assert.ok(m.model.nodes.some((n) => n.state === "stuck"));
+  drag(m, tree, `map-card-${m.model.nodes[0].key}`, 300, 0); m.render(cx()); assert.equal(H.shared["hq.map"], undefined); assert.equal(H.calls.filter((c) => c[0] === "exec" || c[0] === "hc").length, 0);
+});
+
+test("a window too small for its cards still draws, and so does an empty one", async () => {
+  const { m, tree } = await make({ spaces: 14 }); byId(tree, "map").handlers.on_size_change[0]({ width: 300, height: 200 }, cx()); m.render(cx()); assert.equal(m.at.size, 14);
+  H.agents = []; H.terminals = []; assert.ok(words(m.render(cx())).includes("No agent is open."));
+});

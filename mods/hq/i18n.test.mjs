@@ -44,7 +44,7 @@ test("English and Turkish dictionaries contain the same keys", () => {
 });
 
 test("all literal t() calls in migrated HQ files exist in English", () => {
-  const files = ["chrome.js", "nav.js", "tree.js", "agentmenu.js", "voice.js", "spotify.js", "main.js", "boards.js", "usage.js", "panels.js", "skills.js", "canvas.js", "hire.js", "today.js", "ops.js", "opsview.js", "save.js", "spaceops.js", "data.js", "git.js", "treehelpers.js", "update.js", "asks.js"];
+  const files = ["chrome.js", "nav.js", "tree.js", "agentmenu.js", "voice.js", "spotify.js", "main.js", "boards.js", "usage.js", "panels.js", "skills.js", "map.js", "waiting.js", "termwin.js", "hire.js", "today.js", "ops.js", "opsview.js", "save.js", "spaceops.js", "data.js", "git.js", "treehelpers.js", "update.js", "asks.js"];
   const keys = files.flatMap((file) => [...fs.readFileSync(path.join(root, "mods/hq", file), "utf8").matchAll(/\bt\("([^"]+)"/g)].map((m) => m[1]));
   for (const key of keys) assert.ok(key in en.strings, `missing English translation: ${key}`);
 });

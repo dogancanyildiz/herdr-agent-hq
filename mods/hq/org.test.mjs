@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { buildOrg, bindOrg, org, orgSources, MESSAGE_TTL_MS, SERIES } from "./org.js";
+import { buildOrg, bindOrg, org, orgSources, SERIES } from "./org.js";
 
 const space = (id, name, extra = {}) => ({
   id, name, named: true, folder: extra.folder ?? `/tmp/${name}`, machine: extra.machine ?? null,
@@ -23,26 +23,6 @@ describe("buildOrg", () => {
   it("assigns custom department colours in input order", () => {
     const departments = buildOrg({ spaces: [space("1", "One"), space("2", "Two"), space("3", "Three")], config: { departments: [{ id: "one", match: { space: "One" } }, { id: "two", match: { space: "Two" } }, { id: "three", match: { space: "Three" } }] } }).departments;
     assert.deepEqual(departments.filter((d) => ["one", "two", "three"].includes(d.id)).map((d) => d.color), ["#ff8f40", "#d2a6ff", "#95e6cb"]);
-  });
-  it("links: fresh, between modeled top-level agents, never to self, active while the receiver works", () => {
-    const agents = [agent("a", "s1", "one", "idle"), agent("b", "s2", "two", "working"), agent("c", "s1", "one", "idle")];
-    const now = 1_000_000_000;
-    const msg = (from, at) => ({ "hq.msg.from": from, "hq.msg.at": String(at) });
-    const run = (terminals, list = agents, at = now) => buildOrg({ spaces: [space("s1", "one"), space("s2", "two")], agents: list, terminals, now: at }).links;
-    assert.deepEqual(run([term("a"), term("b", msg("a", now - 20)), term("c")]), [{ from: "a", to: "b", at: now - 20, active: true }]);
-    // Receiver idle: shown, not active.
-    assert.deepEqual(run([term("a", msg("b", now - 5)), term("b"), term("c")]), [{ from: "b", to: "a", at: now - 5, active: false }]);
-    // `now` decides the window, not the clock.
-    assert.equal(run([term("a"), term("b", msg("a", now - 20))], agents, now + MESSAGE_TTL_MS).length, 0);
-    assert.equal(run([term("a"), term("b", msg("a", now - MESSAGE_TTL_MS - 1))]).length, 0);
-    assert.equal(run([term("a"), term("b", msg("a", now + 60_000))]).length, 0, "future time");
-    assert.equal(run([term("a"), term("b", msg("a", "soon"))]).length, 0, "bad time");
-    assert.equal(run([term("a", msg("a", now))]).length, 0, "self");
-    assert.equal(run([term("b", msg("gone", now))]).length, 0, "sender closed");
-    assert.equal(run([term("a"), term("b", msg("a", now))], [agents[0]]).length, 0, "receiver closed");
-    // A sub-agent (has a parent) neither sends nor receives a floor link.
-    assert.equal(run([term("a"), term("c", {}, { parent: "a" }), term("b", msg("c", now))]).length, 0, "sub-agent sender");
-    assert.equal(run([term("a"), term("c", msg("a", now), { parent: "b" })]).length, 0, "sub-agent receiver");
   });
 
   it("keeps legacy Turkish role labels mapped to stable role codes", () => {
@@ -421,7 +401,7 @@ describe("bindOrg + org config load", () => {
 });
 
 describe("demo organisation", () => {
-  it("uses isolated fixture inputs and builds departments, projects, and conversation links", () => {
+  it("uses isolated fixture inputs and builds departments and projects", () => {
     let liveCalls = 0;
     bindOrg({
       spaces: () => { liveCalls++; return [space("private", "Private Client")]; },
@@ -435,7 +415,6 @@ describe("demo organisation", () => {
     for (const name of ["acme-api", "web-shop", "mobile-app", "docs-site", "brand-kit"]) {
       assert.ok(model.zones.some((z) => z.kind === "project" && z.name === name), name);
     }
-    assert.ok(model.links.length > 0);
     assert.ok(orgSources().terminals.every((t) => t.labels["hq.msg.at"] > 0));
   });
 });

@@ -15,7 +15,7 @@ const demoAgents = [
   ["claude-code", "working", "Lead", "Development", "demo-development"], ["codex", "working", "Backend", "acme-api", "demo-acme-api"],
   ["cursor", "blocked", "Frontend", "web-shop", "demo-web-shop"], ["antigravity", "idle", "Docs", "docs-site", "demo-docs-site"],
   ["claude-code", "working", "Lead", "Ops", "demo-ops"], ["codex", "working", "Monitor", "Ops", "demo-ops-build"],
-  ["cursor", "working", "Lead", "Design", "demo-design"], ["antigravity", "done", "Review", "Lounge", "demo-development"],
+  ["cursor", "working", "Lead", "Design", "demo-design", null, 960_000], ["antigravity", "done", "Review", "Lounge", "demo-development"],
   ["claude-code", "working", "Helper", "acme-api", "demo-acme-api", "demo-codex-acme"],
   ["claude-code", "blocked", "Backend", "mobile-app", "demo-mobile-app", null, 420_000], ["copilot", "blocked", "Docs", "brand-kit", "demo-brand-kit", null, 30_000],
 ].map(([app, status, role, space_name, space, address, wait]) => ({ app, status, status_wait_ms: wait ?? (status === "idle" ? 180_000 : status === "blocked" ? 90_000 : 0), tab_name: app, pane_name: role, title: role, space_name, space, address: `demo:${address ?? `${app}:${space}`}` }));
@@ -77,6 +77,19 @@ export const FIXTURES = {
     terminals: demoTerminals,
   },
   "hq.demoAsks": demoAsks,
+  // helpers/talk.py's reply for the map; `at` and `last` are ms from now.
+  "hq.demoTalk": {
+    messages: [
+      ["demo-ops", "demo-acme-api", 49, "The build takes 7 seconds, under the limit."], ["demo-development", "demo-ops", 31, "Should certificate dates go into the file?", true],
+      ["demo-ops", "demo-development", 27, "Done, it is refreshed every 6 hours."], ["demo-design", "demo-ops", 18, "The new version is out, can you check the live site?", true],
+      ["demo-acme-api", "demo-ops", 3, "Deployed. Can you look at the health check?", true],
+    ].map(([from, to, min, text, asks = false]) => { const at = (space) => demoAgents.find((a) => a.space === space && a.status === "working" && a.pane_name !== "Helper").address; return { from: at(from), to: at(to), at: -min * 60e3, text, asks }; }),
+    agents: {
+      "demo:codex:demo-acme-api": { last: -30e3, helpers: [{ name: "review", done: false, at: -30e3 }, { name: "engine", done: true, at: -12 * 60e3 }] },
+      "demo:cursor:demo-design": { last: -14 * 60e3, helpers: [] },
+    },
+    labels: Object.fromEntries(demoAgents.map((a, i) => [a.address, { "agent.context": String([44, 71, 35, 20, 78, 52, 88, 30, 25, 61, 40][i]) }])),
+  },
   "hq.today": {
     at: 1796070000000,
     repos: [

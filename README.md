@@ -2,17 +2,17 @@
 
 [Türkçe](README.tr.md)
 
-Herdr Agent HQ is a Herdr desktop app mod and layout for running many coding agents at once: what waits for you, a canvas of live terminals, and project, quota, token, savings, skills, and machine dashboards. It works with Herdr's built-in panels; Pixel HQ is not required.
+Herdr Agent HQ is a Herdr desktop app mod and layout for running many coding agents at once: who waits for you, a map of who works with whom, and project, quota, token, savings, skills, and machine dashboards. It works with Herdr's built-in panels; Pixel HQ is not required.
 
-![Canvas](docs/screens/canvas.png)
+![Map](docs/screens/map.png)
 
 ## Screens
 
 | Screen | What it shows |
 |---|---|
-| Today | The first screen: agents waiting for you (also those that finished with a question) with guarded replies, CI, PRs ready to merge and unreleased commits per project, self-hosted runners, and due Orbit tasks. |
+| Today | The first screen: CI, PRs ready to merge and unreleased commits per project, self-hosted runners, the last 24 hours, and due Orbit tasks. |
 | Work | Herdr terminals, tabs, panels, files, and changes, with agent role and status in pane headers. The side panel also holds a git history (commit graph, branch and tag labels, right-click actions) and the repository's GitHub issues. |
-| Canvas | Every project is a frame and every terminal a card with its last lines. Drag frames and cards, zoom, set all cards to small, medium or large, or drag a corner to size one card. A click opens the real terminal, a double click goes to its tab; lines join agents that work together. |
+| Map | Every agent at its own place with its state, what it does, its context and its helper agents. Lines join the ones that wrote to each other in the last hour; a dashed line is a question nobody answered. Beside it: who waits for you, with guarded replies, and what happened lately. Drag cards to move them, pull a corner to stretch one, click one to see only its relations. |
 | Projects | Six corners per project (tests, speed, lasting, autonomy, budget, order), the weakest one named, merged PRs per week. |
 | Usage | Claude, Codex, Antigravity, and Copilot quota windows and forecasts, plus tokens and estimated API list-price costs by project, day, and model. |
 | Savings | Tokens saved by [rtk](https://github.com/rtk-ai/rtk), by command and agent; bytes [context-mode](https://github.com/mksglu/context-mode) kept out of agent context, by day and tool; rtk, ponytail, and context-mode coverage per agent. |
@@ -49,7 +49,7 @@ use. It is opt-in because Herdr stops adding its own new default shortcuts to a 
 
 | Feature | macOS | Linux / Windows |
 |---|---|---|
-| Today, Canvas, Projects, sidebar, Usage, Savings, Skillshare, Ops | yes | yes (Ops CPU uses `ps`; a machine without it shows "—") |
+| Today, Map, Projects, sidebar, Usage, Savings, Skillshare, Ops | yes | yes (Ops CPU uses `ps`; a machine without it shows "—") |
 | Voice prompt (ffmpeg `avfoundation` + whisper.cpp) | yes | hidden |
 | Spotify strip (AppleScript) | yes | hidden |
 | Dock badge for blocked agents | yes | where Herdr supports it |
@@ -66,7 +66,7 @@ Agent HQ sends the key only to that address and reads only the task list. To dis
 
 ## Organisation model
 
-The canvas and the sidebar are derived from live Herdr spaces and agent terminal labels; it keeps no separate project registry. Ops areas and remote machine areas go under Ops, the Development area is its common room, and other areas become Development projects. `org.role` sets an agent's role; otherwise the tab name supplies it. An agent tagged `org.role=lead` leads its area, or the first Claude agent does. `org.dept` and `org.project` override automatic placement. The organisation sidebar can create departments, reorder them by dragging their headers (the canvas follows the same order), assign projects, drag project rows to reorder them within a department or move them to another, and move agents. Its shared assignments are stored as Herdr mod state; the mapping rules are described in [the data contract](docs/CONTRACT.md).
+The map and the sidebar are derived from live Herdr spaces and agent terminal labels; it keeps no separate project registry. Ops areas and remote machine areas go under Ops, the Development area is its common room, and other areas become Development projects. `org.role` sets an agent's role; otherwise the tab name supplies it. An agent tagged `org.role=lead` leads its area, or the first Claude agent does. `org.dept` and `org.project` override automatic placement. The organisation sidebar can create departments, reorder them by dragging their headers, assign projects, drag project rows to reorder them within a department or move them to another, and move agents. Its shared assignments are stored as Herdr mod state; the mapping rules are described in [the data contract](docs/CONTRACT.md).
 
 ## Data and privacy
 
@@ -98,7 +98,7 @@ Recordings are temporary and removed after transcription.
 
 The Spotify status strip is macOS-only. It reads and controls the running Spotify app through AppleScript; it does not use account credentials or a network API. macOS may ask you to allow Herdr to automate Spotify.
 
-Install `hq-send` with the project installer to label the receiving terminal with the sender and message time before sending. The canvas uses that metadata to draw a line between two agents that talked. The macOS Dock badge shows the number of blocked agents.
+Install `hq-send` with the project installer to label the receiving terminal with the sender and message time before sending. The map reads messages between Claude Code sessions from their own logs on this computer; for other programs it uses that label. The macOS Dock badge shows the number of blocked agents.
 
 ## Development
 

@@ -27,6 +27,9 @@ export const line = (...cells) => h_flex().w_full().min_h(36).py(5).gap(12).item
 export const strong = (text, color = P.fg) => div().font_semibold().text_color(color).truncate().child(text);
 export const muted = (text) => div().text_color(P.mut).child(text);
 
+// Wrapped text of at most `n` lines at `px` size; Herdr has no line clamp.
+export const lines = (text, n, px = 13) => div().text_size(px).line_height(1.4).max_h(Math.ceil(px * 1.4) * n).overflow_hidden().child(text);
+
 // 0..100; `mark` is where the bar should be by now.
 export const meter = (value, color = P.blue, mark = null) => div().relative().w_full().h(10).rounded(5).bg(P.line)
   .child(div().absolute().left(0).top(0).h_full().rounded(5).w(`${Math.max(0, Math.min(100, value ?? 0))}%`).bg(color))

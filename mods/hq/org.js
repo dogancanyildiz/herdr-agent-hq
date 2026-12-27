@@ -1,4 +1,4 @@
-// Organisation model: spaces/agents/terminals → zones for the canvas and tree.
+// Organisation model: spaces/agents/terminals → zones for the tree.
 // buildOrg is pure (node --test); org() reads live herdr data after bindOrg().
 // Stock colours, kept here so this file stays herdr-free for unit tests; views draw them through ink() (palette.js).
 import { FIXTURES } from "./fixtures.js";
@@ -22,7 +22,6 @@ const DEPT_META = {
 };
 
 const CONFIG_TTL_MS = 30_000;
-export const MESSAGE_TTL_MS = 15 * 60_000;
 
 let live = {
   spaces: () => [],
@@ -548,16 +547,7 @@ export function buildOrg({ spaces = [], agents = [], terminals = [], config: raw
     if (!id.startsWith("dept:") || id === "dept:development" || id === "dept:ops") continue;
     departments.push({ id: z.dept, name: z.name, color: z.color, builtin: false });
   }
-
-  const agentByAddress = new Map((agents ?? []).filter((a) => !termBy.get(a.address)?.parent).map((a) => [a.address, a]));
-  const latestLinks = new Map();
-  for (const [to, term] of termBy) {
-    const from = term.labels?.["hq.msg.from"], at = Number(term.labels?.["hq.msg.at"]);
-    if (!from || from === to || !Number.isFinite(at) || at > now || now - at > MESSAGE_TTL_MS || !agentByAddress.has(from) || !agentByAddress.has(to)) continue;
-    const key = `${from}\0${to}`, previous = latestLinks.get(key);
-    if (!previous || at > previous.at) latestLinks.set(key, { from, to, at, active: agentByAddress.get(to).status === "working" });
-  }
-  return { zones: out, departments, needs, counts, links: [...latestLinks.values()] };
+  return { zones: out, departments, needs, counts };
 }
 
 function cleanZone(z) {

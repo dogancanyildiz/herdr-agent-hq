@@ -14,4 +14,5 @@ export const hc = async (...a) => { H.calls.push(["hc", ...a]); return (await H.
 export const openOverlay = log("openOverlay"), closeOverlay = log("closeOverlay"), setAgentOrder = log("setAgentOrder");
 export const knownAgents = async (...a) => { H.calls.push(["knownAgents", ...a]); return H.knownAgents ?? []; }, pickFolder = async (...a) => { H.calls.push(["pickFolder", ...a]); return H.picked ?? null; }, updates = () => null, setBadge = log("setBadge");
 export const theme = () => { H.themeReads = (H.themeReads ?? 0) + 1; return H.theme ?? NIGHT; };
+export const themes = () => H.themes ?? [], writeTextFile = async (...a) => { H.calls.push(["writeTextFile", ...a]); return H.writeTextFile?.(...a) ?? null; };
 export const keys = () => [], nextCommand = () => new Promise(() => {});

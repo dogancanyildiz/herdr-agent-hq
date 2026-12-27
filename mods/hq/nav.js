@@ -14,6 +14,8 @@ import { openBranches, openSync } from "./gitpop.js";
 import { openPr } from "./prpop.js";
 import { performMove } from "./agentmenu.js";
 import { reconcileVoice, resumeVoice, voiceCommand, voiceTick } from "./voice.js";
+import { setMode, syncContrast } from "./appearance.js";
+import { openThemes } from "./thememenu.js";
 import { t, lang } from "./i18n/index.js";
 
 export const SCREENS = [
@@ -69,6 +71,8 @@ const textW = (s) => String(s ?? "").length * 6.6;
 const VALUE_MAX = 160; // repo and branch names are cut with an ellipsis past this
 const CHECK = { ok: "✓", fail: "✗", run: "●", none: "—" }, TONE = live({ ok: "green", fail: "red", run: "yellow", none: "dim" });
 
+const THEME_W = 60; // the light/dark button and its ▾, always shown
+
 const chip = (label, value, color = P.fg, caret = false) =>
   h_flex().gap(6).items_center().px(8).h(24).flex_none().border(1).border_color(P.line).text_color(P.mut)
     .when(Boolean(label), (el) => el.child(label))
@@ -117,6 +121,8 @@ export default class Nav {
       }
     });
     cx.timer.every(1000, (cx) => {
+      const dark = Boolean(settings()?.dark);
+      if (dark !== this.dark) { this.dark = dark; cx.spawn(syncContrast); }
       const st = shared("hq.voice")?.status;
       if (this.voiceBusy || !st) return;
       this.voiceBusy = true;
@@ -211,6 +217,14 @@ export default class Nav {
     return out;
   }
 
+  themeButton() {
+    const dark = Boolean(settings()?.dark);
+    return h_flex().flex_none().gap(2)
+      .child(clickable(div().px(8).h(24).flex().items_center().border(1).border_color(P.line).text_color(P.fg).child(dark ? "☀" : "☾"),
+        "nav-theme", (cx) => cx.spawn(() => setMode(dark ? "light" : "dark")), t(dark ? "theme.toLight" : "theme.toDark")))
+      .child(clickable(div().px(4).h(24).flex().items_center().border(1).border_color(P.line).text_size(9).text_color(P.dim).child("▾"), "nav-themes", () => openThemes(), t("theme.menu")));
+  }
+
   render() {
     const on = activeScreen();
     const quota = data("hq.quota"), rtk = data("hq.rtk");
@@ -221,7 +235,7 @@ export default class Nav {
     const withLabels = this.gitParts(true), bare = this.gitParts(false);
     const sum = (list, group) => list.filter((p) => p.group === group).reduce((a, p) => a + p.w + 4, 0);
     const level = barLevel((this.width ?? Infinity) - 12, {
-      fixed: SCREENS.reduce((a, [, label]) => a + 28 + textW(t(label)), 0) + sum(bare, "fixed"),
+      fixed: SCREENS.reduce((a, [, label]) => a + 28 + textW(t(label)), 0) + sum(bare, "fixed") + THEME_W,
       quota: quotaChips.reduce((a, [l, v]) => a + chipW(l, v) + 4, 12),
       ci: sum(bare, "ci"), labels: sum(withLabels, "fixed") - sum(bare, "fixed"), pr: sum(bare, "pr"),
     });
@@ -240,6 +254,7 @@ export default class Nav {
         .on_click(() => show(id)).child(t(label))))
       .child(div().flex_1())
       .children(parts.map((p) => p.el))
-      .when(level < 1, (el) => el.child(div().w(8).flex_none()).children(quotaChips.map(([l, v]) => chip(l, v))));
+      .when(level < 1, (el) => el.child(div().w(8).flex_none()).children(quotaChips.map(([l, v]) => chip(l, v))))
+      .child(this.themeButton());
   }
 }

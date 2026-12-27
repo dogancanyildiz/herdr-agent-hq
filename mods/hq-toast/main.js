@@ -1,4 +1,4 @@
-// Ayu Dark notifications with optional command actions.
+// Notifications with optional command actions.
 
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";

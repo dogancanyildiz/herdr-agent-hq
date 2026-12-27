@@ -80,6 +80,7 @@ The collector does not write these values.
 | `hq.voice` | Voice recording state `{ terminal, started, wav, pid?, status, since? }` | `voice.js` |
 | `hq.voiceReq`, `hq.move`, `hq.demoReq` | Stamped requests `{ ..., at }`; the nav copy runs each once | Buttons, agent menu, and `main.js` for key commands |
 | `hq.updateRun` | Epoch ms while an install is in progress; ignored after 5 min. Cleared with no notification when `update.status` is `0`. | Status bar update chip |
+| `hq.contrastWas` | `{ value }` while light mode has raised `minimum_contrast` in `settings.json`, else null; `value` null means the key was absent | `appearance.js`, run by the nav |
 | `hq.gitReq` | `{ at }`: a git or gh command just ran; the nav reads git and GitHub again on its next 2 s tick | Branch, sync and PR popups |
 
 ## Top bar git and GitHub

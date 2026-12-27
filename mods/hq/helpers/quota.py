@@ -222,7 +222,18 @@ def _codex_from_rpc(result: dict, now: int, skip_expired: bool = False) -> dict 
     out = {"id": "codex", "name": "Codex", "ok": True, "limits": limits}
     if plan:
         out["plan"] = str(plan)
+    credits = _reset_credits(result.get("rateLimitResetCredits"))
+    if credits:
+        out["reset_credits"] = credits
     return out
+
+
+def _reset_credits(summary) -> dict | None:
+    """Banked limit resets Codex reports. Read only: redeeming one cannot be undone, so nothing here does it."""
+    if not isinstance(summary, dict) or not isinstance(summary.get("availableCount"), int):
+        return None
+    rows = [c for c in summary.get("credits") or [] if isinstance(c, dict) and c.get("status") == "available"]
+    return {"available": summary["availableCount"], "expires_at": sorted(e for e in (to_epoch_ms(c.get("expiresAt")) for c in rows) if e is not None)}
 
 
 def _codex_from_sessions(now: int) -> dict | None:
@@ -398,6 +409,30 @@ def _pick_agy_weekly(buckets: list[dict], by_id: dict) -> dict | None:
     return weekly[0]
 
 
+def _agy_limits(buckets: list[dict], by_id: dict, now: int) -> list[dict]:
+    """Every model group's own 5-hour and weekly window. One weekly stays the provider's (role "weekly"), the
+    other group's gets id "weekly_model", like Claude's model week."""
+    def group(b: dict) -> str:
+        return "other_models" if str(b.get("id", "")).startswith("3p") else "gemini"
+
+    dated = [b for b in buckets if to_epoch_ms(b.get("reset_time")) is not None]
+    split = len({group(b) for b in dated}) > 1
+    main = _pick_agy_weekly(buckets, by_id)
+    limits = []
+    for b in dated:
+        name, used = str(b.get("id", "")), (1 - float(b["remaining_fraction"])) * 100
+        if name.endswith("5h"):
+            lim = _limit("session", "", used, to_epoch_ms(b.get("reset_time")), SESSION_MS, now)
+        elif "weekly" in name:
+            lim = _limit("weekly" if b is main else "weekly_model", "", used, to_epoch_ms(b.get("reset_time")), WEEK_MS, now, True)
+        else:
+            continue
+        if split or group(b) == "other_models":
+            lim["scope"] = group(b)
+        limits.append(lim)
+    return limits
+
+
 def fetch_agy(now: int) -> dict:
     bin_ = which("agy") or (os.path.expanduser("~/.local/bin/agy") if os.access(os.path.expanduser("~/.local/bin/agy"), os.X_OK) else None)
     if not bin_:
@@ -421,18 +456,7 @@ def fetch_agy(now: int) -> dict:
     if not buckets:
         return {"id": "agy", "name": "Antigravity", "ok": False, "reason": "no limits"}
     by_id = {b["id"]: b for b in buckets if b.get("id")}
-    limits = []
-    session_b = by_id.get("gemini-5h") or next((b for b in buckets if str(b.get("id", "")).endswith("5h")), None)
-    if session_b and to_epoch_ms(session_b.get("reset_time")) is not None:
-        used = (1 - float(session_b["remaining_fraction"])) * 100
-        limits.append(_limit("session", "", used, to_epoch_ms(session_b.get("reset_time")), SESSION_MS, now))
-    weekly_b = _pick_agy_weekly(buckets, by_id)
-    if weekly_b:
-        used = (1 - float(weekly_b["remaining_fraction"])) * 100
-        lim = _limit("weekly", "", used, to_epoch_ms(weekly_b.get("reset_time")), WEEK_MS, now, True)
-        if str(weekly_b.get("id", "")).startswith("3p"):
-            lim["scope"] = "other_models"
-        limits.append(lim)
+    limits = _agy_limits(buckets, by_id, now)
     if not limits:
         return {"id": "agy", "name": "Antigravity", "ok": False, "reason": "no limits"}
     assign_roles(limits, now)

@@ -26,7 +26,8 @@ export const withAppearance = (text, mode) => put(parse(text), "appearance", mod
 // The settings text and what to remember for the way back, or null when there is nothing to do.
 export function withContrast(text, dark, was) {
   const obj = parse(text), value = obj.minimum_contrast ?? null;
-  if (!dark) return was || (value ?? 1) >= LIGHT_CONTRAST ? null : { text: put(obj, "minimum_contrast", LIGHT_CONTRAST), was: { value } };
+  // `was` beside a value it does not name: the person changed it while light. The same value: a raise cut off before its write.
+  if (!dark) return (value ?? 1) >= LIGHT_CONTRAST || (was && was.value !== value) ? null : { text: put(obj, "minimum_contrast", LIGHT_CONTRAST), was: { value } };
   if (!was) return null;
   return { text: value === LIGHT_CONTRAST ? put(obj, "minimum_contrast", was.value) : text, was: null };
 }
@@ -42,7 +43,7 @@ export async function editSettings(change) {
 }
 
 const guarded = async (work) => {
-  try { await work(); } catch (e) { notify({ title: t("theme.failed"), body: String(e?.message ?? e), level: "error" }); }
+  try { await work(); return true; } catch (e) { notify({ title: t("theme.failed"), body: String(e?.message ?? e), level: "error" }); return false; }
 };
 
 // mode: "light", "dark", or null to follow the system.
@@ -53,9 +54,15 @@ export async function pickTheme({ id, light }) {
   if (light === Boolean(settings()?.dark)) await setMode(light ? "light" : "dark");
 }
 
-export const syncContrast = () => guarded(async () => {
-  const dark = Boolean(settings()?.dark);
+// The person's value is remembered before the raise is written and forgotten after it is put back, so a cut
+// at any point can be finished by the next sync. True when settings.json fits `dark`.
+// shortcut: only this layout's top bar syncs; another layout that must restore the value needs its own call.
+export const syncContrast = (dark = Boolean(settings()?.dark)) => guarded(async () => {
   let out = null;
-  await editSettings((text) => { out = withContrast(text, dark, shared("hq.contrastWas") ?? null); return out?.text; });
-  if (out) setShared("hq.contrastWas", out.was);
+  await editSettings((text) => {
+    out = withContrast(text, dark, shared("hq.contrastWas") ?? null);
+    if (out?.was) setShared("hq.contrastWas", out.was);
+    return out?.text;
+  });
+  if (out && !out.was) setShared("hq.contrastWas", null);
 });

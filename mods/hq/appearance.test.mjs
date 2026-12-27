@@ -71,6 +71,42 @@ test("syncContrast there and back leaves settings.json as it was", async () => {
   assert.equal(H.shared["hq.contrastWas"], null);
 });
 
+test("a raise cut off between remembering and writing is finished later, and still comes back", async () => {
+  H.settings.dark = false;
+  const write = H.writeTextFile; let atWrite;
+  H.writeTextFile = async () => { atWrite = H.shared["hq.contrastWas"]; throw new Error("cut"); };
+  assert.equal(await syncContrast(), false);
+  assert.deepEqual(atWrite, { value: 1 }, "remembered before the write");
+  H.writeTextFile = write;
+  assert.equal(await syncContrast(), true);
+  assert.equal(JSON.parse(file).minimum_contrast, 3);
+  H.settings.dark = true; await syncContrast();
+  assert.equal(JSON.parse(file).minimum_contrast, 1);
+});
+
+test("a value lowered by hand while light stays", () => {
+  assert.equal(withContrast('{"minimum_contrast":2}', false, { value: 1 }), null);
+});
+
+test("the top bar syncs on a switch, one at a time, and tries a failed sync again", async () => {
+  const { default: Nav } = await import("./nav.js");
+  const ticks = [], navCx = { notify() {}, spawn: (fn) => { fn(navCx); }, timer: { every: (ms, fn) => { if (ms === 1000) ticks.push(fn); }, after() {} } };
+  const nav = new Nav(); H.shared["hq.langPromptDismissed"] = true;
+  nav.init({}, navCx);
+  const tick = async () => { ticks[0](navCx); await settle(); };
+  H.settings.dark = false; await tick();
+  assert.equal(JSON.parse(file).minimum_contrast, 3);
+  const good = file; file = "{ mid-edit"; H.settings.dark = true; await tick(); await tick();
+  assert.equal(H.calls.filter((c) => c[0] === "notify").length, 1, "one notice, not one a second");
+  file = good; nav.contrastRetry = 0; await tick();
+  assert.equal(JSON.parse(file).minimum_contrast, 1);
+  const write = H.writeTextFile; let release; H.settings.dark = false;
+  H.writeTextFile = async (...a) => { await new Promise((r) => { release = r; }); return write(...a); };
+  await tick(); H.settings.dark = true; await tick();
+  H.writeTextFile = write; release(); await settle(); await tick();
+  assert.equal(JSON.parse(file).minimum_contrast, 1, "dark again after a quick there and back");
+});
+
 test("picking a theme of the other lightness switches the mode; one of the same does not touch settings", async () => {
   await pickTheme({ id: "agent-hq-macchiato", light: false });
   assert.equal(JSON.parse(file).appearance, undefined);

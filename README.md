@@ -32,7 +32,7 @@ herdr-app do layout.switch --name agent-hq
 
 The installer copies the mods (`hq`, `hq-tabs`, `hq-toast`, `hq-graph`, `hq-issues`), layout, and themes to the Herdr config directory, and the `hq-send` helper to `~/.local/bin`. Herdr reloads changed files automatically. Use `ctrl-shift-l` to cycle layouts. `herdr-app do hq.demo` switches sample data on and off.
 
-The ☀/☾ button in the top bar switches between light and dark; ▾ beside it lists six themes (Ice, Paper, White, Night, Macchiato, Emerald) and "Follow the Mac". The switch is Herdr's own `appearance` in `settings.json`, so other layouts with a light and a dark theme follow it too. In light mode the layout also raises `minimum_contrast` to 3, so terminal programs with dark-theme colors stay readable, and puts your value back in dark mode.
+The ☀/☾ button in the top bar switches between light and dark; ▾ beside it lists six themes (Ice, Paper, White, Night, Macchiato, Emerald) and "Follow the Mac". The switch is Herdr's own `appearance` in `settings.json`, so other layouts with a light and a dark theme follow it too. In light mode the layout also raises `minimum_contrast` to 3, so terminal programs with dark-theme colors stay readable, and puts your value back in dark mode. It can do that only while this layout is open: go back to dark before you switch to another layout or uninstall.
 
 After `./install.sh` from a tagged git clone, a newer tag shows a status-bar chip (`v0.2.0 → v0.3.0`); click it to update. A clone with no tag (describe is only a commit hash) never shows the chip.
 

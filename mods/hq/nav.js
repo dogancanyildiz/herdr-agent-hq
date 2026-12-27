@@ -91,6 +91,7 @@ export default class Nav {
     // A mod reload ends running tasks but can keep this object: a read cut off mid-way would leave its
     // in-flight flag set and no read would ever start again (the bar then shows no git chips at all).
     this.busy = false; this.voiceBusy = false; this.handling = {};
+    this.dark = undefined; this.contrastBusy = false; this.contrastRetry = 0;
     if (checking()) return;
     if (!lang() && !shared("hq.langPromptDismissed") && !languagePrompted) {
       languagePrompted = true;
@@ -122,7 +123,12 @@ export default class Nav {
     });
     cx.timer.every(1000, (cx) => {
       const dark = Boolean(settings()?.dark);
-      if (dark !== this.dark) { this.dark = dark; cx.spawn(syncContrast); }
+      if (dark !== this.dark && !this.contrastBusy && Date.now() >= this.contrastRetry) {
+        this.contrastBusy = true;
+        cx.spawn(async () => {
+          try { if (await syncContrast(dark)) this.dark = dark; else this.contrastRetry = Date.now() + 60e3; } finally { this.contrastBusy = false; }
+        });
+      }
       const st = shared("hq.voice")?.status;
       if (this.voiceBusy || !st) return;
       this.voiceBusy = true;

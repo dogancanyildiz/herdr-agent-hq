@@ -1,10 +1,10 @@
 # Herdr Agent HQ
 
 A light or dark window for running many coding agents at once. A 232px sidebar on the left lists
-departments, projects and agents with a status dot each. On the right, a row of six screen buttons
-(WORK, FLOOR, USAGE, SAVINGS, SKILLSHARE, OPS) switches the big stage: the normal Herdr terminals with
-role-aware pane headers, a pixel-art office where every agent is a small animal at a desk, quota and
-token boards, rtk and context-mode savings, Skillshare distribution and machine health. A status bar along the bottom
+departments, projects and agents with a status dot each. On the right, a row of eight screen buttons
+(TODAY, WORK, CANVAS, USAGE, PROJECTS, SAVINGS, SKILLSHARE, OPS) switches the big stage: what waits for you,
+the normal Herdr terminals with role-aware pane headers, a canvas with every terminal as a card, quota and
+token boards, project health, rtk and context-mode savings, Skillshare distribution and machine health. A status bar along the bottom
 counts working, blocked, done and idle agents, and holds a voice button and a Spotify strip. The
 interface is in English by default, with Turkish available.
 
@@ -44,7 +44,7 @@ folder and runs programs.
 | `osascript -e <script>` talking to the Spotify app | `spotify.js` | now playing, prev/play-pause/next | every 2 s while visible (every ~30 s after a permission denial), plus clicks |
 | `sh -c` → `ffmpeg -f avfoundation -i :default -ac 1 -ar 16000 -t 120 <wav>`; `ps -p`, `kill -INT/-0/-KILL`, `test -f`, `mkdir -p`, `rm -f` | `voice.js` | voice prompt recording | only when the person presses a voice button |
 | `whisper-cli` (Homebrew path, else PATH) `-m ~/.cache/whisper/ggml-large-v3-turbo.bin -l <UI language> -nt -np -f <wav> --prompt <names>` | `voice.js` | transcription | after a recording stops |
-| `herdr-app do tab.new --name <role> --space <id> --argv <agent run> --focus false` | Floor, hire popup | start an agent at an empty desk | on click only |
+| `herdr-app do tab.new --name <role> --space <id> --argv <agent run> --focus false` | Canvas, hire popup | start an agent in a project | on click only |
 | `hc label <terminal> org.role=… / org.dept=… / org.project=…` | pane header, hire popup, move menu | write organisation labels | on click only |
 | `mkdir -p ~/Development/<name>` | sidebar | folder for a new department room | on click only |
 | `hc label <receiver> hq.msg.from=… hq.msg.at=…` then `hc send` | `bin/hq-send` (agents call it, not the mod) | conversation badges | when an agent uses `hq-send` |
@@ -96,60 +96,33 @@ Colours below are named by their old dark hex; what is drawn is the theme slot (
 | ├ Brand row | 46px, drags the window | `#0d1017`; 76px left inset on macOS (not fullscreen) for the window buttons | 28×28 pixel-building mark, two editable lines "HERDR" (9.5px, `#5a6673`) over "AGENT HQ" (13px semibold, `#bfbdb6`), search and collapse icons (26px squares, 15px icons) |
 | ├ Tree | fills | 12px text | department headings in their colour (Development `#89b4fa`, Ops `#fab387`, custom ones from `#d2a6ff #f29668 #aad94c #ffb454 #95e6cb`), 28px project rows (▸, 7px status square, name, agent count), 24px agent rows when opened; "+ department" and "+ project" at the bottom |
 | └ Footer | 62px | two 26px buttons, `#141821` with `#2d3640` border | SETTINGS (with a 6px amber dot when an app update is ready), ADD MACHINE |
-| Nav bar | 42px, drags the window | `#0d1017`, 11px text | six 28px screen buttons (active one filled `#e6b450` with dark text); on the right, git chips (`repo ▾`, `branch ▾` in amber, `⇅ ↑n ↓m` or a yellow `publish` with no upstream, changes), for a github.com remote `PR #n ✓ a/b` (or `+ PR`) and `CI ● state` (or one grey `gh —` when gh is missing or logged out), then Claude / Codex weekly % and rtk saved tokens. Narrowing drops, in order: quota/rtk, CI, the repo/branch labels, PR; repo and branch names cut at 160px |
+| Nav bar | 42px, drags the window | `#0d1017`, 11px text | eight 28px screen buttons (active one filled `#e6b450` with dark text); on the right, git chips (`repo ▾`, `branch ▾` in amber, `⇅ ↑n ↓m` or a yellow `publish` with no upstream, changes), for a github.com remote `PR #n ✓ a/b` (or `+ PR`) and `CI ● state` (or one grey `gh —` when gh is missing or logged out), then Claude / Codex weekly % and rtk saved tokens. Narrowing drops, in order: quota/rtk, CI, the repo/branch labels, PR; repo and branch names cut at 160px |
 | Stage | fills | a `stack`, one screen at a time | see below |
 | Status bar | 28px | `#0d1017`, 11px `#8a9199` | "HERDR AGENT HQ" in amber, machine name (or "this computer"), four counts with 7px coloured squares, then VOICE button, Spotify strip (max 520px) and "⌘⇧P COMMANDS" (the palette key read from `keys()`) |
 
-The six screens (all boards use a 16px-padded `#10141c` page with 1px `#1b1f29` border, cards on
+The screens (all boards use a 16px-padded `#10141c` page with 1px `#1b1f29` border, cards on
 `#0d1017`, 10px uppercase section captions):
 
 | Button | Stack child | Content |
 |---|---|---|
+| TODAY (default) | `today` | waiting list (blocked agents and agents that finished with a question, oldest first) with numbered, yes, write and go buttons; release pipeline per project; own runners and their queue; last 24 hours; due Orbit tasks |
 | WORK | `workview` | 42px tab strip (`hq-tabs`), then the active tab's panes (8px gap, `#10141c`, 1px `#1b1f29` border, `#e6b450` when focused, 16×14 terminal padding) and a hidden 368px Files / Changes / history panel (min 280, max 900); the history child `graph` is `hq-graph`, a renamed copy of [herdr-git-graph](https://github.com/rabeeh-ta/herdr-git-graph) (MIT) without its update check, in HQ's language; the issues child `issues` is `hq-issues`, a renamed copy of [herdr-issues](https://github.com/jankeesvw/herdr-issues) (MIT) that opens links with the platform's opener and fetches body images only from GitHub's hosts. Each pane has a 36px header (`hq` role `pane`) |
-| FLOOR (default) | `floor` | pixel office: a 128px wall (`#141821`, 8px `#2d3640` skirting) with three night-city windows, a "TODAY" whiteboard (working / blocked / done·idle counts), a clock, Claude·week and Codex·week bars, a "SHIP IT" poster, an rtk whiteboard; below, department columns of boxed cards as wide as the stage: a thin meeting strip on top, the first sidebar department's column in the middle (2× wide) with the others alternating left / right, each a room card with its themed decor over its project cards, a thin lounge strip at the bottom |
+| CANVAS | `canvas` | every project a frame in its colour, every terminal a card with its last lines; see Canvas details |
+| PROJECTS | `projects` | list with a small six-corner figure per project, the picked project's big hexagon with the reason beside each corner, merged PRs per week, other numbers |
 | USAGE | `usage` | per provider: big forecast headline (22px semibold, green/yellow/red bar), a 30px weekly bar split by project colour with a yellow hatched forecast tail and a 2px elapsed tick, weekday labels; cumulative burn charts; a breakdown card with a 24h / 7d / 30d / all range switch, tokens and API list-price cost, per-project sparkline rows, daily stacked bars, per-model bars, unavailable providers |
 | SAVINGS | `save` | rtk: total saved headline, top-two commands, a 34px output-vs-trimmed bar, daily savings area chart, trim rate per command (dots on a 0–100% line), top commands bars; context-mode (`hq.ctx`): bytes kept out of context headline, daily curve, top tools; rtk / ponytail / context-mode coverage per agent |
 | SKILLSHARE | `skills` | distribution flow map (source box with curves to each target, green synced / yellow not), Dashboard and Sync buttons, agent × (skill, ponytail, rtk, hook) matrix with ■ ◧ ·, context cost bars, library, today's log |
 | OPS | `ops` | machines online and alert headlines; per machine: last-hour CPU area chart and three 70px rings (CPU, memory, disk; green ≤65, yellow ≤85, red above); last 24 hours strips (48 cells of 30 min: ok green, warn yellow, down red, gap grey); duty list (agents in the space named "Ops"); scheduled jobs |
 
-Floor details: department columns of boxed cards (`floorlayout.js`, pure and tested), as wide as the stage.
-A thin meeting strip (90px) runs across the top under the wall: a long whiteboard with "leads meet here",
-kanban stickies and scribbles, a long table with chairs on both sides, a small plant at each end
-(`meetingRoom` in `decor.js`). Below it, one column per department in sidebar order: the first in the middle,
-about twice as wide as a wing (2 units against 1); the 2nd left of it, the 3rd right, then further left,
-further right. When the wings would be under 220px, departments wrap into another row of equal-width
-columns, centre first; very narrow, everything is one column (no sideways scroll above 320px). A column holds
-its department's room card (desks, then the department's themed decor inside the card) and, under it, that
-department's project cards: two per row when the column is at least 518px wide, else one, each row as tall
-as its tallest card. Gaps are 18px across and 26px down (room for the title tab). A thin lounge strip runs
-across the bottom: standing figures on the left, couch, coffee table, coffee machine with steam and water
-cooler at the right end. Cards: 4px border in the zone colour at `8c` alpha over a `22`-alpha fill, a
-coloured title tab sticking out 14px above the top-left (name, kind, and for projects their department), a
-meta tag top-right, desks in rows of 116px (138px per row). Decor themes live in `floorthemes.js` (one
-keyword table, EN and TR; short keys match whole words); each item is drawn in `decor.js` in its fixed box,
-without ids: Development a cafeteria (coffee machine with steam, mug table, plant); Ops a NOC sign,
-monitoring wall and cable tray beside its server racks; security a vault door, a terminal wall cycling green
-code (`.frames`), a CCTV pole with a blinking LED, a shield and a yellow/black restricted stripe; design an
-easel, palette and mood board; sales a bell and target board; support a headset desk and ticket board; HR a
-bookshelf and plant wall; data a chart wall; anything else a generic office (bookshelf, plant, printer).
-Layout results are cached by zone ids, sizes, order and width. Drag a project card (4px threshold) onto
-another department's column (its room card or any of its project cards): the card follows the pointer,
-the target's room card lights up (`44` fill, accent border) and the drop calls `moveSpace`; Esc or a drop
-outside every column cancels; demo mode never writes. The drag listeners sit on the view's root and work
-from window `position` only (the press gives the floor's window origin); a window listener's
-`local_position` is measured from its own element, not the floor area. The page's `ScrollHandle` offset
-change since the press is added on every move and again at release, so scrolling the long centre column
-while holding a card keeps the drop under the pointer. Dropped on another card of its own department, the card
-reorders instead (`reorderProjects`, `hq.org.projectOrder`): before or after that card by the half the pointer is
-in — left/right when the column holds several cards per row, top/bottom when one — shown by a 4px accent bar in
-the gap on that side; elsewhere in its own column nothing happens. Only cards of projects with a space can be dragged. The move is the space's assignment only:
-agents someone placed elsewhere by hand (`org.dept`/`org.project` labels, e.g. the lounge or another
-project) stay where they are. A seated desk is 104×124px: chair `#5a6673`, monitor 36×26 with a 4px frame and
-three status-coloured code lines, desk `#b08968` / top `#d4a57c` / legs `#7f5f48`, the agent figure
-36px tall, a name plate (role in caps, then name), a 4px context bar under it (green/yellow/red) and up to
-four 7×9 teal squares for sub-agents. Standing figures (lounge) are 70×104. Leads get a 14×6 yellow pixel
-crown and a yellow plate border. Empty desks have a dashed plate reading "+ open agent". Ops gets one server rack (56×84, six blinking
-LEDs) per machine among its desks.
+Canvas details (`canvas.js`; `canvaslayout.js` and `canvasmodel.js` are pure and tested): the view pans with the wheel,
+zooms with ⌘-wheel or pinch (15% to 200%) and until something is moved keeps showing everything. Frames fill rows
+of a window-shaped block; dragging a frame carries its cards, a card dragged out stretches its frame, and frames nobody
+placed by hand make room. Cards come in three sizes for all (`SIZES`: 320×230, 380×290, 500×360, text 11, 12 and 14px;
+the toolbar button goes round and keeps the zoom), or one card is sized from its corner and its neighbours keep their distance.
+Lines wrap and the newest stay at the bottom. Under 85% the program and the time go, under 42% a card is its status
+colour and name. Lines join parents and helpers and agents that wrote to each other. Places live in `hq.canvas`; terminal
+text never does. A click opens the live terminal in a floating window, a double click goes to its tab, a right click
+opens the agent menu, or on empty canvas the "open here" popup. Tidy (pressed twice) forgets places and dragged sizes.
 
 Figures (`pets.js`, drawn from rectangles): Claude → orange crab `#D97757`, Codex → blue robot
 `#5B6CF0`, OpenCode → penguin, Antigravity (`agy`) → blue/orange arch, Hermes → herald with wings,
@@ -171,12 +144,12 @@ DONE green, INFO blue), bold title in that colour, one muted body line.
 
 **Agent statuses**
 
-| Status | Colour | Sidebar / status bar | Floor | Pane header / tab |
+| Status | Colour | Sidebar / status bar | Canvas | Pane header / tab |
 |---|---|---|---|---|
-| working | `#59c2ff` | blue square | bubble "…", monitor lines pulse (1.2s), figure types on a laptop | blue WORKING tag; ◌ on the tab |
-| blocked | `#ffb454` | yellow square; Dock badge shows the blocked count; the brand mark's fourth window blinks amber (0.9s) | yellow "!" bubble blinking (1s), figure waves a claw; a yellow banner "n waiting" above the floor with **all questions**, **Go to terminal** and **Peek** | yellow BLOCKED tag; ! on the tab |
-| done | `#aad94c` | green square | green ✓ bubble, figure celebrates; the agent also stands in the lounge strip while keeping its desk | green DONE tag; ✓ on the tab |
-| idle | `#2d3640` square (`#5a6673` tag) | grey square | "z" bubble, figure on a coffee break | grey IDLE tag |
+| working | `#59c2ff` | blue square | blue dot and word | blue WORKING tag; ◌ on the tab |
+| blocked | `#ffb454` | yellow square; Dock badge shows the blocked count; the brand mark's fourth window blinks amber (0.9s) | 2px yellow border; a "Waiting for you n" button goes to the first one | yellow BLOCKED tag; ! on the tab |
+| done | `#aad94c` | green square | green dot and word | green DONE tag; ✓ on the tab |
+| idle | `#2d3640` square (`#5a6673` tag) | grey square | grey dot and word | grey IDLE tag |
 
 A project row's square shows its most urgent agent (blocked, then done, working, idle). The brand mark
 lights one of its four windows blue per working agent (up to four).
@@ -197,7 +170,7 @@ lights one of its four windows blue per working agent (up to four).
   ↑/↓ suggests. `PR` / `+ PR` / `CI` → popup `pr` (470×480): title, branch → base, size, review, merge
   readiness, agent, checks, recent runs; Send failure to agent, Re-run failed, Ready/Draft, Merge….
   Each popup action stamps `hq.gitReq`; the nav then reads git and GitHub again.
-- Status bar "n blocked" (clickable only when n > 0) and the floor banner's **all questions** → popup `asks`
+- Status bar "n blocked" (clickable only when n > 0) → popup `asks`
   (460×520): one card per waiting top-level agent, oldest wait first. Header: program · space · role · how
   long it has waited; body: the cleaned last ~12 lines of its terminal (`hc read`, every 5 s); a reply field
   (Enter or **Send**; only if the agent is still blocked on the question the card shows, else the card says
@@ -221,7 +194,7 @@ lights one of its four windows blue per working agent (up to four).
 - Sidebar: drag a department header onto another to reorder departments (`hq.org.order`): over the upper
   half of a header it lands before it, over the lower half after it, shown by an accent edge on that side.
   Releasing off every header, Esc or a press under 4px cancels; demo mode never writes. The order drives
-  the floor's columns. "Choose existing folder…" files a space already on that folder (trailing slashes
+  the canvas's frames. "Choose existing folder…" files a space already on that folder (trailing slashes
   ignored, symlinks resolved with `realpath`) under the department; a department room's folder is only
   selected (toast), and a space that never appears gives an error toast.
 - Sidebar: drag a project row (4px threshold, Esc cancels, a press under it is still a click that selects the
@@ -230,12 +203,11 @@ lights one of its four windows blue per working agent (up to four).
   moves there (`moveSpace`, the header lights up). Its own header or room row, or released off every row,
   writes nothing; demo mode never writes. The ▸, ⇄ and right click keep working.
 - Project order (`hq.org.projectOrder: { [deptId]: [spaceId…] }`) is applied in `org()`, so the sidebar and
-  the floor show the same order. Projects missing from a list follow in the default order (busiest first);
+  the canvas show the same order. Projects missing from a list follow in the default order (busiest first);
   unknown ids are ignored; a move drops the project from the old list and appends it to the new one (when
   that department has a list); a store without it keeps the default order.
-- Floor: drag a project card onto a department's column to move it there; click a desk → WORK and `agent.focus`; right-click → the agent move popup; click an empty desk (or the "+" desk, which first asks for a role) →
-  hire popup (280×320) listing installed agents (`knownAgents()`), which starts one in that space and
-  labels it `org.role=<seat>`.
+- Canvas: "+ open agent" on a frame → hire popup (260×340) listing a plain terminal and the installed agents
+  (`knownAgents()`), which starts one in that space.
 - Pane header: click the name to rename (`pane.rename`); click the role tag to type a role or pick one of
   seven chips (Lead, Frontend, Backend, DevOps, Test, Docs, Review), written as `org.role`. A failed write
   shows red text for 4s and a toast.
@@ -260,15 +232,15 @@ dialog "Choose your language / Dilini seç" offers English and Türkçe; it appe
 (`hq.langPromptDismissed`). Later: brand menu → **Language…**. Turkish switches number format too
 (`2,93M`, `%42`). `hq-tabs` and `hq-toast` follow `hq.lang` with their own small string tables.
 
-**Demo mode.** `herdr-app do hq.demo` flips `hq.demo`. Every board, the floor, sidebar and nav then draw
+**Demo mode.** `herdr-app do hq.demo` flips `hq.demo`. Every board, the canvas, sidebar and nav then draw
 `fixtures.js` (nine sample agents, repo "acme-api" on "main"); the collector stops publishing and every
 write (moves, hires, renames, labels, voice) is disabled. Run it again to leave.
 
 **Organisation.** Zones come from live spaces and terminal labels. Space "Development" is the
 Development room, space "Ops" (or any remote space) goes to Ops, every other space is a project under
 Development. Labels `org.dept`, `org.project`, `org.role` override. `org.role=lead`, else the first
-Claude agent, leads a zone. Every project shows empty desks for the Frontend, Backend and Docs roles nobody holds, then a "+" desk whose popup suggests Test, DevOps, Review and other open roles. A message sent with `hq-send`
-within the last 15 minutes draws a teal "↔ name" badge on both desks, pulsing while the receiver works.
+Claude agent, leads a zone. A message sent with `hq-send`
+within the last 15 minutes draws a line between both cards, bright while the receiver works.
 
 ## Built from
 
@@ -297,13 +269,15 @@ root row (padding 8, gap 8, divider 0)
 │ └ sidebar-footer block hq {role:"brand", footer:true}  62px
 └ work column (gap 8)
   ├ hq-nav         block hq {role:"nav"}                 42px  window_drag
-  ├ stage          stack, active "floor"
+  ├ stage          stack, active "today"
   │ ├ workview column
   │ │ ├ tabs-row row 42px → tabs block hq-tabs (window_drag)
   │ │ └ work-body row (padding 8, gap 8)
   │ │   ├ main   {tab:"active", pane:{header:{content: hq {role:"pane"}, reveal:"always", height:36, position:"top"}, gap 8, lone:true}}
   │ │   └ panel column 368px hidden → panel-body stack [files (mod files), changes (mod changes), graph (mod hq-graph), issues (mod hq-issues)]
-  │ ├ floor   block hq {role:"floor"}
+  │ ├ today   block hq {role:"today"}
+  │ ├ canvas  block hq {role:"canvas"}
+  │ ├ projects block hq {role:"projects"}
   │ ├ usage   block hq {role:"usage"}
   │ ├ save    block hq {role:"save"}
   │ ├ skills  block hq {role:"skills"}
@@ -313,7 +287,7 @@ root row (padding 8, gap 8, divider 0)
     └ hq-data  block hq {role:"data"}    0px (invisible collector)
 ```
 
-**`hq` roles** (`main.js`): `nav`, `tree`, `floor`, `usage`, `save`, `skills`, `ops`, `brand`
+**`hq` roles** (`main.js`): `nav`, `tree`, `today`, `canvas`, `usage`, `projects`, `save`, `skills`, `ops`, `brand`
 (+`footer`), `status`, `pane` (any props with `pane`), `data`, and overlay roles `hire`, `move`,
 `agent`, `brandmenu`, `lang`, `branches`, `sync`, `pr`, `asks`. Each role is a plain class with `init(props, cx)` / `render(cx)`. With no
 role during `herdr-app check`, `main.js` builds every role except `pane` and renders each at 1200×800
@@ -337,7 +311,7 @@ with fixtures.
 | Key | Writer | Contents |
 |---|---|---|
 | `hq.quota`, `hq.tokens`, `hq.rtk`, `hq.ctx`, `hq.skills`, `hq.ops`, `hq.update` | `data` role only | `{at, ...}` or `{at, error}`; shapes in `docs/CONTRACT.md` and `fixtures.js` |
-| `hq.org` | sidebar, move popup, floor drop | `{departments, assign, order?, projectOrder?}`; `order` (department ids) is written by dragging sidebar headers, `projectOrder` by dropping a project on another of its department |
+| `hq.org` | sidebar, move popup | `{departments, assign, order?, projectOrder?}`; `order` (department ids) is written by dragging sidebar headers, `projectOrder` by dropping a project on another of its department |
 | `hq.updateAt` | `data` role; the update chip clears it after an install | epoch ms of the last update check |
 | `hq.contrastWas` | `appearance.js` | the person's `minimum_contrast`, kept while light mode raises it |
 | `hq.updateRun`, `hq.gitReq` | status bar update chip; git, sync and PR popups | install in progress; "read git again" stamp |
@@ -360,12 +334,10 @@ long work ends. So every copy listens with `nextCommand()` and writes a stamped 
 `hq.move` directly. The `nav` copy polls these every 200ms, runs each new one once, and drops requests
 older than 5s.
 
-**i18n.** `mods/hq/i18n/{en,tr}.js` (the same flat dotted keys in each, plural objects `{one, other}`, `fmt`
-helpers for Turkish suffixes), `locales.js` lists them, `index.js` exports `t`, `lang`, `setLang`,
+**i18n.** `mods/hq/i18n/{en,tr}.js` (the same flat dotted keys in each, plural objects `{one, other}`), `locales.js` lists them, `index.js` exports `t`, `lang`, `setLang`,
 `languages`. Missing keys fall back to English. See `docs/TRANSLATING.md`.
 
-**Art.** All drawn in code with `div` rectangles and `.loop("opacity", ...)`: the office furniture,
-racks, windows and crown in `floor.js`; the figures and their moods in `pets.js` (canvas 368×240 units,
+**Art.** All drawn in code with `div` rectangles and `.loop("opacity", ...)`: the figures and their moods in `pets.js` (canvas 368×240 units,
 scaled to height); the 7×7 building mark (4px cells) in `chrome.js`. Charts are GPUI paths in percent
 coordinates (`charts.js`, `window.paint_path`). Icons: `mods/hq/icons/*.svg` (close, keyboard, plus,
 search, settings, sidebar, split-down, split-right, unzoom, zoom), referenced as `mods/hq/icons/<n>.svg`.
@@ -382,8 +354,8 @@ blocked `#ffb454`, ansi9 red, ansi3 peach, ansi13 mauve, ansi14 teal, ansi5 pink
   Don't call `setShared` or `notify` from `render` (Herdr re-renders every mod and loops).
 - **No timers.** QuickJS has no `setTimeout`: use `cx.timer.every`, `cx.spawn`, and `.loop()` for motion.
   `a ?? b || c` is a syntax error. Every clickable element needs a unique `.id()`.
-- **Floor width.** `on_size_change` gives window pixels; divide by `settings().zoom` before using it for
-  column widths.
+- **Sizes.** `on_size_change` gives window pixels; divide by `settings().zoom` first. An element goes to one parent
+  only, and `child(null)` fails the whole view; the test double refuses both.
 - **Department colours.** `org.js` and `orgstore.js` hand out stock hexes so they run under `node --test` without
   Herdr. Draw them through `ink()`: it maps those to theme slots and makes a person's own colour readable.
 - **Voice is macOS only.** ffmpeg uses `avfoundation`; `whisper-cli` comes from Homebrew or PATH and
@@ -412,17 +384,17 @@ blocked `#ffb454`, ansi9 red, ansi3 peach, ansi13 mauve, ansi14 teal, ansi5 pink
 - `herdr-app check mods/hq`, `herdr-app check mods/hq-tabs` and `herdr-app check mods/hq-toast` each
   print `check passed`.
 - `node --test 'mods/**/*.test.mjs'` and `(cd mods/hq/helpers && python3 -I -m unittest)` pass.
-- `herdr-app do layout.switch '{"name":"agent-hq"}'` shows the sidebar, nav, FLOOR screen and status bar;
-  each of the six nav buttons shows its screen and highlights in amber.
+- `herdr-app do layout.switch '{"name":"agent-hq"}'` shows the sidebar, nav, TODAY screen and status bar;
+  each of the eight nav buttons shows its screen and highlights in amber.
 - With no `hq.lang` set, the language dialog opens once; choosing Türkçe turns the nav into
-  ÇALIŞMA, ŞİRKET, ... Turkish labels and a restart does not reopen the dialog.
+  BUGÜN, ÇALIŞMA, ... Turkish labels and a restart does not reopen the dialog.
 - `herdr-app do hq.demo` fills every board with sample data and shows repo "acme-api" in the nav; running
   it again returns to live data.
-- An agent that turns blocked shows a blinking "!" on its desk, the waiting banner, a yellow status-bar
+- An agent that turns blocked shows a yellow border on its card, a row on TODAY, a yellow status-bar
   count and a Dock badge.
 - Within a few minutes of a visible window, USAGE shows each installed provider's weekly bar, SAVINGS
   shows rtk totals (if rtk is installed) and context-mode totals (if context-mode is installed), and OPS shows "this computer" with CPU, memory and disk rings.
-- Clicking a desk switches to WORK and focuses that agent; clicking an empty desk lists installed agents.
+- Double-clicking a card switches to WORK and focuses that agent; "+ open agent" on a frame lists installed agents.
 - Renaming a pane role in its header adds `org.role` to the terminal (`hc get <t>` shows it) and the
   desk's plate changes.
 - On macOS with ffmpeg, whisper-cli and the model installed, VOICE records, stops and pastes the

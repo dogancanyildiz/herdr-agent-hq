@@ -6,7 +6,7 @@ import { agents, appHome, checking, hc, machines, panes, readTextFile, setShared
 import { P, STATUS, heat, ink, tint } from "./kit.js";
 import { bindOrg, org, orgSources } from "./org.js";
 import { canvasModel } from "./canvasmodel.js";
-import { CARD, HEAD, bounds, detail, fit, layout, parseStore, pinned, prune, tidy, zoomAt } from "./canvaslayout.js";
+import { HEAD, SIZES, bounds, detail, fit, layout, parseStore, pinned, prune, resizeAll, resizeCard, tidy, upgraded, zoomAt } from "./canvaslayout.js";
 import { openAgentMenu } from "./agentmenu.js";
 import { cleanAsk } from "./asks.js";
 import { openHire } from "./hire.js";
@@ -17,7 +17,7 @@ import { t } from "./i18n/index.js";
 
 bindOrg({ spaces, agents, terminals, appHome, readTextFile, shared });
 
-const CLICK_PX = 4, DOUBLE_MS = 300, LINES = 10;
+const CLICK_PX = 4, DOUBLE_MS = 300, LINES = 40;
 const READS = 8, READ_MS = 15000; // `hc read` at once; one that hangs longer is given up on
 const ROLES = ["lead", "review", "helper", "monitor", "break", "agent", "generalLead", "onCall", "frontend", "backend", "devops", "test", "docs"];
 const ZONE_NAMES = { "dept:development": "org.development", "dept:ops": "org.ops", shared: "org.shared" };
@@ -43,6 +43,8 @@ export default class Canvas {
     this.drag = null; this.last = null; this.front = []; this.sure = 0; this.movedAt = 0;
     this.handle = cx?.focus_handle?.() ?? null; // keyboard for Esc while dragging
     if (checking()) return;
+    const old = upgraded(shared("hq.canvas"));
+    if (old) setShared("hq.canvas", old);
     this.view = this.store().view;
     cx.timer.every(1000, (cx) => { this.keep(); this.read(cx); });
     // New text and the passing minutes draw together, not once per card.
@@ -102,7 +104,7 @@ export default class Canvas {
     const v = this.view;
     if (!v) return true;
     const x = c.x * v.z + v.x, y = c.y * v.z + v.y;
-    return x < this.size.w && y < this.size.h && x + CARD.w * v.z > 0 && y + CARD.h * v.z > 0;
+    return x < this.size.w && y < this.size.h && x + c.w * v.z > 0 && y + c.h * v.z > 0;
   }
 
   look(view, cx) { this.view = view; this.movedAt = Date.now(); cx.notify(); }
@@ -115,10 +117,10 @@ export default class Canvas {
     this.look({ ...this.view, x: this.view.x + e.delta.x / k, y: this.view.y + e.delta.y / k }, cx);
   }
 
-  // kind: "view" | "frame" | "card". Every drag is measured from the press in window pixels, so app zoom cannot drift it.
+  // kind: "view" | "frame" | "card" | "size" (a card's corner). Every drag is measured from the press in window pixels, so app zoom cannot drift it.
   press(kind, id, e, cx) {
     cx.stop_propagation();
-    this.drag = { kind, id, x: e.position.x, y: e.position.y, moved: false, demo: demo(), view: this.view, store: pinned(this.store(), this.out) };
+    this.drag = { kind, id, x: e.position.x, y: e.position.y, moved: false, demo: demo(), view: this.view, store: pinned(this.store(), this.out), cards: this.out.cards };
     if (kind !== "view") { const f = kind === "frame" ? id : this.out.cards.find((c) => c.address === id)?.frame; this.front = [...this.front.filter((x) => x !== f), f]; }
     this.handle?.focus();
   }
@@ -135,7 +137,8 @@ export default class Canvas {
       const part = d.kind === "frame" ? "frames" : "cards", from = d.store[part][d.id], z = k * this.view.z;
       const f = d.kind === "frame" ? d.id : from.f, frames = { ...d.store.frames, [f]: { ...d.store.frames[f], m: true } };
       d.next = { ...d.store, frames };
-      d.next[part] = { ...d.next[part], [d.id]: { ...d.next[part][d.id], x: from.x + dx / z, y: from.y + dy / z } };
+      if (d.kind === "size") { const c = d.cards.find((c) => c.address === d.id); d.next = resizeCard(d.next, d.cards, d.id, c.w + dx / z, c.h + dy / z); }
+      else d.next[part] = { ...d.next[part], [d.id]: { ...d.next[part][d.id], x: from.x + dx / z, y: from.y + dy / z } };
     }
     cx.notify();
   }
@@ -177,7 +180,7 @@ export default class Canvas {
     const card = this.shown.frames.flatMap((f) => f.cards).find((c) => c.status === "blocked"), at = card && this.out.cards.find((c) => c.address === card.address);
     if (!at) return;
     const z = Math.max(0.85, this.view.z);
-    this.look({ z, x: this.size.w / 2 - (at.x + CARD.w / 2) * z, y: this.size.h / 2 - (at.y + CARD.h / 2) * z }, cx);
+    this.look({ z, x: this.size.w / 2 - (at.x + at.w / 2) * z, y: this.size.h / 2 - (at.y + at.h / 2) * z }, cx);
     this.openCard(this.find(card.address));
   }
 
@@ -194,9 +197,17 @@ export default class Canvas {
   tidyUp(cx) {
     if (Date.now() - this.sure > 4000) { this.sure = Date.now(); cx.notify(); cx.timer.after(4100, (cx) => cx.notify()); return; }
     this.sure = 0;
-    this.save(tidy());
-    this.out = layout(this.shown.frames, tidy());
+    const next = tidy(this.store());
+    this.save(next);
+    this.out = layout(this.shown.frames, next);
     this.fitAll(cx);
+  }
+
+  // Small, medium, large, small: every card and its text. A card dragged to its own size keeps that size.
+  nextSize(cx) {
+    const store = pinned(this.store(), this.out), all = Object.keys(SIZES), next = resizeAll(store, all[(all.indexOf(store.size) + 1) % all.length], this.view, this.size.w, this.size.h);
+    this.save(next);
+    this.look(next.view, cx);
   }
 
   frameEl(f, box) {
@@ -215,7 +226,7 @@ export default class Canvas {
     const { z } = this.view, level = detail(z), color = STATUS[c.status] ?? P.line2, word = c.status ? t(`status.${c.status}`) : t("canvas.terminal");
     const wait = c.status === "blocked", size = font(12, z), got = demo() ? { lines: cleanAsk(FIXTURES["hq.demoAsks"][c.address] ?? t("canvas.demoText"), LINES) } : this.text.get(c.address);
     const inkOf = c.status === "idle" || !c.status ? P.mut : color;
-    const root = v_flex().id(`card-${c.address}`).absolute().left(at.x * z + this.view.x).top(at.y * z + this.view.y).w(CARD.w * z).h(CARD.h * z)
+    const root = v_flex().id(`card-${c.address}`).absolute().left(at.x * z + this.view.x).top(at.y * z + this.view.y).w(at.w * z).h(at.h * z)
       .rounded(8 * z).border(wait ? 2 : 1).border_color(wait ? P.yellow : P.line2).overflow_hidden().cursor_pointer().hover((s) => s.border_color(P.accent))
       .on_mouse_down("left", (e, cx) => this.press("card", c.address, e, cx))
       .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); if (c.agent) openAgentMenu({ address: c.address, name: titleOf(c) }); });
@@ -225,7 +236,7 @@ export default class Canvas {
         .child(div().max_w_full().px(3).truncate().font_semibold().child(titleOf(c)))
         .when(wait, (el) => el.child(div().max_w_full().px(3).truncate().text_size(10).child(word)));
     }
-    const text = font(11, z), row = text * 1.4, head = size * 2.2, fits = Math.max(1, Math.floor((CARD.h * z - head - 10 * z - 5) / row));
+    const text = font(SIZES[this.sizeNow].text, z), row = text * 1.4, head = size * 2.2, fits = Math.max(1, Math.floor((at.h * z - head - 10 * z - 5) / row));
     const near = level === "near", time = near && c.since ? ago(c.since) : "";
     return root.bg(P.panel)
       .child(h_flex().flex_none().h(head).px(10 * z).gap(7 * z).items_center().bg(P.raised).text_size(size)
@@ -235,14 +246,17 @@ export default class Canvas {
         .child(div().flex_1())
         .child(div().flex_none().text_color(inkOf).child(time ? `${word} · ${time}` : word)))
       .child(v_flex().flex_1().min_h(0).justify_end().overflow_hidden().px(10 * z).py(5 * z).text_size(text).text_color(P.mut).font_family(String(settings()?.font_family ?? "JetBrains Mono"))
-        .children(got?.failed ? [div().text_color(P.dim).child(t("canvas.unreadable"))] : (got?.lines ?? []).slice(-fits).map((l) => div().flex_none().h(row).line_height(1.4).whitespace_nowrap().child(l || " "))))
-      .when(c.ctx != null, (el) => el.child(div().flex_none().w_full().h(3).bg(P.line).child(div().h_full().w(`${Math.max(0, Math.min(100, c.ctx))}%`).bg(heat(c.ctx)))));
+        .children(got?.failed ? [div().text_color(P.dim).child(t("canvas.unreadable"))] : (got?.lines ?? []).slice(-fits).map((l) => div().flex_none().w_full().min_h(row).line_height(1.4).child(l || " "))))
+      .when(c.ctx != null, (el) => el.child(div().flex_none().w_full().h(3).bg(P.line).child(div().h_full().w(`${Math.max(0, Math.min(100, c.ctx))}%`).bg(heat(c.ctx)))))
+      .child(div().id(`card-size-${c.address}`).absolute().right(0).bottom(0).w(16).h(16).cursor_nwse_resize()
+        .on_mouse_down("left", (e, cx) => this.press("size", c.address, e, cx))
+        .child(div().absolute().right(3).bottom(3).w(8).h(8).border_r(2).border_b(2).border_color(P.dim)));
   }
 
   linkEl(link, at) {
     const a = at.get(link.from), b = at.get(link.to), v = this.view;
     if (!a || !b) return null;
-    const mid = (c) => [(c.x + CARD.w / 2) * v.z + v.x, (c.y + CARD.h / 2) * v.z + v.y], [x0, y0] = mid(a), [x1, y1] = mid(b);
+    const mid = (c) => [(c.x + c.w / 2) * v.z + v.x, (c.y + c.h / 2) * v.z + v.y], [x0, y0] = mid(a), [x1, y1] = mid(b);
     const path = PathBuilder.stroke(link.active ? 2.5 : 1.5).move_to(x0, y0).line_to(x1, y1).build();
     return globalThis.window.paint_path(path, link.active ? P.accent : tint(P.mut, "77")).absolute().top(0).left(0).size_full();
   }
@@ -254,6 +268,7 @@ export default class Canvas {
     return h_flex().absolute().left(12).right(12).bottom(12).gap(4).text_size(12)
       .when(waiting > 0, (el) => el.child(button("canvas-waiting", t("canvas.waiting", { n: waiting }), (cx) => this.goWaiting(cx), P.yellow)))
       .child(div().flex_1())
+      .child(button("canvas-size", t(`canvas.size.${this.sizeNow}`), (cx) => this.nextSize(cx)))
       .child(button("canvas-out", "−", (cx) => this.zoomTo(this.view.z / 1.25, cx)))
       .child(button("canvas-100", `${Math.round(this.view.z * 100)}%`, (cx) => this.zoomTo(1, cx)))
       .child(button("canvas-in", "+", (cx) => this.zoomTo(this.view.z * 1.25, cx)))
@@ -269,8 +284,8 @@ export default class Canvas {
       offline: new Set(list.filter((m) => m.name != null && m.layout !== "ready").map((m) => m.name)),
     };
     if (was && was.demo !== this.drawn.demo) { this.drag = null; this.movedAt = 0; this.view = this.store().view; }
-    const model = this.model(), out = layout(model.frames, this.drag?.next ?? this.store(), Boolean(this.drag));
-    this.shown = model; this.out = out;
+    const model = this.model(), store = this.drag?.next ?? this.store(), out = layout(model.frames, store, Boolean(this.drag));
+    this.shown = model; this.out = out; this.sizeNow = store.size;
     // Until the person moves something the view keeps showing everything: projects and the size arrive late.
     if (!this.view || (!this.drag && !this.movedAt && !this.store().view)) this.view = fit(bounds(out.frames), this.size.w, this.size.h);
     const boxes = new Map(out.frames.map((f) => [f.id, f])), at = new Map(out.cards.map((c) => [c.address, c]));

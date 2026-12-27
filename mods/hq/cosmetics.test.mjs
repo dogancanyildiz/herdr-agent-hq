@@ -1,7 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { floorWaitMs } from "./floor-wait.js";
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
 
@@ -18,12 +17,6 @@ describe("cosmetics", () => {
     assert.equal(mood("blocked", BLOCKED_SCOWL), "scowl");
     assert.equal(mood("working", 1_000_000), "stab");
     assert.equal(mood("done", 1_000_000), "happy");
-  });
-
-  it("starts null changed_at wait from this view's first sight", () => {
-    assert.equal(floorWaitMs(null, 1200, 1000), 200);
-    assert.equal(floorWaitMs(500, 1200, 1000), 700);
-    assert.equal(floorWaitMs(null, 800, 1000), 0);
   });
 
   it("uses a 16px close hit target and native working animation", () => {

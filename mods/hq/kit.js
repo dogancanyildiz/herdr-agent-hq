@@ -18,7 +18,6 @@ export { P, live, ink, tint };
 export const SERIES = live(["blue", "peach", "mauve", "teal", "pink", "yellow"]);
 
 export const STATUS = live({ working: "blue", blocked: "yellow", done: "green", idle: "line2" });
-export const STATUS_TR = { working: t("status.working"), blocked: t("status.blocked"), done: t("status.done"), idle: t("status.idle") };
 
 // Threshold colour for a 0..100 gauge (context, quota, disk).
 export const heat = (pct) => (pct > 85 ? P.red : pct > 65 ? P.yellow : P.green);
@@ -74,7 +73,6 @@ export function bar(value, color = P.green, { h = 8, mark = null } = {}) {
     .when(mark != null, (el) => el.child(div().absolute().top(-3).h(h + 4).w(2).left(`${mark}%`).bg(P.fg)));
 }
 
-export const swatch = (color, size = 9) => div().w(size).h(size).flex_none().bg(color);
 
 // Shown by a view whose data has not arrived yet, or failed.
 export const empty = (text) => div().size_full().flex().items_center().justify_center().text_color(P.dim).child(text);

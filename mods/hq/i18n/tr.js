@@ -1,89 +1,19 @@
-const VOWELS = "aeıioöuü";
-const ACC_BUF = { a: "ı", ı: "ı", e: "i", i: "i", o: "u", u: "u", ö: "ü", ü: "ü" };
-const SOFTEN = { p: "b", ç: "c", t: "d", k: "ğ" };
-
-/** Last vowel of a Turkish word (for suffix harmony). */
-function lastVowel(s) {
-  let lastV = "e";
-  for (let i = s.length - 1; i >= 0; i--) {
-    const ch = s[i].toLocaleLowerCase("tr");
-    if (VOWELS.includes(ch)) { lastV = ch; break; }
-  }
-  return lastV;
-}
-
-/** Accusative buffer vowel from last stem vowel. */
-function accBuf(v) {
-  return ACC_BUF[v] || "i";
-}
-
-/**
- * Turkish accusative. Numbers get an apostrophe (30 → 30'u).
- * Softens p/ç/t/k before a vowel suffix (kapak → kapağı).
- */
-function turkishAccusative(word) {
-  const s = String(word || "").trim();
-  if (!s) return s;
-  if (/\d$/.test(s)) {
-    // Read the trailing number's ones/tens for harmony; default ı-class.
-    const m = /(\d+)$/.exec(s);
-    const n = Number(m[1]);
-    const ones = n % 10;
-    const tens = Math.floor(n / 10) % 10;
-    // Pronunciation last vowel ≈ ones digit, else tens: 0/9→ı, 1/4/7→i, 2/8→i, 3/5→ü, 6→ı
-    const NUM_V = { 0: "ı", 1: "i", 2: "i", 3: "ü", 4: "e", 5: "e", 6: "ı", 7: "i", 8: "i", 9: "u" };
-    const TEN_V = { 1: "o", 2: "i", 3: "u", 4: "ı", 5: "i", 6: "ı", 7: "i", 8: "e", 9: "a" };
-    const v = ones !== 0 ? NUM_V[ones] : (tens !== 0 ? TEN_V[tens] : "ü");
-    return `${s}'${accBuf(v)}`;
-  }
-  let stem = s;
-  let last = stem.slice(-1);
-  const lower = last.toLocaleLowerCase("tr");
-  if (SOFTEN[lower] && stem.length > 1) {
-    const soft = SOFTEN[lower];
-    stem = stem.slice(0, -1) + (last === lower ? soft : soft.toLocaleUpperCase("tr"));
-    last = stem.slice(-1);
-  }
-  const buf = accBuf(lastVowel(stem));
-  if (VOWELS.includes(last.toLocaleLowerCase("tr"))) return `${stem}y${buf}`;
-  return `${stem}${buf}`;
-}
-
-/**
- * Dative suffix for a percent number: 60→a, 40→a, 7→ye, 0→a, 94→e.
- * Based on the last non-zero digit's Turkish pronunciation.
- */
-function turkishPercentDative(n) {
-  const abs = Math.abs(Math.round(Number(n) || 0));
-  const ONES = { 0: "a", 1: "e", 2: "ye", 3: "e", 4: "e", 5: "e", 6: "ya", 7: "ye", 8: "e", 9: "a" };
-  const TENS = { 1: "a", 2: "ye", 3: "a", 4: "a", 5: "ye", 6: "a", 7: "e", 8: "e", 9: "a" };
-  if (abs === 0) return "a";
-  if (abs % 100 === 0) return "e"; // 100, 200…
-  const ones = abs % 10;
-  const tens = Math.floor(abs / 10) % 10;
-  if (ones !== 0) return ONES[ones];
-  if (tens !== 0) return TENS[tens];
-  return "e";
-}
-
-
 export default {
   code: "tr", name: "Turkish", native: "Türkçe",
   plural: (n) => n === 1 ? "one" : "other",
-  fmt: { turkishAccusative, turkishPercentDative, periodWords: (limit) => { const dur = Number(limit?.duration_ms), label = String(limit?.label || ""), days = Number(limit?.days) || (dur > 0 ? dur / 864e5 : (Number((/(\d+)\s*gün/i.exec(label) || [])[1]) || 7)), nearWeek = !(days > 0) || Math.abs(days - 7) < 1; if (nearWeek) return { noun:"hafta", accusative:"haftayı", this:"bu hafta", of:"haftanın", short:"hafta", days:7 }; const raw = label.split("·").pop().trim() || `${days} günlük`, noun = /pencere/i.test(raw) ? raw : `${raw} pencere`; return { noun, accusative:turkishAccusative(noun), this:"bu pencere", of:"pencerenin", short:raw, days }; } },
   strings: {
-    "nav.workview": "ÇALIŞMA", "nav.floor": "ŞİRKET", "nav.usage": "KULLANIM", "nav.save": "TASARRUF", "nav.skills": "SKILLSHARE", "nav.ops": "OPS",
-    "nav.noRepo": "depo değil", "nav.repo": "depo", "nav.branch": "dal", "nav.remote": "uzak", "nav.none": "yok", "nav.changes": "değişiklik", "nav.startupError": "Başlangıç: {message}", "nav.error": "hq.{kind}",
-    "brand.renameHint": "Değiştirmek için tıkla", "brand.settings": "AYARLAR", "brand.addMachine": "MAKİNE EKLE", "brand.search": "Ara", "brand.collapse": "Kenar çubuğunu daralt", "brand.menu": "Marka seçenekleri", "brand.language": "Dil…", "brand.rename": "Yeniden adlandır…", "brand.renameTop": "Üst satırı yeniden adlandır", "brand.renameName": "Adı değiştir", "brand.edit": "Markayı düzenle", "brand.renamePrompt": "Bir marka satırı seç", "brand.languageTitle": "Dil",
+    "nav.workview": "ÇALIŞMA", "nav.usage": "KULLANIM", "nav.save": "TASARRUF", "nav.skills": "SKILLSHARE", "nav.ops": "OPS",
+    "nav.noRepo": "depo değil", "nav.repo": "depo", "nav.branch": "dal", "nav.remote": "uzak", "nav.none": "yok", "nav.changes": "değişiklik", "nav.error": "hq.{kind}",
+    "brand.settings": "AYARLAR", "brand.addMachine": "MAKİNE EKLE", "brand.search": "Ara", "brand.collapse": "Kenar çubuğunu daralt", "brand.menu": "Marka seçenekleri", "brand.language": "Dil…", "brand.rename": "Yeniden adlandır…", "brand.renameTop": "Üst satırı yeniden adlandır", "brand.renameName": "Adı değiştir", 
     "status.thisComputer": "bu bilgisayar", "status.commands": "KOMUTLAR", "status.working": "çalışıyor", "status.blocked": "bekliyor", "status.done": "bitti", "status.idle": "boşta",
     "update.tooltip": "Yeni sürüm — güncellemek için tıkla", "update.running": "Güncelleniyor…", "update.title": "Güncelleme", "update.voiceBusy": "Güncellemeden önce ses kaydını durdur", "update.failed": "Güncelleme başarısız", "update.failedLog": "Güncelleme başarısız — ~/.cache/hq/update.log", "update.notInHead": "{version} bu klonun dalında yok. Klonu etiketi içeren dala geçirin (genelde main).",
     "pane.rename": "Adı değiştir", "pane.changeRole": "Rolü değiştir", "pane.roleWriteFailed": "Rol yazılamadı", "pane.moveAgent": "Ajanı taşı", "pane.splitRight": "Sağa böl", "pane.splitDown": "Aşağı böl", "pane.zoomOut": "Küçült", "pane.zoomIn": "Büyüt", "pane.close": "Kapat", "pane.terminal": "Terminal", "pane.roleLead": "Şef", "pane.roleFrontend": "Frontend", "pane.roleBackend": "Backend", "pane.roleDevops": "DevOps", "pane.roleTest": "Test", "pane.roleDocs": "Docs", "pane.roleReview": "İnceleme",
-    "tree.newDepartment": "+ bölüm", "tree.newProject": "+ proje", "tree.departmentName": "bölüm adı", "tree.chooseFolder": "Var olan klasörü seç…", "tree.pickFolderPrompt": "Seç", "tree.folderIsRoom": "{name} bir bölüm odası; yerinde kalıyor.", "tree.openFailed": "{folder} proje olarak açılamadı.", "tree.projectName": "proje adı", "tree.moveProject": "Başka bölüme taşı", "tree.moveAgent": "Ajanı taşı", "tree.addProject": "Bu bölüme proje aç", "tree.removeDepartment": "Bölümü kaldır (projeleri eski yerine döner)", "tree.empty": "boş · proje taşıyabilirsin", "tree.newProjectLabel": "yeni proje → {name}", "tree.projectMachine": "makine: {name}", "tree.remoteHint": "ad ya da oradaki klasör: /yol, ~/yol", "tree.machineGone": "{name} artık bağlı değil.", "tree.moveDepartment": "BÖLÜME TAŞI", "tree.room": "{name} odası", "tree.shared": "Ortak alan", "tree.reset": "Kendi yerine döndür", "tree.moveFailed": "bölüm alanı açılamadı",
+    "tree.newDepartment": "+ bölüm", "tree.newProject": "+ proje", "tree.departmentName": "bölüm adı", "tree.chooseFolder": "Var olan klasörü seç…", "tree.pickFolderPrompt": "Seç", "tree.folderIsRoom": "{name} bir bölüm odası; yerinde kalıyor.", "tree.openFailed": "{folder} proje olarak açılamadı.", "tree.projectName": "proje adı", "tree.moveProject": "Başka bölüme taşı", "tree.moveAgent": "Ajanı taşı", "tree.addProject": "Bu bölüme proje aç", "tree.removeDepartment": "Bölümü kaldır (projeleri eski yerine döner)", "tree.empty": "boş · proje taşıyabilirsin", "tree.newProjectLabel": "yeni proje → {name}", "tree.projectMachine": "makine: {name}", "tree.remoteHint": "ad ya da oradaki klasör: /yol, ~/yol", "tree.machineGone": "{name} artık bağlı değil.", "tree.moveDepartment": "BÖLÜME TAŞI", "tree.room": "{name} odası", "tree.moveFailed": "bölüm alanı açılamadı",
     "agentMenu.moving": "TAŞINIYOR…", "agentMenu.move": "TAŞI", "agentMenu.shared": "Ortak alan", "agentMenu.reset": "Kendi yerine döndür", "agentMenu.labelFailed": "hc label başarısız", "agentMenu.moveFailed": "Ajan taşınamadı",
-    "voice.title": "Sesle istem", "voice.startup": "Başlangıç: {message}", "voice.micError": "Mikrofon açılamadı (izin?)", "voice.recordingMissing": "Kayıt süreci bulunamadı", "voice.fileMissing": "Kayıt dosyası bulunamadı", "voice.whisperFailed": "Ses yazıya çevrilemedi; whisper-cli ve modeli kontrol edin", "voice.noSpeech": "Konuşma algılanmadı", "voice.clipboard": "Metin panoda, ⌘V ile yapıştır", "voice.busy": "Başka bir bölmede kayıt sürüyor", "voice.selectAgent": "Önce bir ajan seç", "voice.stop": "Kaydı durdur ve yazıya çevir", "voice.write": "Sesle istem yaz", "voice.transcribing": "Ses yazıya çevriliyor", "voice.recording": "KAYIT", "voice.transcribingShort": "ÇEVRİLİYOR", "voice.label": "SES", "voice.statusTooltip": "Seçili ajana sesle yaz (⌃⇧M)", "voice.error": "Sesle istem", "voice.microphone": "Mikrofon açılamadı (izin?)",
+    "voice.title": "Sesle istem", "voice.startup": "Başlangıç: {message}", "voice.micError": "Mikrofon açılamadı (izin?)", "voice.recordingMissing": "Kayıt süreci bulunamadı", "voice.fileMissing": "Kayıt dosyası bulunamadı", "voice.whisperFailed": "Ses yazıya çevrilemedi; whisper-cli ve modeli kontrol edin", "voice.noSpeech": "Konuşma algılanmadı", "voice.clipboard": "Metin panoda, ⌘V ile yapıştır", "voice.busy": "Başka bir bölmede kayıt sürüyor", "voice.selectAgent": "Önce bir ajan seç", "voice.stop": "Kaydı durdur ve yazıya çevir", "voice.write": "Sesle istem yaz", "voice.transcribing": "Ses yazıya çevriliyor", "voice.recording": "KAYIT", "voice.transcribingShort": "ÇEVRİLİYOR", "voice.label": "SES", "voice.statusTooltip": "Seçili ajana sesle yaz (⌃⇧M)", 
     "spotify.closed": "Spotify kapalı", "spotify.permission": "Spotify izni yok", "spotify.permissionHint": "Sistem Ayarları → Gizlilik ve Güvenlik → Otomasyon: Herdr için Spotify'ı aç", "spotify.unknown": "Reklam ya da bilinmeyen parça", "spotify.previous": "Önceki parça", "spotify.playPause": "Oynat / duraklat", "spotify.next": "Sonraki parça", "spotify.sampleTrack": "Örnek Şarkı", "spotify.sampleArtist": "Örnek Sanatçı",
-    "picker.title": "Choose your language / Dilini seç", "picker.language": "Dil", "picker.choose": "Dilini seç", "picker.english": "İngilizce", "picker.turkish": "Türkçe", "common.language": "Dil", "common.rename": "Yeniden adlandır", "common.copied": "KOPYALANDI", "common.copy": "KOPYALA", "common.loginRequired": "{name} için giriş gerekli", "common.noRole": "hq: rol yok \"{role}\"",
-    "usage.noData":"Kota ve token verisi yok", "usage.noQuota":"Kota okunamadı", "usage.noTokens":"Token verisi yok", "usage.costNote":"Maliyet API liste fiyatı karşılığıdır (abonelik faturası değil).", "usage.costLine":"{tokens} token · ≈ ${cost} API karşılığı", "usage.noPrice":"fiyat yok", "usage.burnNow":"Şu an yakan · son saat", "usage.range24h":"24 saat", "usage.range7d":"7 gün", "usage.range30d":"30 gün", "usage.day.sun":"Paz", "usage.day.mon":"Pzt", "usage.day.tue":"Sal", "usage.day.wed":"Çar", "usage.day.thu":"Per", "usage.day.fri":"Cum", "usage.day.sat":"Cmt", "usage.rangeAll":"Tümü",
+    "picker.title": "Choose your language / Dilini seç", "common.rename": "Yeniden adlandır", "common.noRole": "hq: rol yok \"{role}\"",
+    "usage.range24h":"24 saat", "usage.range7d":"7 gün", "usage.range30d":"30 gün", "usage.rangeAll":"Tümü", "usage.noData":"Kota ve token verisi yok", "usage.noQuota":"Kota okunamadı", "usage.noTokens":"Token verisi yok", "usage.costNote":"Maliyet API liste fiyatı karşılığıdır (abonelik faturası değil).", "usage.costLine":"{tokens} token · ≈ ${cost} API karşılığı", "usage.noPrice":"fiyat yok", "usage.burnNow":"Şu an yakan · son saat", "usage.day.sun":"Paz", "usage.day.mon":"Pzt", "usage.day.tue":"Sal", "usage.day.wed":"Çar", "usage.day.thu":"Per", "usage.day.fri":"Cum", "usage.day.sat":"Cmt", 
     "boards.resetNow":"şimdi", "boards.resetMinutes":"{minutes} dk", "boards.resetHoursMinutes":"{hours} sa {minutes} dk", "boards.resetAt":"{weekday} {time}", "boards.weekday.sun":"Pazar", "boards.weekday.mon":"Pazartesi", "boards.weekday.tue":"Salı", "boards.weekday.wed":"Çarşamba", "boards.weekday.thu":"Perşembe", "boards.weekday.fri":"Cuma", "boards.weekday.sat":"Cumartesi",
     "quota.days":"{days} günlük", "quota.otherModels":"Diğer modeller", "tokens.other":"diğer",
      "skills.kind.skill":"beceri", "skills.kind.plugin":"eklenti", "skills.kind.hook":"hook", "skills.matrix.skill":"Beceri", "skills.matrix.hook":"Hook", "skills.dashboardError":"Skillshare arayüzü açılamadı", "skills.dashboard":"Tam arayüz ↗", "skills.missing":"Skillshare verisi yok", "skills.context.provider.claude":"Claude Code", "skills.context.provider.other":"Diğer ajanlar", "skills.context.mode.always":"her zaman", "skills.context.mode.on_demand":"istenince", "skills.error":"Skillshare: {message}", "skills.source.external":"Skillshare dışı", "skills.source.github":"GitHub", "skills.source.local":"yerel", "skills.reachTargets":"{count} hedef", "skills.reachAgents":"{count} ajan",
@@ -131,19 +61,14 @@ export default {
     "spaceOps.terminal_moved_elsewhere": "Sekme başka bir alanda açıldı",
     "spaceOps.terminal_open_failed": "Sekme açılamadı (hc ls ile bulunur)",
     "floor.hireAgent": "+ ajan aç", "floor.noAgents": "Kurulu ajan yok",
-    "floor.hireTitle": "Ajan aç · {seat}",
     "org.department": "bölüm",
     "org.project": "proje",
     "org.shared": "Ortak Alan",
     "org.development": "Development",
     "org.ops": "Ops",
-    "org.empty": "boş",
-    "org.breakReview": "mola · inceleme",
-    "org.people": { one: "{n} kişi", other: "{n} kişi" },
     "org.role.lead": "Şef",
     "org.role.review": "İnceleme",
     "org.role.more": "Diğer roller",
-    "floor.pickRole": "+ rol seç", "floor.hirePick": "Ajan aç · rol seç",
     "org.role.helper": "Yardımcı",
     "org.role.monitor": "İzleme",
     "org.role.break": "Mola",
@@ -157,11 +82,8 @@ export default {
     "org.role.docs": "Docs",
     "units.hour": "sa", "units.minute": "dk", "units.day": "gün", "units.perHour": "/sa",
     "ops.fact.load": "yük",
-    "floor.meetingHeading": "Şefler burada buluşur:",
-    "floor.meetingSubheading": "devir, karar, inceleme",
-    "floor.goToTerminal": "Terminale git",
     "floor.peek": "Gözat",
-    "asks.open": "Bekleyen ajanların sorularını göster", "asks.all": "tüm sorular", "asks.title": "Seni bekleyenler · {n}",
+    "asks.open": "Bekleyen ajanların sorularını göster", "asks.title": "Seni bekleyenler · {n}",
     "asks.waiting": "{age} bekliyor", "asks.reading": "Terminal okunuyor…", "asks.unreadable": "Terminal okunamadı.",
     "asks.blank": "Terminalde metin yok.", "asks.none": "Seni bekleyen ajan yok.", "asks.reply": "Yanıt ya da seçenek numarası yaz, Enter gönderir",
     "asks.choiceHint": "Seçim menüsü: bir seçenek numarası yaz ({options}); tuş olarak basılır.",
@@ -176,14 +98,7 @@ export default {
     "asks.note.demo": "Demo kipi: hiçbir şey gönderilmez.", "asks.note.notBlocked": "Artık beklemiyor; hiçbir şey gönderilmedi.",
     "asks.note.sending": "Gönderiliyor…", "asks.note.sent": "Gönderildi.", "asks.note.failed": "Gönderilemedi: {detail}",
     "asks.note.draft": "Giriş kutusunda gönderilmemiş metin var; terminalde gönder ya da sil (Git). Hiçbir şey gönderilmedi.", "asks.note.far": "Seçili bir seçenek görünmüyor, oradan ilerlenemez; terminalde seç (Git). Hiçbir şey gönderilmedi.",
-    "floor.description": "Bölümler sütun: ilki ortada, diğerleri sağda ve solda; bir projeyi taşımak için kartını başka bir bölümün sütununa sürükle.",
-    "org.waitingCount": "SENİ BEKLEYEN {n}",
-    "org.need": "{space} · {role} ({who}) izin istiyor",
-    "org.needLead": "Şef izin istiyor",
     "ops.diskValue": "disk %{value}",
-    "org.generalWork": "genel işler",
-    "org.serverRoom": "sunucu odası",
-    "org.remote": "uzak",
     "save.noData": "rtk verisi yok",
     "save.ctxNoData": "context-mode verisi yok",
     "save.tokens": "{amount} token", "save.both": "{tokens} ve {bytes}", "save.kept": "{amount} bağlama girmedi.",
@@ -218,25 +133,13 @@ export default {
     "ops.nextJobs": "Sıradaki işler", "ops.next24Hours": "24 saat", "ops.noScheduledJobs": "Önümüzdeki 24 saatte zamanlanmış iş yok", "ops.jobsLoading": "Zamanlanmış işler henüz toplanmadı",
     "ops.inMinutes": "{n} dk sonra", "ops.inHours": "{n} sa sonra", "ops.everyMinutes": "{n} dakikada bir", "ops.everyHours": "{n} saatte bir",
     "ops.duty": "Nöbetteki ajanlar", "ops.noDutyAgents": "Nöbette ajan yok.",
-    "common.cancel": "Vazgeç",
-    "floor.today": "BUGÜN",
-    "floor.workingCount": "{n} çalışıyor",
-    "floor.blockedCount": "{n} bekliyor",
-    "floor.doneIdleCount": "{done} bitti · {idle} boşta",
-    "floor.claudeWeek": "Claude · hafta",
-    "floor.codexWeek": "Codex · hafta",
-    "floor.tokensTrimmed": "{amount} token kırpıldı",
-    "floor.ratio": "oran {value}",
-    "floor.meeting": "Toplantı",
     "ops.machineCount": "{n} makine",
     "nav.canvas": "CANVAS", "canvas.hireTitle": "Burada aç", "canvas.terminal": "Terminal", "canvas.goToTab": "Sekmeye git", "canvas.unreadable": "okunamadı",
-    "canvas.waiting": "Seni bekliyor {n}", "canvas.fit": "Sığdır", "canvas.tidy": "Düzenle", "canvas.sure": "Emin misin?", "canvas.demoText": "Örnek çıktı",
+    "canvas.waiting": "Seni bekliyor {n}", "canvas.size.s": "Kart: küçük", "canvas.size.m": "Kart: orta", "canvas.size.l": "Kart: büyük", "canvas.fit": "Sığdır", "canvas.tidy": "Düzenle", "canvas.sure": "Emin misin?", "canvas.demoText": "Örnek çıktı",
     "theme.light": "açık", "theme.dark": "koyu", "theme.system": "Mac'i izle", "theme.menu": "Temalar",
     "theme.toLight": "Açık temaya geç", "theme.toDark": "Koyu temaya geç",
     "theme.ice": "Buz", "theme.paper": "Kağıt", "theme.white": "Beyaz", "theme.night": "Gece", "theme.macchiato": "Macchiato", "theme.emerald": "Marka",
     "theme.failed": "Tema değişmedi", "theme.badSettings": "settings.json hatalı: önce onu düzelt",
-    "floor.ship": "SHIP",
-    "floor.it": "IT",
     "ops.days": "{n} {unit}",
     "ops.cpu": "CPU",
     "ops.disk": "Disk",

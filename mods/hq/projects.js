@@ -42,10 +42,10 @@ function bigHexagon(s) {
   return div().relative().w(W).h(H).flex_none()
     .child(div().absolute().left(cx - size / 2).top(cy - size / 2).child(hexagon(s.scores, { size, rings: 4, width: 2.4 })))
     .children(s.scores.map((v, i) => {
-      if (v == null) return null;
+      if (v == null) return null; // not measured: no dot
       const [x, y] = corner(cx, cy, (R * v) / 100, i);
       return div().absolute().left(x - 5).top(y - 5).w(10).h(10).rounded(5).border(2).border_color(P.chrome).bg(tone(v, P.accent));
-    }))
+    }).filter(Boolean))
     .children(s.scores.map((v, i) => {
       const [x, y] = corner(cx, cy, R + 18, i), side = i === 2 || i === 5, rightward = i >= 1 && i <= 3;
       return v_flex().absolute().top(y + (i < 2 ? -24 : side ? -18 : -6)).line_height("17px").whitespace_nowrap()

@@ -29,7 +29,7 @@ test("translation falls back from selected locale to English to key", () => {
 });
 
 test("translation fills placeholders and selects plural forms", () => {
-  assert.equal(translate(en, en, "common.loginRequired", { name: "Claude" }), "Login required for Claude");
+  assert.equal(translate(en, en, "today.red", { names: "acme" }), "CI is red: acme.");
   const locale = { plural: (n) => n === 1 ? "one" : "other", strings: { count: { one: "{n} item", other: "{n} items" } } };
   assert.equal(translate(locale, en, "count", { n: 1 }), "1 item");
   assert.equal(translate(locale, en, "count", { n: 2 }), "2 items");
@@ -43,19 +43,8 @@ test("English and Turkish dictionaries contain the same keys", () => {
   assert.deepEqual(b.filter((key) => !a.includes(key)), []);
 });
 
-test("locale grammar formatters retain Turkish suffix behavior", () => {
-  assert.equal(tr.fmt.turkishAccusative("kapak"), "kapağı");
-  assert.equal(tr.fmt.turkishAccusative("30"), "30'u");
-  assert.equal(tr.fmt.turkishPercentDative(0), "a");
-  assert.equal(tr.fmt.turkishPercentDative(7), "ye");
-  assert.equal(tr.fmt.turkishPercentDative(40), "a");
-  assert.equal(tr.fmt.turkishPercentDative(60), "a");
-  assert.equal(tr.fmt.turkishPercentDative(94), "e");
-  assert.equal(tr.fmt.turkishPercentDative(58), "e");
-});
-
 test("all literal t() calls in migrated HQ files exist in English", () => {
-  const files = ["chrome.js", "nav.js", "tree.js", "agentmenu.js", "voice.js", "spotify.js", "main.js", "boards.js", "usage.js", "panels.js", "skills.js", "floor.js", "ops.js", "opsview.js", "save.js", "spaceops.js", "data.js", "git.js", "treehelpers.js", "update.js", "asks.js"];
+  const files = ["chrome.js", "nav.js", "tree.js", "agentmenu.js", "voice.js", "spotify.js", "main.js", "boards.js", "usage.js", "panels.js", "skills.js", "canvas.js", "hire.js", "today.js", "ops.js", "opsview.js", "save.js", "spaceops.js", "data.js", "git.js", "treehelpers.js", "update.js", "asks.js"];
   const keys = files.flatMap((file) => [...fs.readFileSync(path.join(root, "mods/hq", file), "utf8").matchAll(/\bt\("([^"]+)"/g)].map((m) => m[1]));
   for (const key of keys) assert.ok(key in en.strings, `missing English translation: ${key}`);
 });
@@ -67,8 +56,6 @@ test("org role labels translate while model roles stay language neutral", () => 
   assert.equal(translate(tr, en, "org.role.helper"), "Yardımcı");
   assert.equal(translate(en, en, "org.shared"), "Lounge");
   assert.equal(translate(tr, en, "org.shared"), "Ortak Alan");
-  assert.equal(translate(en, en, "org.people", { n: 1 }), "1 person");
-  assert.equal(translate(en, en, "org.people", { n: 2 }), "2 people");
 });
 
 test("locale modules export valid picker metadata and strings", () => {

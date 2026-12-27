@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CARD, bounds, detail, fit, layout, parseStore, prune, tidy, zoomAt } from "./canvaslayout.js";
+import { SIZES, bounds, detail, fit, layout, parseStore, prune, tidy, zoomAt } from "./canvaslayout.js";
+import { pinned, resizeAll, resizeCard } from "./canvaslayout.js";
 
 const frame = (id, ...cards) => ({ id, cards: cards.map((address) => ({ address })) });
-const EMPTY = parseStore(null);
+const EMPTY = parseStore(null), CARD = { w: SIZES.m.w, h: SIZES.m.h };
 const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const noOverlap = (boxes) => boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => assert.ok(!hit(a, b), JSON.stringify([a, b]))));
 const card = (c) => ({ ...c, ...CARD });
@@ -88,3 +89,20 @@ test("a broken store opens as an empty one, good entries survive bad ones", () =
 });
 
 test("detail thresholds", () => assert.deepEqual([0.41, 0.42, 0.84, 0.85].map(detail), ["far", "mid", "mid", "near"]));
+
+test("no size step puts one hand-placed project on another", () => {
+  const frames = Array.from({ length: 6 }, (_, i) => ({ id: `f${i}`, cards: Array.from({ length: (i % 4) + 1 }, (_, j) => ({ address: `t${i}-${j}` })) }));
+  for (const size of ["s", "m", "l"]) {
+    let store = parseStore({ size }); store = pinned(store, layout(frames, store)); for (const f of Object.values(store.frames)) f.m = true;
+    for (const to of size === "s" ? ["m", "l"] : size === "m" ? ["l", "s"] : ["m"]) {
+      const { frames: got, cards } = layout(frames, resizeAll(store, to, { x: 0, y: 0, z: 1 }, 100, 100));
+      for (const list of [got, cards]) for (const a of list) for (const b of list) if (a !== b) assert.ok(a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h, `${size} to ${to}: ${a.id ?? a.address} on ${b.id ?? b.address}`);
+    }
+  }
+});
+
+test("a card's size has limits, and a broken one is ignored", () => {
+  const f = [{ id: "a", cards: [{ address: "t" }] }], s = pinned(EMPTY, layout(f, EMPTY)), size = (w, h) => { const c = layout(f, resizeCard(s, layout(f, s).cards, "t", w, h)).cards[0]; return [c.w, c.h]; };
+  assert.deepEqual([size(1, 1), size(9999, 9999)], [[240, 140], [1200, 1000]]);
+  assert.equal(layout(f, parseStore({ size: "m", cards: { t: { x: 1, y: 1, w: "x", h: 5 } } })).cards[0].w, CARD.w);
+});

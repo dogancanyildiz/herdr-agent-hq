@@ -5,7 +5,6 @@ const english = locales.find((locale) => locale.code === "en");
 export const lang = () => shared("hq.lang") ?? null;
 export const setLang = (code) => { if (locales.some((locale) => locale.code === code)) setShared("hq.lang", code); };
 export const languages = () => locales.map(({ code, name, native }) => ({ code, name, native }));
-export const fmt = (key, ...args) => (locales.find((locale) => locale.code === lang())?.fmt?.[key] ?? english.fmt?.[key] ?? ((value) => value))(...args);
 
 // <pure>
 export function translate(locale, fallback, key, params = {}) {

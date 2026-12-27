@@ -15,13 +15,13 @@ test("a finished agent is one card, in its own project", () => {
   const web = space("s1", "web", null, "tab1");
   const m = build({ spaces: [web], agents: [agent("t1", web, "Backend", { status: "done" })], panes: [pane("t1", "tab1", { status: "done" })] });
   assert.equal(m.frames.flatMap((f) => f.cards).length, 1);
-  assert.equal(frameOf(m, "t1").id, "project:web");
+  assert.equal(frameOf(m, "t1").id, "space:s1");
   assert.ok(!m.frames.some((f) => f.id === "shared"), "the lounge is not drawn for a copy");
 });
 
 test("an empty local project has a frame, an empty remote one does not", () => {
   const m = build({ spaces: [space("s1", "web"), space("s2", "far", "vps")] });
-  assert.deepEqual(m.frames.map((f) => [f.id, f.canHire]), [["project:web", true]]);
+  assert.deepEqual(m.frames.map((f) => [f.id, f.canHire]), [["space:s1", true]]);
 });
 
 test("a remote space's agents share a frame that offers no new agent", () => {

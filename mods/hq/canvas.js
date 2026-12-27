@@ -17,7 +17,8 @@ import { t } from "./i18n/index.js";
 
 bindOrg({ spaces, agents, terminals, appHome, readTextFile, shared });
 
-const CLICK_PX = 4, DOUBLE_MS = 350, LINES = 10;
+const CLICK_PX = 4, DOUBLE_MS = 300, LINES = 10;
+const READS = 8, READ_MS = 15000; // `hc read` at once; one that hangs longer is given up on
 const ROLES = ["lead", "review", "helper", "monitor", "break", "agent", "generalLead", "onCall", "frontend", "backend", "devops", "test", "docs"];
 const ZONE_NAMES = { "dept:development": "org.development", "dept:ops": "org.ops", shared: "org.shared" };
 const demo = () => shared("hq.demo") === true;
@@ -35,17 +36,26 @@ export default class Canvas {
     this.size = { w: 1000, h: 700 };
     this.view = null; // null: fit everything on the first draw that has a size
     this.text = new Map(); // address -> { lines } | { failed: true }
-    this.reading = new Set();
+    this.reading = new Map(); // address -> when the read began
+    this.readAt = new Map();
+    this.dirty = false;
     this.demoStore = parseStore(null);
     this.drag = null; this.last = null; this.front = []; this.sure = 0; this.movedAt = 0;
     this.handle = cx?.focus_handle?.() ?? null; // keyboard for Esc while dragging
     if (checking()) return;
     this.view = this.store().view;
     cx.timer.every(1000, (cx) => { this.keep(); this.read(cx); });
+    // New text and the passing minutes draw together, not once per card.
+    cx.timer.every(250, (cx) => {
+      const minute = Math.floor(Date.now() / 60000);
+      if ((this.dirty || minute !== this.minute) && this.showing()) { this.dirty = false; this.minute = minute; cx.notify(); }
+    });
   }
 
   store() { return demo() ? this.demoStore : parseStore(shared("hq.canvas")); }
   save(store) { if (demo()) this.demoStore = store; else setShared("hq.canvas", store); }
+
+  showing() { return window()?.visible !== false && activeScreen() === "canvas"; }
 
   model() {
     const src = orgSources();
@@ -54,13 +64,12 @@ export default class Canvas {
 
   // Once a second: write down new places and a settled view, forget what is gone.
   keep() {
-    if (this.drag || !this.out) return;
+    // A hidden screen is not drawn: what it drew last says nothing about what exists now.
+    if (this.drag || !this.out || !this.showing() || this.drawn.demo !== demo()) return;
     const old = this.store();
     let next = pinned(old, this.out);
-    const list = machines(), here = list.find((m) => m.name == null);
-    if (!demo() && spaces().length && (!here || here.layout === "ready")) {
-      const offline = new Set(list.filter((m) => m.name != null && m.layout !== "ready").map((m) => m.name));
-      const live = prune(next, new Set(this.out.cards.map((c) => c.address)), new Set(this.out.frames.map((f) => f.id)), offline);
+    if (this.drawn.ready) {
+      const live = prune(next, new Set(this.out.cards.map((c) => c.address)), new Set(this.shown.known), this.drawn.offline);
       if (Object.keys(live.cards).length !== Object.keys(next.cards).length || Object.keys(live.frames).length !== Object.keys(next.frames).length) next = live;
     }
     for (const a of this.text.keys()) if (!this.out.cards.some((c) => c.address === a)) this.text.delete(a);
@@ -70,18 +79,21 @@ export default class Canvas {
 
   // The last lines of the cards on screen, each on its own so a slow machine holds up only its cards.
   read(cx) {
-    if (demo() || !this.out || window()?.visible === false || activeScreen() !== "canvas" || detail(this.view?.z ?? 1) === "far") return;
-    for (const { address } of this.out.cards.filter((c) => this.onScreen(c))) {
-      if (this.reading.has(address)) continue;
-      this.reading.add(address);
-      cx.spawn(async (cx) => {
+    if (demo() || !this.out || !this.showing() || detail(this.view?.z ?? 1) === "far") return;
+    const now = Date.now(), last = (c) => this.readAt.get(c.address) ?? 0;
+    for (const [address, at] of this.reading) if (now - at > READ_MS) this.reading.delete(address);
+    const next = this.out.cards.filter((c) => this.onScreen(c) && !this.reading.has(c.address)).sort((a, b) => last(a) - last(b));
+    for (const { address } of next.slice(0, READS - this.reading.size)) {
+      this.reading.set(address, now); this.readAt.set(address, now);
+      cx.spawn(async () => {
         let got = { failed: true };
         try { const r = await hc(["read", address, "--lines", "40"]); if (!r.code) got = { lines: cleanAsk(r.stdout, LINES) }; } catch {}
+        if (this.reading.get(address) !== now) return; // given up on: a later read has taken over
         this.reading.delete(address);
         const was = this.text.get(address);
         if (JSON.stringify(was) === JSON.stringify(got)) return;
         this.text.set(address, got);
-        cx.notify();
+        this.dirty = true;
       });
     }
   }
@@ -121,7 +133,7 @@ export default class Canvas {
     if (d.kind === "view") this.view = { ...d.view, x: d.view.x + dx / k, y: d.view.y + dy / k };
     else {
       const part = d.kind === "frame" ? "frames" : "cards", from = d.store[part][d.id], z = k * this.view.z;
-      d.next = { ...d.store, [part]: { ...d.store[part], [d.id]: { x: from.x + dx / z, y: from.y + dy / z } } };
+      d.next = { ...d.store, [part]: { ...d.store[part], [d.id]: { ...from, x: from.x + dx / z, y: from.y + dy / z } } };
     }
     cx.notify();
   }
@@ -138,15 +150,18 @@ export default class Canvas {
     if (!d) return;
     if (d.moved && d.kind === "view") this.movedAt = Date.now();
     else if (d.moved && d.next) this.save(d.next);
-    else if (d.kind === "card") this.click(d.id);
+    else if (d.kind === "card") this.click(d.id, cx);
     cx.notify();
   }
 
-  click(address) {
+  // A click opens after the double-click time: the window would otherwise cover the card and take the second press.
+  click(address, cx) {
     const c = this.find(address), twice = this.last?.address === address && Date.now() - this.last.at < DOUBLE_MS;
     this.last = twice ? null : { address, at: Date.now() };
     if (!c) return;
-    if (twice) goToTab(c.card); else this.openCard(c);
+    if (twice) return goToTab(c.card);
+    const mine = this.last;
+    cx.timer.after(DOUBLE_MS, () => { if (this.last === mine && this.showing()) this.openCard(c); });
   }
 
   find(address) {
@@ -245,6 +260,13 @@ export default class Canvas {
   }
 
   render() {
+    const list = machines(), here = list.find((m) => m.name == null), was = this.drawn;
+    // What was true for this draw; keep() judges its cards by it, not by what has changed since.
+    this.drawn = {
+      demo: demo(), ready: !demo() && spaces().length > 0 && (!here || here.layout === "ready"),
+      offline: new Set(list.filter((m) => m.name != null && m.layout !== "ready").map((m) => m.name)),
+    };
+    if (was && was.demo !== this.drawn.demo) { this.drag = null; this.movedAt = 0; this.view = this.store().view; }
     const model = this.model(), out = layout(model.frames, this.drag?.next ?? this.store());
     this.shown = model; this.out = out;
     this.view ??= fit(bounds(out.frames), this.size.w, this.size.h);

@@ -1,6 +1,7 @@
 // Where everything sits on the canvas. Pure: no Herdr, no gpui. World units are logical px at 100%.
-//   store: { frames: { [frameId]: {x,y} }, cards: { [address]: {x,y} }, view: {x,y,z} | null }  (shared "hq.canvas")
-// A card's place is relative to its frame's saved origin, so dragging a frame carries its cards.
+//   store: { frames: { [frameId]: {x,y} }, cards: { [address]: {x,y,f} }, view: {x,y,z} | null }  (shared "hq.canvas")
+// A card's place is relative to its frame's saved origin, so dragging a frame carries its cards. `f` is that
+// frame: in another project the place means nothing and the card is laid out afresh.
 
 export const CARD = { w: 310, h: 184 };
 export const HEAD = 34; // frame title row
@@ -9,7 +10,7 @@ const MIN_Z = 0.15, MAX_Z = 2;
 
 const isObj = (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v);
 const point = (p) => isObj(p) && Number.isFinite(p.x) && Number.isFinite(p.y);
-const points = (o) => Object.fromEntries(Object.entries(isObj(o) ? o : {}).filter(([, p]) => point(p)).map(([k, p]) => [k, { x: p.x, y: p.y }]));
+const points = (o) => Object.fromEntries(Object.entries(isObj(o) ? o : {}).filter(([, p]) => point(p)).map(([k, p]) => [k, { x: p.x, y: p.y, ...(typeof p.f === "string" && { f: p.f }) }]));
 
 export function parseStore(raw) {
   const s = isObj(raw) ? raw : {}, v = s.view;
@@ -37,7 +38,7 @@ export function bounds(boxes) {
 // One frame around its own origin: its cards (relative) and the box that wraps them.
 function inner(frame, store) {
   const placed = [], cols = Math.max(1, Math.ceil(Math.sqrt(frame.cards.length)));
-  const saved = (c) => store.cards[c.address];
+  const saved = (c) => { const p = store.cards[c.address]; return p && (p.f ?? frame.id) === frame.id ? { x: p.x, y: p.y } : null; };
   for (const c of frame.cards.filter(saved)) placed.push({ address: c.address, ...saved(c), ...CARD });
   for (const c of frame.cards.filter((c) => !saved(c)))
     placed.push({ address: c.address, ...freeSpot(CARD, placed, GAP, cols * (CARD.w + GAP), { x: PAD, y: HEAD + PAD }), ...CARD });
@@ -93,11 +94,11 @@ export const detail = (z) => (z < 0.42 ? "far" : z < 0.85 ? "mid" : "near");
 // The store with every shown place written down, so new arrivals and a changed order move nothing. The same
 // object back when nothing is new.
 export function pinned(store, out) {
-  if (out.frames.every((f) => store.frames[f.id]) && out.cards.every((c) => store.cards[c.address])) return store;
+  if (out.frames.every((f) => store.frames[f.id]) && out.cards.every((c) => store.cards[c.address]?.f === c.frame)) return store;
   const at = new Map(out.frames.map((f) => [f.id, { x: f.ox, y: f.oy }]));
   return {
     ...store,
     frames: { ...store.frames, ...Object.fromEntries(at) },
-    cards: { ...store.cards, ...Object.fromEntries(out.cards.map((c) => [c.address, { x: c.x - at.get(c.frame).x, y: c.y - at.get(c.frame).y }])) },
+    cards: { ...store.cards, ...Object.fromEntries(out.cards.map((c) => [c.address, { x: c.x - at.get(c.frame).x, y: c.y - at.get(c.frame).y, f: c.frame }])) },
   };
 }

@@ -39,6 +39,14 @@ test("a card dragged past the frame's corner grows the frame and leaves its neig
   assert.deepEqual(at(out, "t2"), { x: base.frames[0].x + 340, y: base.frames[0].y + 50 });
 });
 
+test("a card that moved to another project is laid out afresh there, not on top of another card", () => {
+  const store = parseStore({ frames: {}, cards: { t1: { x: 14, y: 48, f: "a" }, t2: { x: 14, y: 48, f: "b" } } });
+  const out = layout([frame("a"), frame("b", "t1", "t2")], store);
+  noOverlap(out.cards.map(card));
+  const b = out.frames.find((f) => f.id === "b");
+  assert.deepEqual(at(out, "t2"), { x: b.ox + 14, y: b.oy + 48 }, "the one that was there stays");
+});
+
 test("zoomAt keeps the point under the pointer and stays within 15% and 200%", () => {
   const view = { x: 120, y: -40, z: 0.8 }, world = (v) => [(300 - v.x) / v.z, (200 - v.y) / v.z];
   for (const z of [0.3, 1.7, 50, 0.001]) {

@@ -15,6 +15,7 @@ export function openTerminal({ address, title, project, agent, tab }) {
     { id: "hq-term-bar", type: "block", size: { px: 32 }, content: { mod: "hq", props: { role: "termbar", address, title, project, agent, tab } } },
     { id: "hq-term-body", type: "block", size: { weight: 1 }, content: { terminal: address } },
   ] } });
+  run("pane.focus", { terminal: address }); // a new window does not take the keyboard
 }
 export function closeTerminal() { if (open) closeOverlay(open); open = null; }
 
@@ -32,8 +33,8 @@ export class TermBar {
   init(p, cx) {
     this.p = props() ?? p ?? {};
     if (checking()) return;
-    // The window belongs to the canvas: leaving the screen closes it.
-    cx.timer.every(300, () => { if (this.p.overlay && activeScreen() !== "canvas") closeOverlay(this.p.overlay); });
+    // The window belongs to the canvas and is real: leaving the screen or turning sample data on closes it.
+    cx.timer.every(300, () => { if (this.p.overlay && (activeScreen() !== "canvas" || demo())) closeOverlay(this.p.overlay); });
   }
 
   render() {

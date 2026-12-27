@@ -1,6 +1,9 @@
 // What the canvas draws: frames (org.js zones) holding one card per terminal that has a tab. Pure.
 //   card: { address, role: id | null, name, app, status: null for a plain terminal, since, ctx, agent, space, tab }
 
+// A project's frame is named by its space, which survives a rename; org.js zones are keyed by name.
+const frameId = (z) => (z.kind === "project" && z.space ? `space:${z.space}` : z.id);
+
 export function canvasModel(org, { spaces = [], panes = [], agents = [], terminals = [] }) {
   const spaceBy = new Map(spaces.map((s) => [s.id, s]));
   const tabBy = new Map(spaces.flatMap((s) => (s.tabs ?? []).map((t) => [t.id, { space: s.id, name: t.name }])));
@@ -31,7 +34,9 @@ export function canvasModel(org, { spaces = [], panes = [], agents = [], termina
 
   const frames = org.zones.map((z) => {
     const space = spaceBy.get(z.space);
-    return { id: z.id, name: z.name, kind: z.kind, dept: z.dept, color: z.color, space: z.space, canHire: Boolean(space) && !space.machine, cards: cards.get(z.id) };
+    return { id: frameId(z), name: z.name, kind: z.kind, dept: z.dept, color: z.color, space: z.space, canHire: Boolean(space) && !space.machine, cards: cards.get(z.id) };
   }).filter((f) => f.cards.length || (f.kind === "project" && f.canHire));
-  return { frames, links: org.links.filter((l) => seen.has(l.from) && seen.has(l.to)) };
+  // Every frame that could be shown: an empty one is hidden, not gone, and keeps its place.
+  const known = [...org.zones.map(frameId), ...spaces.map((s) => `space:${s.id}`)];
+  return { frames, known, links: org.links.filter((l) => seen.has(l.from) && seen.has(l.to)) };
 }

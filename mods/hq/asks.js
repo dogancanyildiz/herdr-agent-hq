@@ -149,6 +149,16 @@ export function inputBox(src) {
   return null;
 }
 
+const FIRST = /^\s*(?:[❯>›]\s*)?1[.)]\s+\S/, SOLID = /^[─━╭┌].*[─━]{6}/; // a rule inside the question is indented or dashed
+/** What stands above a numbered menu: { lines, cut }, from the rule its dialog starts with. cut: some of it is not in
+ *  `lines`, so the question must not be answered from them alone. */
+export function aboveMenu(raw, max = 12) {
+  const src = screenLines(raw), first = src.findLastIndex((l) => FIRST.test(l.replace(BOX, " ")));
+  const above = src.slice(0, Math.max(0, first)), rule = above.findLastIndex((l) => SOLID.test(l));
+  const lines = above.slice(rule + 1).map((l) => l.replace(BOX, " ").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "").trim()).filter(Boolean);
+  return { lines: lines.slice(-max), cut: first < 0 || lines.length > max || (rule < 0 && src.length >= 40) };
+}
+
 // The same menu with the same highlight: what the user saw is what a key press or an arrow count starts from.
 export const sameMenu = (a, b) => (a?.numbered ?? null) === (b?.numbered ?? null) && String(a?.options) === String(b?.options) && (a?.selected ?? null) === (b?.selected ?? null);
 
@@ -157,7 +167,8 @@ export const unmark = (lines) => Array.isArray(lines) ? lines.map((l) => l.repla
 export const sameLines = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((l, i) => l === b[i]);
 // </pure>
 
-const readTail = (raw) => ({ raw, lines: cleanAsk(raw), menu: menuOf(raw), draft: draftOf(raw) });
+const TAIL = 40; // every line read: a shorter text would hide option 1 or the command above it
+const readTail = (raw) => ({ raw, lines: cleanAsk(raw, TAIL), menu: menuOf(raw), draft: draftOf(raw) });
 let demoCards = null;
 
 export function openAsks() {
@@ -226,7 +237,7 @@ export class Asks {
 
   // One read: the card's lines and the menu judged on the whole tail; null when the read failed.
   async tail(address) {
-    const r = await hc(["read", address, "--lines", "40"]).catch(() => null);
+    const r = await hc(["read", address, "--lines", String(TAIL)]).catch(() => null);
     return r?.code === 0 ? readTail(r.stdout) : null;
   }
 

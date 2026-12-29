@@ -171,6 +171,26 @@ test("a menu offers its own numbers, pressed as a key; no free text", async () =
   assert.deepEqual(hc("keys")[0], ["keys", "--", "t1", "2"]); assert.equal(hc("send").length, 0);
 });
 
+const RULE = "─".repeat(60), MENU = " Do you want to proceed?\n ❯ 1. Yes\n   2. Yes, always\n   3. No\n";
+test("buttons come only with the whole question: the command above them is on the card", async () => {
+  const dialog = (cmd) => `⏺ Earlier words\n${RULE}\n Bash command\n\n${cmd}\n   Clean up and publish\n\n This command requires approval\n${MENU}`;
+  let v = await board({ status: "blocked", screen: dialog("   rm -rf data && git push --force") }), tree = v.render(cx());
+  assert.ok(words(tree).includes("rm -rf data && git push --force")); assert.ok(!words(tree).includes("⏺ Earlier words")); assert.ok(byId(tree, "wait-pick-1-t1"));
+  v.pick(v.keyOf("t1"), cx()); assert.ok(words(v.render(cx())).includes("rm -rf data && git push --force"), "beside the map too");
+  // Longer than the card, with a rule of its own inside, or with its start scrolled away: no button.
+  const long = Array.from({ length: 14 }, (_, i) => `   step ${i}`).join("\n");
+  for (const screen of [dialog(long), dialog(`   rm -rf data\n   ${RULE}\n${long}`), `${"\n".repeat(36)} approve\n${MENU}`]) {
+    v = await board({ status: "blocked", screen }); tree = v.render(cx());
+    assert.equal(byId(tree, "wait-pick-1-t1"), undefined); assert.ok(words(tree).some((w) => w.includes("terminalde oku ve orada")));
+  }
+});
+
+test("a long menu keeps its question and every label", async () => {
+  const options = [1, 2, 3, 4].map((n) => ` ${n === 1 ? "❯" : " "} ${n}. Choice ${n}\n      first line about it\n      second line about it`).join("\n");
+  const v = await board({ status: "blocked", screen: `${RULE}\n Which one?\n\n${options}\n   5. Type something.\n   6. Chat about this\n` }), tree = v.render(cx()), all = words(tree);
+  assert.ok(all.includes("Which one?")); assert.ok(all.includes("1. Choice 1")); assert.ok(!all.some((w) => /^\d+\. $/.test(w)));
+});
+
 for (const lang of ["en", "tr"]) test(`sample data draws every word in ${lang} and sends nothing`, () => {
   H.calls = []; H.shared = { "hq.demo": true, "hq.lang": lang };
   const v = new MapBoard(); v.init({}, cx()); const tree = v.render(cx()), all = words(tree);

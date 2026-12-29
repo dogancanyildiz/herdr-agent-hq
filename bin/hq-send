@@ -1,6 +1,6 @@
 #!/bin/sh
 # hq-send [hc send options] <terminal> <text>: like `hc send`, but first labels the receiver with who sent
-# it and when (hq.msg.from / hq.msg.at), so Herdr Agent HQ can draw the pair on the office floor.
+# it and when (hq.msg.from / hq.msg.at), so Herdr Agent HQ can draw the pair on the map.
 # The label is best effort: if it fails, the message still goes.
 set -u
 

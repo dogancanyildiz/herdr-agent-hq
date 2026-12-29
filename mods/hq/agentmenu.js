@@ -5,7 +5,7 @@ import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import {
   spaces, agents, terminals, hc, openOverlay, closeOverlay, props, checking,
-  appHome, readTextFile, shared, setShared, run, notify,
+  appHome, readTextFile, shared, setShared, notify,
 } from "herdr";
 import { P, ink } from "./kit.js";
 import { bindOrg, org } from "./org.js";
@@ -115,7 +115,6 @@ export class AgentMenu {
     this.terminal = pr.terminal;
     this.name = pr.name ?? "";
     this.overlay = pr.overlay;
-    this.err = null;
     this.busy = false;
   }
 
@@ -163,7 +162,6 @@ export class AgentMenu {
     return v_flex().size_full().bg(P.raised).border(1).border_color(P.line2).p(6).gap(1).text_size(12).text_color(P.fg)
       .child(div().px(6).py(4).text_size(10).text_color(P.dim)
         .child(upper(`${this.name} · ${this.busy ? t("agentMenu.moving") : t("agentMenu.move")}`)))
-      .when(Boolean(this.err), (el) => el.child(div().px(6).text_color(P.red).child(this.err)))
       // shortcut: plain rows (a flex_1 scroll box collapsed to zero height in this popup); the
       // popup is sized to fit up to 620px, add a working scroll box if menus outgrow that.
       .children(groups)

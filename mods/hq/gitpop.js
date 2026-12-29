@@ -11,7 +11,7 @@ import { withAccounts } from "./accounts.js";
 import { P } from "./kit.js";
 import { FIXTURES } from "./fixtures.js";
 import { BRANCH_FORMAT, parseBranches, parseStatus, worktreeBranches, blockedByChanges, okBranchName, agentIn, spaceFor, age } from "./git.js";
-import { t, lang, upper } from "./i18n/index.js";
+import { t, upper } from "./i18n/index.js";
 
 export const demo = () => checking() || shared("hq.demo") === true;
 // Popup props: nav's, or in demo mode the fixture repo (check passes only { role }).

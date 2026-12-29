@@ -56,6 +56,12 @@ test("the corner stretches a card over whole cells and back", async () => {
   drag(m, t, `map-size-${K(1)}`, 0, -dy); m.render(cx()); assert.equal(m.at.get(K(1)).h, 1);
 });
 
+test("a drag begun on sample data is not saved over the real places", async () => {
+  const { m, tree } = await make(), n = calls("setShared").length;
+  drag(m, tree, `map-card-${K(1)}`, 300, 200, false); m.drag.demo = true;
+  byId(tree, "map").handlers.on_window_mouse_up[0](at(400, 300), cx()); assert.equal(calls("setShared").length, n);
+});
+
 test("Esc during a drag, and a released button outside, write nothing", async () => {
   const { m, tree } = await make(), was = cellOf(m, 1), n = calls("setShared").length;
   drag(m, tree, `map-card-${K(1)}`, 300, 200, false); byId(tree, "map").handlers.on_key_down[0]({ key: "escape" }, cx()); byId(tree, "map").handlers.on_window_mouse_up[0](at(0, 0), cx());

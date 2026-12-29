@@ -24,6 +24,7 @@ const CLICK_PX = 4, DOUBLE_MS = 300, TALK_MS = 15e3, FRESH_MS = 10 * 60e3;
 const TONE = { you: "yellow", stuck: "red", peer: "mauve", working: "blue", done: "green", idle: "mut" };
 const tone = (state) => P[TONE[state]];
 const zoomOf = () => (Number(settings()?.zoom) > 0 ? Number(settings().zoom) : 1);
+const openTabs = () => spaces().flatMap((s) => (s.tabs ?? []).map((x) => `${s.id}/${x.id}`));
 const ago = (ms) => (ms < 60e3 ? t("map.now") : span(ms));
 
 export default class MapBoard extends Waiting {
@@ -73,7 +74,7 @@ export default class MapBoard extends Waiting {
   keepPlaces() {
     if (this.drag || !this.at || this.drawnDemo !== demo()) return;
     const old = this.store(), all = [...this.model.nodes, ...this.model.rest], list = machines(), here = list.find((m) => m.name == null);
-    let next = pinPlaces(inheritPlaces(old, all), this.at, this.grid);
+    let next = pinPlaces(inheritPlaces(old, all, openTabs()), this.at, this.grid);
     // A machine out of reach hides its spaces; only when all answer does a missing space mean a deleted one.
     if (!demo() && spaces().length && (!here || here.layout === "ready") && !list.some((m) => m.name != null && m.layout !== "ready")) {
       const ids = spaces().map((s) => `${s.id}/`);
@@ -98,7 +99,7 @@ export default class MapBoard extends Waiting {
   // kind: "card" | "size" (its corner). Measured from the press in window pixels, so app zoom cannot drift it.
   press(kind, key, e, cx) {
     cx.stop_propagation();
-    this.drag = { kind, key, x: e.position.x, y: e.position.y, dx: 0, dy: 0, moved: false, demo: demo(), store: pinPlaces(inheritPlaces(this.store(), [...this.model.nodes, ...this.model.rest]), this.at, this.grid) };
+    this.drag = { kind, key, x: e.position.x, y: e.position.y, dx: 0, dy: 0, moved: false, demo: demo(), store: pinPlaces(inheritPlaces(this.store(), [...this.model.nodes, ...this.model.rest], openTabs()), this.at, this.grid) };
     this.handle?.focus();
   }
   move(e, cx) {
@@ -229,7 +230,7 @@ export default class MapBoard extends Waiting {
       h_flex().gap(8).items_center().child(div().flex_1().min_w(0).truncate().text_size(17).font_semibold().child(n.name)).child(button("map-close", t("map.close"), (_e, cx) => { this.sel = null; cx.notify(); })),
       div().text_color(color).child(`${t(`map.state.${n.state}`)}${n.since == null ? "" : `, ${ago(now - n.since)}`}`),
       ...(n.state === "stuck" ? [muted(t("map.stuckWhy"))] : []),
-      ...(n.what ? [div().child(n.what)] : []),
+      ...(this.above[c?.address] ? [this.asking(c)] : n.what ? [div().child(n.what)] : []),
       ...(c ? [this.answers(c)] : field ? [h_flex().gap(6)
         .child(div().flex_1().min_w(0).h(30).px(8).border(1).border_color(P.line2).rounded(5).bg(P.bg).child(Input.new(field).h_full().text_color(P.fg)))
         .child(button("map-send", t("asks.send"), (_e, cx) => this.send(cx, n.address))), ...[this.note(n.address)].filter(Boolean)] : []),
@@ -251,7 +252,7 @@ export default class MapBoard extends Waiting {
     this.waits = cards;
     this.drawnDemo = demo();
     this.model = mapModel({ ...this.sources(now), questions: new Map(cards.map((c) => [c.address, this.questionOf(c)])), repos: data("hq.today")?.repos ?? [], places: raw.places, now });
-    const { nodes, rest, links } = this.model, keys = nodes.map((n) => n.key), store = inheritPlaces(raw, [...nodes, ...rest]);
+    const { nodes, rest, links } = this.model, keys = nodes.map((n) => n.key), store = inheritPlaces(raw, [...nodes, ...rest], openTabs());
     if (!this.drag) { // a drag keeps the grid it started on
       this.grid = gridFor(keys, store, this.size.w, this.size.h);
       this.at = placeCards(keys, links, store, this.grid);

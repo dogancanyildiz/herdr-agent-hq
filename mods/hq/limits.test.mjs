@@ -132,3 +132,10 @@ test("the count that drops one reading after the fall makes no second event; a w
   assert.deepEqual(log.events.map((e) => [e.type, e.by]), [["reset", "me"]]);
   assert.equal(feed({ ...EMPTY, at: T + 40 * DAY }, T, 5).at, T);
 });
+
+test("two weekly windows that trade ids keep their own history", () => {
+  const read = (at, gemini, other, geminiFirst) => ({ at, providers: [{ id: "agy", name: "Antigravity", ok: true, limits: [["gemini", gemini, geminiFirst], ["other_models", other, !geminiFirst]]
+    .map(([scope, used, main]) => weekly(used, 3 * DAY, { id: main ? "weekly" : "weekly_model", scope })) }] });
+  const log = logQuota(logQuota(parseLog(null), read(T, 70, 40, true)), read(T + HOUR, 0, 40, false));
+  assert.deepEqual(log.events.map((e) => [e.type, e.limits.map((l) => [l.scope, l.from, l.to])]), [["reset", [["gemini", 70, 0]]]]);
+});

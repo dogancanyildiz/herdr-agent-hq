@@ -9,7 +9,7 @@ import os
 import re
 import sys
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -849,7 +849,10 @@ def build(range_key: str, spaces: list[dict], weekly_windows: dict, found: list[
             "trend": info["trend"],
         })
 
-    days_sorted = sorted(by_day.keys())[-7:]
+    # Every calendar day of the last week since the first use in range: a day without use is a zero, not left out.
+    today = datetime.fromtimestamp(now / 1000).date()
+    week = [(today - timedelta(days=i)).isoformat() for i in range(6, -1, -1)]
+    days_sorted = [d for d in week if by_day and d >= min(by_day)]
     daily = []
     for d in days_sorted:
         dt = datetime.fromisoformat(d).date()

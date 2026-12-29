@@ -86,9 +86,11 @@ A collector reads these local sources and runs only while the window is visible:
 | context-mode | Its local `~/.context-mode/projects/*/context.db` files, opened read-only |
 | Skillshare | `skillshare status`, `list`, `plugin list`, and `trash list` |
 | Machine metrics | Short local and connected-machine probes |
+| Today and Projects | `git` in the open repositories and `gh` (read only) |
+| Orbit tasks (optional) | Orbit's HTTPS endpoint, only when the keychain holds an `hq-orbit` key |
 | Update check | `git ls-remote --tags` on the install's clone, at most every 6 hours |
 
-Helpers read no credentials and open no network connections themselves; the command line tools they run (`claude`, `codex`, `agy`, `gh`, `skillshare`, `git`) do their own networking. The Copilot endpoint is undocumented and is reached only through `gh`, which keeps the token. The Cursor quota is off. Token costs are estimates at API list prices, not subscription charges. The top bar, the git history panel, and the Issues panel also run `git` and `gh` in the shown repository.
+With one exception, helpers read no credentials and open no network connections themselves: if you add an `hq-orbit` key to the macOS keychain, the Orbit helper reads it and asks that address for your open tasks. The command line tools they run (`claude`, `codex`, `agy`, `gh`, `skillshare`, `git`) do their own networking. The Copilot endpoint is undocumented and is reached only through `gh`, which keeps the token. The Cursor quota is off. Token costs are estimates at API list prices, not subscription charges. The top bar, the git history panel, and the Issues panel also run `git` and `gh` in the shown repository.
 
 Voice prompting is optional and runs locally on macOS with `ffmpeg` and `whisper.cpp`'s `whisper-cli`. Install both tools, then download the `ggml-large-v3-turbo.bin` model to the path the mod expects:
 

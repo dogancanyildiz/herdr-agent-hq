@@ -11,7 +11,8 @@ const EVENTS_FOR = 60 * DAY, WARN = 3 * DAY;
 const ORDER = ["claude", "codex", "agy", "copilot"];
 
 const isObj = (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v);
-export const limitKey = (provider, l) => [provider, l.id, l.scope ?? ""].join(":");
+// Antigravity's two weekly windows trade the id "weekly_model" as their use changes; the scope tells them apart.
+export const limitKey = (provider, l) => [provider, l.id === "weekly_model" ? "weekly" : l.id, l.scope ?? ""].join(":");
 
 // ms of [a, b] outside the quiet hours. quiet: { from, to } local hours, may pass midnight; null: none.
 export function activeMs(a, b, quiet) {

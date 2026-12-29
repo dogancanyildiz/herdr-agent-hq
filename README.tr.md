@@ -87,9 +87,11 @@ Toplayıcı aşağıdaki yerel kaynakları okur ve yalnızca pencere görünürk
 | context-mode | Kendi yerel `~/.context-mode/projects/*/context.db` dosyaları, salt okunur açılır |
 | Skillshare | `skillshare status`, `list`, `plugin list` ve `trash list` |
 | Makine ölçümleri | Yerel ve bağlı makinelerde kısa ölçüm betikleri |
+| Bugün ve Projeler | Açık depolarda `git` ve salt okunur `gh` |
+| Orbit görevleri (isteğe bağlı) | Orbit'in HTTPS adresi; yalnız anahtar zincirinde `hq-orbit` anahtarı varsa |
 | Güncelleme denetimi | Kurulumun klonunda `git ls-remote --tags`, en çok 6 saatte bir |
 
-Yardımcı betikler kimlik bilgisi okumaz ve kendileri ağ bağlantısı açmaz; çalıştırdıkları komut satırı araçları (`claude`, `codex`, `agy`, `gh`, `skillshare`, `git`) kendi ağ işlerini yapar. Copilot uç noktası belgelenmemiştir ve yalnızca belirteci saklayan `gh` üzerinden çağrılır. Cursor kotası kapalıdır. Token maliyetleri abonelik ücreti değil, API liste fiyatına göre tahmindir. Üst çubuk, git geçmişi paneli ve Issue'lar paneli de gösterilen depoda `git` ve `gh` çalıştırır.
+Yardımcı betikler, bir istisna dışında, kimlik bilgisi okumaz ve kendileri ağ bağlantısı açmaz: macOS anahtar zincirine `hq-orbit` anahtarı eklersen Orbit betiği onu okur ve açık görevlerini o adresten ister. Çalıştırdıkları komut satırı araçları (`claude`, `codex`, `agy`, `gh`, `skillshare`, `git`) kendi ağ işlerini yapar. Copilot uç noktası belgelenmemiştir ve yalnızca belirteci saklayan `gh` üzerinden çağrılır. Cursor kotası kapalıdır. Token maliyetleri abonelik ücreti değil, API liste fiyatına göre tahmindir. Üst çubuk, git geçmişi paneli ve Issue'lar paneli de gösterilen depoda `git` ve `gh` çalıştırır.
 
 Sesle istem isteğe bağlıdır ve macOS'ta yerel `ffmpeg` ile `whisper.cpp` içindeki `whisper-cli`'ı kullanır. İki aracı da kurduktan sonra modeli beklenen konuma indirin:
 

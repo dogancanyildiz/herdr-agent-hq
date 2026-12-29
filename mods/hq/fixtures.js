@@ -132,7 +132,7 @@ export const FIXTURES = {
 
   "hq.quotaLog": {
     at: now,
-    samples: Object.fromEntries([["claude:session:", 5 * HOUR, 2.4 * HOUR, 38], ["claude:weekly:", 7 * DAY, 2.66 * DAY, 59], ["claude:weekly_model:Fable", 7 * DAY, 2.66 * DAY, 74], ["codex:weekly:", 7 * DAY, 3.15 * DAY, 32]]
+    samples: Object.fromEntries([["claude:session:", 5 * HOUR, 2.4 * HOUR, 38], ["claude:weekly:", 7 * DAY, 2.66 * DAY, 59], ["claude:weekly:Fable", 7 * DAY, 2.66 * DAY, 74], ["codex:weekly:", 7 * DAY, 3.15 * DAY, 32]]
       .map(([key, span, left, used]) => [key, { used, resets_at: now + left, points: [0.04, 0.2, 0.35, 0.42, 0.6, 0.68, 0.9, 1].map((share, i) => [now - (span - left) * (1 - i / 7), Math.round(used * share)]) }])),
     events: [
       { at: now - 5 * DAY, provider: "claude", type: "reset", limits: [{ id: "weekly", scope: null, from: 81, to: 0 }], by: "me" },

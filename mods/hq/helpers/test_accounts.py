@@ -117,6 +117,13 @@ class AccountTokens(unittest.TestCase):
                 self.assertEqual(tokens.build("7d", [], {}, found)["totals"]["tokens"], 10)
                 self.assertEqual([e["provider"] for e in tokens.load_events(None)], ["agy", "agy:agy2"])
 
+    def test_a_day_without_use_is_a_zero(self):
+        day, now = 86_400_000, tokens.to_epoch_ms("2026-12-28T12:00:00Z")
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(tokens, "home", return_value=d), mock.patch.object(tokens, "now_ms", return_value=now):
+            tokens.ensure_cache_version()
+            tokens.append_events([{"t": now - n * day, "provider": "claude", "cwd": None, "model": "m", "input": 7, "output": 0, "cache_read": 0, "cache_write": 0, "tokens": 7, "cost": 0} for n in (4, 0)])
+            self.assertEqual([sum(x["by"]) for x in tokens.build("7d", [], {})["daily"]], [7, 0, 0, 0, 7])
+
 
 if __name__ == "__main__":
     unittest.main()

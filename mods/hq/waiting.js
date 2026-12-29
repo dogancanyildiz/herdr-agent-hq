@@ -5,7 +5,7 @@ import { h_flex, v_flex, Input } from "gpui-base";
 import { agents, hc, window } from "herdr";
 import { P } from "./kit.js";
 import { FIXTURES } from "./fixtures.js";
-import { Asks, HINT, askCards, screenLines } from "./asks.js";
+import { Asks, HINT, aboveMenu, askCards, screenLines } from "./asks.js";
 import { orgSources } from "./org.js";
 import { closingQuestion } from "./question.js";
 import { lines, muted, strong } from "./panel.js";
@@ -18,16 +18,16 @@ const RECENT = 24 * 3600e3; // an older finished agent is history, not something
 const SETTLE = 3000; // the last lines of an answer arrive just after the state changes
 const resting = (s) => s === "idle" || s === "done";
 
-// The lines above a numbered menu, else the last ones: what the card is about.
 const LABEL = /^\s*(?:[❯>›]\s*)?(\d{1,2})[.)]\s+(\S.*)$/;
-export function askText(lines, menu) {
-  const first = menu?.numbered ? lines.findLastIndex((l) => LABEL.exec(l)?.[1] === "1") : -1;
-  return (first >= 0 ? lines.slice(0, first) : lines).filter((l) => l.trim()).slice(-3).map((l) => l.trim());
-}
-export const optionLabels = (lines, menu) => (menu?.numbered ? menu.options.map((n) => ({ n, text: lines.findLast((l) => LABEL.exec(l)?.[1] === n)?.replace(LABEL, "$2").trim() ?? "" })) : []);
+/** Each option with the lines it runs on over: "Yes, and don't ask again for" says little without them. */
+export const optionLabels = (lines, menu) => (menu?.numbered ? menu.options.map((n) => {
+  const at = lines.findLastIndex((l) => LABEL.exec(l)?.[1] === n), rest = lines.slice(at + 1), end = rest.findIndex((l) => !l.trim() || LABEL.test(l));
+  return { n, text: at < 0 ? "" : [lines[at].replace(LABEL, "$2"), ...(end < 0 ? rest : rest.slice(0, end))].map((l) => l.trim()).join(" ") };
+}) : []);
 
 export class Waiting extends Asks {
   init(p, cx) {
+    this.above = {}; // address -> what stands above the menu of its last read, null without a numbered one
     this.asked = new Map(); // finished agent's address -> { since, q }: read once per finish
     this.tried = new Map(); // address -> last read of a finish, so unreadable ones do not hold the queue
     this.moved = new Set(); // addresses whose field holds text written for something else than what is drawn now
@@ -100,14 +100,22 @@ export class Waiting extends Asks {
   // The five-second read of a card that is on screen: its question can be gone (answered, cleared) or new.
   keep(address, read) {
     super.keep(address, read);
+    this.above[address] = read?.menu?.numbered ? aboveMenu(read.raw, read.menu) : null;
     const old = this.asked.get(address);
     if (old && read?.raw != null) this.asked.set(address, { ...old, q: closingQuestion(read.raw) });
   }
 
-  // What it asks: its closing question, or the lines above its menu. Null while it was not read.
+  // What it asks: its closing question, the lines above its menu, or its last ones. Null while it was not read.
   questionOf(c) {
     const q = this.asked.get(c.address)?.q, lines = this.text[c.address];
-    return c.kind === "rest" ? q?.text ?? null : lines ? askText(lines, this.menus[c.address]).join(" ") || null : null;
+    return c.kind === "rest" ? q?.text ?? null : lines ? (this.above[c.address]?.lines ?? lines.filter((l) => l.trim()).slice(-3).map((l) => l.trim())).join(" ") || null : null;
+  }
+
+  // That question on a card. Above a menu every line of it: the buttons under it run what it names.
+  asking(c) {
+    const above = this.above[c.address], text = this.questionOf(c);
+    if (above) return v_flex().gap(2).children([...(above.cut ? [div().text_color(P.yellow).child(t("map.cut"))] : []), ...above.lines.map((l) => div().child(l))]);
+    return text ? lines(text, 4) : muted(t(this.text[c.address] === null ? "asks.unreadable" : "asks.reading"));
   }
 
   // Notes what is drawn for an agent: a question, or `null` for a plain message field. Text written before that changed
@@ -158,15 +166,15 @@ export class Waiting extends Asks {
   // The buttons that answer, and the field.
   answers(c) {
     this.show(c.address, this.snap(c.address));
-    const menu = this.menus[c.address], options = optionLabels(this.text[c.address] ?? [], menu), q = c.kind === "rest" ? this.asked.get(c.address)?.q : null;
+    const menu = this.menus[c.address], labels = this.above[c.address]?.cut ? [] : optionLabels(this.text[c.address] ?? [], menu), options = labels.every((o) => o.text) ? labels : [], q = c.kind === "rest" ? this.asked.get(c.address)?.q : null;
     const field = this.inputs.get(c.address), busy = this.notes[c.address]?.key === "sending", id = c.address;
-    const pick = (name, label, act, tip) => div().id(`wait-${name}-${id}`).flex_none().max_w_full().px(9).py(3).border(1).border_color(P.line2).rounded(5).bg(P.panel).truncate().cursor_pointer()
+    const pick = (name, label, act, tip) => div().id(`wait-${name}-${id}`).flex_none().max_w_full().px(9).py(3).border(1).border_color(P.line2).rounded(5).bg(P.panel).cursor_pointer()
       .hover((s) => s.border_color(P.accent)).when(Boolean(tip), (el) => el.tooltip(tip)).on_click(act).child(label);
     return v_flex().gap(6)
       .when(!busy && (options.length > 0 || Boolean(q?.yes)), (el) => el.child(h_flex().flex_wrap().gap(6)
         .children(options.slice(0, 6).map((o) => pick(`pick-${o.n}`, `${o.n}. ${o.text}`, (_e, cx) => this.send(cx, id, o.n), o.text)))
         .children(q?.yes ? [pick("yes", q.yes, (_e, cx) => this.send(cx, id, q.yes))] : [])))
-      .when(Boolean(menu) && !options.length, (el) => el.child(muted(t("asks.menuHint"))))
+      .when(Boolean(menu) && !options.length && !this.above[c.address]?.cut, (el) => el.child(muted(t("asks.menuHint"))))
       .when(!menu && Boolean(field), (el) => el.child(h_flex().gap(6)
         .child(div().flex_1().min_w(0).h(28).px(8).border(1).border_color(P.line2).rounded(5).bg(P.bg).child(Input.new(field).h_full().text_color(P.fg)))
         .child(pick("send", t("asks.send"), (_e, cx) => this.send(cx, id)))))
@@ -174,10 +182,10 @@ export class Waiting extends Asks {
   }
 
   waitingCard(c, name, open) {
-    const text = this.questionOf(c), q = c.kind === "rest" ? this.asked.get(c.address)?.q : null;
+    const q = c.kind === "rest" ? this.asked.get(c.address)?.q : null;
     return v_flex().flex_none().gap(6).p(10).bg(P.panel).border(1).border_color(P.yellow).rounded(6)
       .child(h_flex().id(`wait-open-${c.address}`).gap(8).cursor_pointer().on_click(open).child(div().flex_1().min_w(0).child(strong(name))).child(div().flex_none().child(muted(c.waitMs < 60e3 ? t("map.now") : span(c.waitMs)))))
-      .child(text ? lines(text, 4) : muted(t(this.text[c.address] === null ? "asks.unreadable" : "asks.reading")))
+      .child(this.asking(c))
       .when(q?.count > 1, (el) => el.child(muted(t("map.many", { n: q.count }))))
       .child(this.answers(c));
   }

@@ -103,6 +103,16 @@ test("a newcomer leaves a resting agent's place alone; a new tab takes its proje
   assert.equal(inheritPlaces(next, [{ key: "sp/t9", spaceId: "sp" }]), next);
 });
 
+test("an open tab without its agent keeps its place; a split agent takes its own tab's", () => {
+  const a = { x: 0.1, y: 0.1, w: 3 }, b = { x: 0.6, y: 0.6 }, n = (key) => ({ key, spaceId: "sp" });
+  const s = { size: "m", places: { "sp/a": a } };
+  assert.equal(inheritPlaces(s, [n("sp/c")], ["sp/a", "sp/c"]), s);
+  assert.deepEqual(inheritPlaces(s, [n("sp/c")], ["sp/c"]).places, { "sp/c": a });
+  const split = inheritPlaces({ size: "m", places: { "sp/old": b, "sp/o": a } }, [n("sp/o/a1"), n("sp/o/a2")], ["sp/o"]);
+  assert.deepEqual(split.places, { "sp/o/a1": a, "sp/o/a2": b });
+  assert.deepEqual(inheritPlaces({ size: "m", places: { "sp/o/a1": a } }, [n("sp/o")], ["sp/o"]).places, { "sp/o": a });
+});
+
 test("cards of any size never share a cell or leave the grid", () => {
   let seed = 7; const rnd = (n) => { seed = (seed * 16807) % 2147483647; return seed % n; };
   for (let i = 0; i < 400; i += 1) {

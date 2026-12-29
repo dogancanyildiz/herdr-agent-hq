@@ -21,7 +21,7 @@ class Reading(unittest.TestCase):
     def test_the_time_is_taken_after_the_reads(self):
         times, got = iter([1, 2]), []
         off = {name: mock.Mock(return_value={}) for name in ("fetch_claude", "fetch_codex", "fetch_agy", "fetch_copilot")}
-        with mock.patch.multiple(quota_mod, now_ms=lambda: next(times), emit=got.append, **off):
+        with mock.patch.multiple(quota_mod, now_ms=lambda: next(times), emit=got.append, **off), mock.patch.object(quota_mod.accounts, "accounts", return_value=[]):
             quota_mod.main()
         self.assertEqual(got[0]["at"], 2)
 

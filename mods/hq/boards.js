@@ -4,7 +4,8 @@ const DAY_MS = 864e5, HOUR_MS = 3600e3;
 const DAY_IDS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
 export function shortProviderName(name) {
-  return String(name || "").replace(/ Code$/i, "").split(/\s+/)[0] || name;
+  const [own, account] = String(name || "").split(" · "), short = own.replace(/ Code$/i, "").split(/\s+/)[0] || name;
+  return account ? `${short} · ${account}` : short;
 }
 
 /**

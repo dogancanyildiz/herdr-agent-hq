@@ -5,7 +5,17 @@ HOME_DIR="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
 SRC="$(cd "$(dirname "$0")" && pwd)"
 # Empty when this tree is not a git clone (describe fails); the mod then shows no update chip.
 VER="$(git -C "$SRC" describe --tags --always 2>/dev/null || true)"
-mkdir -p "$HOME_DIR/mods/hq"
+# First what stands outside mods/hq: if it fails, install.json still names the old version and the update chip stays.
+mkdir -p "$HOME/.local/bin"
+rm -f "$HOME/.local/bin/hq-send" # never write through a symlink left there
+cp "$SRC/bin/hq-send" "$HOME/.local/bin/hq-send"
+chmod +x "$HOME/.local/bin/hq-send"
+mkdir -p "$HOME_DIR/themes" && cp "$SRC"/themes/agent-hq-*.json "$HOME_DIR/themes/"
+for mod in hq-tabs hq-toast hq-graph hq-issues; do
+  mkdir -p "$HOME_DIR/mods/$mod"
+  rsync -a --delete "$SRC/mods/$mod/" "$HOME_DIR/mods/$mod/"
+done
+mkdir -p "$HOME_DIR/layouts" "$HOME_DIR/mods/hq"
 rsync -a --delete --delete-excluded --exclude '__pycache__' --exclude 'test-stubs' "$SRC/mods/hq/" "$HOME_DIR/mods/hq/"
 # After the rsync: --delete would remove a file that is not in the source tree.
 python3 -I - "$HOME_DIR/mods/hq/install.json" "$VER" "$SRC" <<'PY'
@@ -15,20 +25,10 @@ with open(path, "w", encoding="utf-8") as fh:
     json.dump({"version": version, "source": source}, fh, ensure_ascii=False)
     fh.write("\n")
 PY
-for mod in hq-tabs hq-toast hq-graph hq-issues; do
-  mkdir -p "$HOME_DIR/mods/$mod"
-  rsync -a --delete "$SRC/mods/$mod/" "$HOME_DIR/mods/$mod/"
-done
-mkdir -p "$HOME_DIR/layouts"
 cp "$SRC/layouts/agent-hq.json" "$SRC/layouts/agent-hq.png" "$HOME_DIR/layouts/"
 # Older installs used the name "hq"; drop those so settings doesn't list the layout twice.
 rm -f "$HOME_DIR/layouts/hq.json" "$HOME_DIR/themes/hq.json"
-mkdir -p "$HOME/.local/bin"
-rm -f "$HOME/.local/bin/hq-send" # never write through a symlink left there
-cp "$SRC/bin/hq-send" "$HOME/.local/bin/hq-send"
-chmod +x "$HOME/.local/bin/hq-send"
 rm -f "$HOME_DIR/themes/agent-hq.json" # the one theme of v0.4 and earlier
-mkdir -p "$HOME_DIR/themes" && cp "$SRC"/themes/agent-hq-*.json "$HOME_DIR/themes/"
 # Key bindings are opt-in: editing keys.json makes it yours, and Herdr then stops adding its own new defaults.
 if [ "${1:-}" = "--keys" ]; then
   python3 -I - "$SRC/keys.json" "$HOME_DIR/keys.json" <<'PY'

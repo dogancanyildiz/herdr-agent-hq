@@ -234,7 +234,8 @@ export default class Nav {
   render() {
     const on = activeScreen();
     const quota = data("hq.quota"), rtk = data("hq.rtk");
-    const weekly = (id) => weeklyOf(quota?.providers?.find((p) => p.id === id))?.used;
+    // Of several accounts the one with the most left: that is what can still be used.
+    const weekly = (id) => (quota?.providers ?? []).filter((p) => p.id.split(":")[0] === id).map((p) => weeklyOf(p)?.used).filter((u) => u != null).sort((a, b) => a - b)[0];
     const quotaChips = [weekly("claude") != null && ["Claude", pct(weekly("claude"))], weekly("codex") != null && ["Codex", pct(weekly("codex"))],
       weekly("copilot") != null && ["Copilot", pct(weekly("copilot"))],
       rtk?.summary?.total_saved != null && ["rtk", num(rtk.summary.total_saved)]].filter(Boolean);

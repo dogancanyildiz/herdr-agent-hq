@@ -113,13 +113,16 @@ export function boxOf(cell, w, h, g) {
   return { x: (cell.c + 0.5) * cw - width / 2, y: (cell.r + 0.5) * ch - (height + (g.low ? 0 : CARD.pills * g.k)) / 2, w: width + ((cell.w ?? 1) - 1) * cw, h: height + ((cell.h ?? 1) - 1) * ch };
 }
 
-/** A new tab in a project takes over the place of that project's closed one. `nodes`: every agent, resting ones too. */
-export function inheritPlaces(store, nodes) {
+/** A new tab in a project takes over the place of that project's closed one; an agent split off in a tab, or left alone
+ *  in it again, that tab's own. `nodes`: every agent, resting ones too. `open`: keys of the tabs still there, whose
+ *  agent may come back. */
+export function inheritPlaces(store, nodes, open = []) {
   const live = new Set(nodes.map((n) => n.key)), places = { ...store.places };
   let changed = false;
   for (const n of nodes) {
     if (places[n.key]) continue;
-    const old = Object.keys(places).find((k) => !live.has(k) && k.startsWith(`${n.spaceId}/`));
+    const free = Object.keys(places).filter((k) => !live.has(k) && k.startsWith(`${n.spaceId}/`));
+    const old = free.find((k) => n.key.startsWith(`${k}/`) || k.startsWith(`${n.key}/`)) ?? free.find((k) => !open.some((x) => k === x || k.startsWith(`${x}/`)));
     if (old) { places[n.key] = places[old]; delete places[old]; changed = true; }
   }
   return changed ? { ...store, places } : store;

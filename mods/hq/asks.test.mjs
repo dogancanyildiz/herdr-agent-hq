@@ -141,7 +141,9 @@ const keyCalls = () => H.calls.filter((c) => c[0] === "hc" && c[1][0] === "keys"
 
 test("choiceOptions finds a numbered menu and its highlight, and nothing in plain text", () => {
   assert.deepEqual(choiceOptions(cleanAsk(CLAUDE_MENU)), { options: ["1", "2", "3", "4"], selected: "1" });
-  assert.deepEqual(choiceOptions(cleanAsk(FIXTURES["hq.demoAsks"]["demo:copilot:demo-brand-kit"])), { options: ["1", "2", "3"], selected: null });
+  const copilot = FIXTURES["hq.demoAsks"]["demo:copilot:demo-brand-kit"];
+  assert.deepEqual(choiceOptions(cleanAsk(copilot)), { options: ["1", "2", "3"], selected: "1" });
+  assert.deepEqual(choiceOptions(cleanAsk(copilot.replace("❯", " "))), { options: ["1", "2", "3"], selected: null });
   assert.deepEqual(choiceOptions(cleanAsk(highlighted(3))).selected, "3");
   assert.equal(choiceOptions(cleanAsk(FIXTURES["hq.demoAsks"]["demo:cursor:demo-web-shop"])), null);
   assert.equal(choiceOptions(["1. only one"]), null);

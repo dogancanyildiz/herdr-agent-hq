@@ -34,7 +34,7 @@ def which(name: str) -> str | None:
     return None
 
 
-def run(argv: list[str], timeout: float = 25, input_text: str | None = None) -> tuple[int, str, str]:
+def run(argv: list[str], timeout: float = 25, input_text: str | None = None, env: dict | None = None) -> tuple[int, str, str]:
     try:
         p = subprocess.Popen(
             argv,
@@ -42,7 +42,7 @@ def run(argv: list[str], timeout: float = 25, input_text: str | None = None) -> 
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
-            env=os.environ.copy(),
+            env=env if env is not None else os.environ.copy(),
             start_new_session=True,
         )
     except FileNotFoundError:

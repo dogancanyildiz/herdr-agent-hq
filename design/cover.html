@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Herdr Agent HQ cover, 1280 x 640</title>
+<!-- Source of preview.png. Render: a Chromium browser with --headless --window-size=1280,640
+     --force-device-scale-factor=2 --screenshot=preview.png design/cover.html -->
+<style>
+  :root { --bg:#1b1c27; --card:#232534; --line:#3a3e55; --fg:#f4f5fb; --mut:#a4a9c4; --cyan:#5adcff; --blue:#82aaff; --yellow:#ffc766; --red:#ff757f; --green:#c3e88d; --mauve:#c792ea; }
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1280px; height: 640px; overflow: hidden; position: relative; background: var(--bg); color: var(--fg); font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
+  .brand { position: absolute; left: 64px; top: 60px; display: flex; align-items: center; gap: 18px; font-size: 26px; font-weight: 600; }
+  h1 { position: absolute; left: 64px; top: 196px; width: 500px; font-size: 70px; line-height: 1.04; letter-spacing: -.03em; font-weight: 700; }
+  h1 em { display: block; font-style: normal; color: var(--yellow); }
+  .sub { position: absolute; left: 64px; top: 446px; width: 440px; font-size: 24px; line-height: 1.4; color: var(--mut); }
+  .clis { position: absolute; left: 64px; bottom: 56px; font-size: 19px; color: var(--fg); }
+  svg.links { position: absolute; inset: 0; }
+  .card { position: absolute; width: 276px; height: 128px; padding: 18px 20px; border-radius: 8px; background: var(--card); border: 2px solid var(--c); border-left-width: 6px; }
+  .card b { display: block; font-size: 23px; font-weight: 600; }
+  .card span { display: block; margin-top: 4px; font-size: 19px; color: var(--c); }
+  .card i { display: block; margin-top: 16px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--mut) var(--p), var(--line) var(--p)); }
+  .ask { height: 188px; background: #2b2a33; }
+  .ask p { margin-top: 12px; font-size: 19px; color: var(--fg); }
+  .ask u { display: inline-block; margin: 14px 8px 0 0; padding: 7px 18px; border-radius: 6px; font-size: 18px; font-weight: 600; text-decoration: none; border: 2px solid var(--line); }
+  .ask u:first-of-type { background: var(--yellow); border-color: var(--yellow); color: var(--bg); }
+</style>
+<div class="brand">
+  <svg width="56" height="56" viewBox="0 0 7 7" shape-rendering="crispEdges"><path fill="#5adcff" d="M2 0h3v1h1v5h1v1H4V6H3v1H0V6h1V1h1z"/><path fill="#82aaff" d="M2 2h1v1H2zM4 2h1v1H4zM2 4h1v1H2z"/><path fill="#ffc766" d="M4 4h1v1H4z"/></svg>
+  Herdr Agent HQ
+</div>
+<h1>See which agent <em>needs you</em></h1>
+<p class="sub">Every coding agent on one map, with its quota, its project and its questions.</p>
+<p class="clis">Claude, Codex, Antigravity, Copilot</p>
+<svg class="links" width="1280" height="640" fill="none" stroke-width="4">
+  <path stroke="#5adcff" d="M752 256V200"/><path fill="#5adcff" d="M742 204l10-18 10 18z"/>
+  <path stroke="#c792ea" stroke-dasharray="11 8" d="M752 456V402"/><path fill="#c792ea" d="M742 404l10-18 10 18z"/>
+  <path stroke="#5adcff" d="M890 320h32"/><path fill="#5adcff" d="M918 310l18 10-18 10z"/>
+</svg>
+<div class="card" style="--c:var(--blue);--p:35%;left:614px;top:54px"><b>web-shop</b><span>working</span><i></i></div>
+<div class="card" style="--c:var(--blue);--p:62%;left:614px;top:256px"><b>Lead</b><span>working</span><i></i></div>
+<div class="card" style="--c:var(--red);--p:88%;left:614px;top:458px"><b>design</b><span>may be stuck</span><i></i></div>
+<div class="card" style="--c:var(--green);--p:30%;left:940px;top:54px"><b>docs-site</b><span>finished</span><i></i></div>
+<div class="card ask" style="--c:var(--yellow);left:940px;top:226px"><b>mobile-app</b><span>waits for you</span><p>Add end-to-end tests?</p><u>Yes</u><u>No</u></div>
+<div class="card" style="--c:var(--blue);--p:71%;left:940px;top:458px"><b>acme-api</b><span>working</span><i></i></div>

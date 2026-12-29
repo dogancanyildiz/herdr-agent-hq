@@ -24,7 +24,8 @@ export const dateText = (ms) => { const d = new Date(ms); return t("save.date", 
 const resetText = (ms, now) => (ms - now > 6 * DAY ? dateText(ms) : resetLabel(ms, now, t));
 const weekday = (ms) => t(`boards.weekday.${DAYS[new Date(ms).getDay()]}`);
 
-export const providerName = (id) => PROVIDERS.find(([p]) => p === id)?.[1] ?? id;
+// "agy:agy2" is the account behind the alias agy2.
+export const providerName = (id) => { const [base, account] = String(id).split(":"), name = PROVIDERS.find(([p]) => p === base)?.[1] ?? base; return account ? `${name} · ${account}` : name; };
 const scopeName = (scope) => (scope === "other_models" ? t("quota.otherModels") : scope === "gemini" ? "Gemini" : scope);
 export function periodName({ days, scope }) {
   const span = days == null ? t("limits.period") : days < 1 ? t("limits.hours", { n: Math.round(days * 24) }) : Math.abs(days - 7) < 1 ? t("limits.week") : days >= 28 ? t("limits.month") : t("quota.days", { days: Math.round(days) });
@@ -83,7 +84,7 @@ export default class Usage {
       ...rows.map((row, i) => {
         const state = verdict(row), ink = { out: P.red, over: P.red, edge: P.yellow, fine: P.green }[state] ?? P.mut;
         return line(
-          { w: 104, child: strong(rows[i - 1]?.provider === row.provider ? "" : shortProviderName(row.name)) },
+          { w: rows.some((r) => r.provider.includes(":")) ? 160 : 104, child: strong(rows[i - 1]?.provider === row.provider ? "" : shortProviderName(row.name)).truncate() },
           { w: 190, child: muted(periodName(row)).truncate() },
           { child: meter(row.used, tone(row), row.due) },
           { w: 52, right: true, child: strong(pct(row.used)) },

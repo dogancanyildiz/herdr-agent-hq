@@ -43,22 +43,6 @@ export const weeklyOf = (provider) =>
 // Small caps label: section titles, axis labels, units.
 export const cap = (text, color = P.dim) => div().text_size(10).text_color(color).child(upper(text));
 
-// A bordered panel with an optional title row. `right` is an element or a string.
-export function card(title, right, ...children) {
-  const head = h_flex().justify_between().items_center().mb(10)
-    .child(cap(title, P.mut))
-    .when(right != null, (el) => el.child(typeof right === "string" ? cap(right, P.mut) : right));
-  return v_flex().bg(P.chrome).border(1).border_color(P.line).p(12).min_w(0)
-    .when(title != null, (el) => el.child(head))
-    .children(children.filter(Boolean));
-}
-
-// The big forecast sentence at the top of a board.
-export const headline = (color, title, sub) =>
-  h_flex().flex_1().min_w(0).gap(12)
-    .child(div().w(4).min_h(44).flex_none().bg(color))
-    .child(v_flex().min_w(0).child(div().text_size(22).font_semibold().text_color(P.fg).child(title)).child(div().text_color(P.mut).child(sub)));
-
 // label ........ value, dashed underline like the mockup's rows.
 export const row = (left, right) =>
   h_flex().justify_between().items_center().gap(10).py(4).border_b(1).border_color(P.line)

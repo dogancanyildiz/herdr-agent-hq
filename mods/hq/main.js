@@ -1,7 +1,8 @@
 // HQ: one mod, many copies. The layout (layouts/agent-hq.json) gives each copy props { role }:
 //   nav     the screen switcher above the stage
 //   tree    the sidebar: departments > projects
-//   canvas  CANVAS: projects as frames, terminals as cards
+//   today   TODAY: what needs a look first
+//   map     MAP: every agent, who works with whom, who waits for you
 //   termbar the title bar of the floating terminal window
 //   usage   KULLANIM: quota and token boards
 //   projects  PROJELER: each repository's six corners

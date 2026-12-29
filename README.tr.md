@@ -4,6 +4,8 @@
 
 Herdr Agent HQ, çok sayıda kodlama ajanını birlikte yürütmek için: seni bekleyenler, kimin kimle çalıştığını gösteren harita ve proje, kota, token, tasarruf, beceri ve makine panoları sunan bir Herdr masaüstü uygulaması modu ve yerleşimidir. Herdr'ın yerleşik panolarıyla çalışır; Pixel HQ gerekmez.
 
+![Herdr Agent HQ: hangi ajanın seni beklediğini gör](preview.png)
+
 ![Harita](docs/screens/map.png)
 
 ## Ekranlar
@@ -78,15 +80,18 @@ Toplayıcı aşağıdaki yerel kaynakları okur ve yalnızca pencere görünürk
 | Claude kotası | Claude CLI kullanım sorgusu |
 | Codex kotası | `codex app-server` oran sınırları |
 | Antigravity kotası | `agy -p /usage` |
+| Bir CLI'ın öbür hesapları | `alias agy2='HOME=~/.agy2 agy'` gibi kabuk alias'ları, `$SHELL -ic alias` ile okunur; her birinin kendi kota satırı ve ajan başlatırken kendi seçeneği olur |
 | Copilot kotası | `gh api /copilot_internal/user` |
 | Token ve maliyet | Yerel Claude, Codex ve Antigravity oturum kayıtları |
 | rtk | `rtk gain` ve hook dosyalarının varlığı |
 | context-mode | Kendi yerel `~/.context-mode/projects/*/context.db` dosyaları, salt okunur açılır |
 | Skillshare | `skillshare status`, `list`, `plugin list` ve `trash list` |
 | Makine ölçümleri | Yerel ve bağlı makinelerde kısa ölçüm betikleri |
+| Bugün ve Projeler | Açık depolarda `git` ve salt okunur `gh` |
+| Orbit görevleri (isteğe bağlı) | Orbit'in HTTPS adresi; yalnız anahtar zincirinde `hq-orbit` anahtarı varsa |
 | Güncelleme denetimi | Kurulumun klonunda `git ls-remote --tags`, en çok 6 saatte bir |
 
-Yardımcı betikler kimlik bilgisi okumaz ve kendileri ağ bağlantısı açmaz; çalıştırdıkları komut satırı araçları (`claude`, `codex`, `agy`, `gh`, `skillshare`, `git`) kendi ağ işlerini yapar. Copilot uç noktası belgelenmemiştir ve yalnızca belirteci saklayan `gh` üzerinden çağrılır. Cursor kotası kapalıdır. Token maliyetleri abonelik ücreti değil, API liste fiyatına göre tahmindir. Üst çubuk, git geçmişi paneli ve Issue'lar paneli de gösterilen depoda `git` ve `gh` çalıştırır.
+Yardımcı betikler, bir istisna dışında, kimlik bilgisi okumaz ve kendileri ağ bağlantısı açmaz: macOS anahtar zincirine `hq-orbit` anahtarı eklersen Orbit betiği onu okur ve açık görevlerini o adresten ister. Çalıştırdıkları komut satırı araçları (`claude`, `codex`, `agy`, `gh`, `skillshare`, `git`) kendi ağ işlerini yapar. Copilot uç noktası belgelenmemiştir ve yalnızca belirteci saklayan `gh` üzerinden çağrılır. Cursor kotası kapalıdır. Token maliyetleri abonelik ücreti değil, API liste fiyatına göre tahmindir. Üst çubuk, git geçmişi paneli ve Issue'lar paneli de gösterilen depoda `git` ve `gh` çalıştırır.
 
 Sesle istem isteğe bağlıdır ve macOS'ta yerel `ffmpeg` ile `whisper.cpp` içindeki `whisper-cli`'ı kullanır. İki aracı da kurduktan sonra modeli beklenen konuma indirin:
 

@@ -150,13 +150,13 @@ export function inputBox(src) {
 }
 
 const FIRST = /^\s*(?:[❯>›]\s*)?1[.)]\s+\S/, SOLID = /^[─━╭┌].*[─━]{6}/; // a rule inside the question is indented or dashed
-/** What stands above a numbered menu: { lines, cut }, from the rule its dialog starts with. cut: some of it is not in
- *  `lines`, so the question must not be answered from them alone. */
-export function aboveMenu(raw, max = 12) {
+/** What stands above a numbered menu: { lines, cut }, from the rule its dialog starts with. cut: it is not certain that `lines` hold the whole question (no rule, too long, or no highlighted option, so
+ *  perhaps only a list in an answer): nothing may be answered from them alone. */
+export function aboveMenu(raw, menu, max = 12) {
   const src = screenLines(raw), first = src.findLastIndex((l) => FIRST.test(l.replace(BOX, " ")));
   const above = src.slice(0, Math.max(0, first)), rule = above.findLastIndex((l) => SOLID.test(l));
   const lines = above.slice(rule + 1).map((l) => l.replace(BOX, " ").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "").trim()).filter(Boolean);
-  return { lines: lines.slice(-max), cut: first < 0 || lines.length > max || (rule < 0 && src.length >= 40) };
+  return { lines: lines.slice(-max), cut: first < 0 || rule < 0 || !menu.selected || lines.length < 2 || lines.length > max };
 }
 
 // The same menu with the same highlight: what the user saw is what a key press or an arrow count starts from.

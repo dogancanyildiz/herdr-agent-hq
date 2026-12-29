@@ -53,10 +53,11 @@ const demoAsks = {
   "demo:copilot:demo-brand-kit": [
     "● Update the colour tokens in tokens/brand.json",
     "",
+    "────────────────────────────────────────",
     "  Allow Copilot to run this command?",
     "  $ node scripts/build-tokens.mjs --write",
     "",
-    "  1. Yes",
+    "❯ 1. Yes",
     "  2. Yes, and approve node for the rest of this session",
     "  3. No, and tell Copilot what to do differently (Esc)",
     "",

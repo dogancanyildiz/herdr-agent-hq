@@ -56,6 +56,12 @@ test("the corner stretches a card over whole cells and back", async () => {
   drag(m, t, `map-size-${K(1)}`, 0, -dy); m.render(cx()); assert.equal(m.at.get(K(1)).h, 1);
 });
 
+test("an open tab whose agent left keeps its place while another tab gets an agent", async () => {
+  const { m } = await make(), was = H.shared["hq.map"].places[K(1)];
+  H.spaces[0].tabs = [{ id: "tab1" }, { id: "tab9" }]; H.agents[0] = { ...H.agents[0], address: "a9", tab: "tab9" };
+  m.render(cx()); await tick(); assert.deepEqual(H.shared["hq.map"].places[K(1)], was); assert.ok(H.shared["hq.map"].places["s1/tab9"]);
+});
+
 test("a drag begun on sample data is not saved over the real places", async () => {
   const { m, tree } = await make(), n = calls("setShared").length;
   drag(m, tree, `map-card-${K(1)}`, 300, 200, false); m.drag.demo = true;

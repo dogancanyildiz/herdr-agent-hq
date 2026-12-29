@@ -18,6 +18,7 @@ const flush = async () => { for (let i = 0; i < 12; i += 1) await new Promise((r
 const words = (tree) => [...walk(tree)].flatMap((n) => n.kids ?? []).filter((k) => typeof k === "string");
 const byId = (tree, id) => [...walk(tree)].find((n) => n.props.id === id);
 const hc = (verb) => H.calls.filter((c) => c[0] === "hc" && c[1][0] === verb).map((c) => c[1]);
+const RULE = "─".repeat(60);
 const BOX = (text = "") => `\n────────────\n❯ ${text}\n────────────\n  Opus · 67% context`;
 
 test("the question an answer ends with", () => {
@@ -91,7 +92,7 @@ test("a confirmed text counts for that agent only, and never for a blocked one",
 });
 
 test("a press answers the drawn question, not one that was read since", async () => {
-  const menu = (cmd) => ` Bash command\n ${cmd}\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n`;
+  const menu = (cmd) => `${RULE}\n Bash command\n ${cmd}\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n`;
   const v = await board({ status: "blocked", screen: menu("npm test") }), pick = byId(v.render(cx()), "wait-pick-1-t1");
   H.screen = menu("rm -rf data"); v.read(cx()); await flush();
   assert.ok(v.text.t1.some((l) => l.includes("rm -rf"))); // read, not drawn yet
@@ -100,7 +101,7 @@ test("a press answers the drawn question, not one that was read since", async ()
 });
 
 test("the popup's card is answered as drawn too", async () => {
-  const menu = (cmd) => ` Bash command\n ${cmd}\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n`;
+  const menu = (cmd) => `${RULE}\n Bash command\n ${cmd}\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n`;
   const v = await board({ status: "blocked", screen: menu("npm test") }); v.card(v.cards()[0], 0, Date.now());
   H.screen = menu("rm -rf data"); v.read(cx()); await flush();
   v.inputs.get("t1").set_value("1"); v.send(cx(), "t1"); await flush();
@@ -165,21 +166,23 @@ test("a finished agent is read once, not on every tick", async () => {
 });
 
 test("a menu offers its own numbers, pressed as a key; no free text", async () => {
-  const v = await board({ status: "blocked", screen: " Bash command\n npm install detox\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n" }), tree = v.render(cx());
+  const v = await board({ status: "blocked", screen: `${RULE}\n Bash command\n npm install detox\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n` }), tree = v.render(cx());
   assert.equal(byId(tree, "wait-write-t1"), undefined); assert.equal(byId(tree, "wait-yes-t1"), undefined);
   byId(tree, "wait-pick-2-t1").handlers.on_click[0]({}, cx()); await flush();
   assert.deepEqual(hc("keys")[0], ["keys", "--", "t1", "2"]); assert.equal(hc("send").length, 0);
 });
 
-const RULE = "─".repeat(60), MENU = " Do you want to proceed?\n ❯ 1. Yes\n   2. Yes, always\n   3. No\n";
+const MENU = " Do you want to proceed?\n ❯ 1. Yes\n   2. Yes, always\n   3. No\n";
 test("buttons come only with the whole question: the command above them is on the card", async () => {
   const dialog = (cmd) => `⏺ Earlier words\n${RULE}\n Bash command\n\n${cmd}\n   Clean up and publish\n\n This command requires approval\n${MENU}`;
   let v = await board({ status: "blocked", screen: dialog("   rm -rf data && git push --force") }), tree = v.render(cx());
   assert.ok(words(tree).includes("rm -rf data && git push --force")); assert.ok(!words(tree).includes("⏺ Earlier words")); assert.ok(byId(tree, "wait-pick-1-t1"));
   v.pick(v.keyOf("t1"), cx()); assert.ok(words(v.render(cx())).includes("rm -rf data && git push --force"), "beside the map too");
-  // Longer than the card, with a rule of its own inside, or with its start scrolled away: no button.
+  tree = (await board({ status: "blocked", screen: dialog(`   rm -rf data\n   ${RULE}\n   echo ok`) })).render(cx());
+  assert.ok(words(tree).includes("rm -rf data"), "a rule inside the command does not start the dialog");
+  // Longer than the card, without the rule it starts with, without a question, or only a list above another prompt.
   const long = Array.from({ length: 14 }, (_, i) => `   step ${i}`).join("\n");
-  for (const screen of [dialog(long), dialog(`   rm -rf data\n   ${RULE}\n${long}`), `${"\n".repeat(36)} approve\n${MENU}`]) {
+  for (const screen of [dialog(long), ` approve\n it\n${MENU}`, `${RULE}\n${MENU}`, `${RULE}\n Steps:\n 1. build\n 2. deploy\n\n Run this command?\n rm -rf data\n Continue? (y/n)`]) {
     v = await board({ status: "blocked", screen }); tree = v.render(cx());
     assert.equal(byId(tree, "wait-pick-1-t1"), undefined); assert.ok(words(tree).some((w) => w.includes("terminalde oku ve orada")));
   }
@@ -187,8 +190,13 @@ test("buttons come only with the whole question: the command above them is on th
 
 test("a long menu keeps its question and every label", async () => {
   const options = [1, 2, 3, 4].map((n) => ` ${n === 1 ? "❯" : " "} ${n}. Choice ${n}\n      first line about it\n      second line about it`).join("\n");
-  const v = await board({ status: "blocked", screen: `${RULE}\n Which one?\n\n${options}\n   5. Type something.\n   6. Chat about this\n` }), tree = v.render(cx()), all = words(tree);
-  assert.ok(all.includes("Which one?")); assert.ok(all.includes("1. Choice 1")); assert.ok(!all.some((w) => /^\d+\. $/.test(w)));
+  const v = await board({ status: "blocked", screen: `${RULE}\n ☐ Choice\n Which one?\n\n${options}\n   5. Type something.\n   6. Chat about this\n` }), tree = v.render(cx()), all = words(tree);
+  assert.ok(all.includes("Which one?")); assert.ok(all.includes("1. Choice 1 first line about it second line about it")); assert.ok(!all.some((w) => /^\d+\. $/.test(w)));
+});
+
+test("a real Claude Code dialog keeps its buttons", async () => {
+  const v = await board({ status: "blocked", screen: `⏺ Creating hq-verify-ran\n  ⎿  $ touch hq-verify-ran\n${RULE}\n Bash command\n touch hq-verify-ran\n${MENU} tab to amend · esc to cancel\n` }), tree = v.render(cx());
+  assert.ok(words(tree).includes("touch hq-verify-ran")); assert.ok(byId(tree, "wait-pick-3-t1")); assert.ok(words(tree).includes("3. No"));
 });
 
 for (const lang of ["en", "tr"]) test(`sample data draws every word in ${lang} and sends nothing`, () => {

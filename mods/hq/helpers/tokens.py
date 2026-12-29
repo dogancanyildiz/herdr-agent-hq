@@ -630,7 +630,7 @@ def collect_agy(pending_offsets: dict[str, int], meta: dict, top: str | None = N
 
 
 def collect_accounts(found: list[dict], pending_offsets: dict[str, int], seen: dict[str, int], meta: dict) -> list[dict]:
-    """The other accounts' logs. A folder that is a link to one already read is not counted twice."""
+    """The other accounts' logs. A folder that is a link to one already read is not read twice."""
     events: list[dict] = []
     done = {os.path.realpath(accounts.log_root(b, {"HOME": home()})) for b in ("claude", "codex", "agy")}
     for a in found:
@@ -641,6 +641,21 @@ def collect_accounts(found: list[dict], pending_offsets: dict[str, int], seen: d
         collect = {"claude": collect_claude, "codex": collect_codex, "agy": collect_agy}[a["base"]]
         events += collect(pending_offsets, seen if a["base"] == "claude" else meta, root, a["id"])
     return events
+
+
+def without_copies(events: list[dict], before: list[dict]) -> list[dict]:
+    """A second home made by copying the first holds the same history: what is already counted is left out."""
+    if not events:
+        return []
+    def mark(e: dict) -> tuple:
+        return e["t"], e["model"], e["input"], e["output"], e["cache_read"]
+    known = {mark(e) for e in [*before, *load_events(min(e["t"] for e in events))]}
+    out = []
+    for e in events:
+        if mark(e) not in known:
+            known.add(mark(e))
+            out.append(e)
+    return out
 
 
 def forget_agy_offsets() -> None:
@@ -752,7 +767,8 @@ def build(range_key: str, spaces: list[dict], weekly_windows: dict, found: list[
     agy = collect_agy(pending_offsets, meta)
     if reread:  # rows the 90-day prune already removed stay removed
         agy = [e for e in agy if e["t"] >= now - PRUNE_AFTER_MS]
-    fresh = collect_claude(pending_offsets, seen) + collect_codex(pending_offsets, meta) + agy + collect_accounts(found or [], pending_offsets, seen, meta)
+    fresh = collect_claude(pending_offsets, seen) + collect_codex(pending_offsets, meta) + agy
+    fresh += without_copies(collect_accounts(found or [], pending_offsets, seen, meta), fresh)
     ready = drop_events({e["k"] for e in agy}) if reread else True
     if ready and append_events(fresh):
         for path, off in pending_offsets.items():

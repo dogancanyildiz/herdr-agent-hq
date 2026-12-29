@@ -35,6 +35,18 @@ class Aliases(unittest.TestCase):
         self.assertEqual(found[0]["id"], "copilot:gh2")
         self.assertNotIn("s3cret", json.dumps(accounts.public(found)))
 
+    def test_a_variable_that_is_not_a_sign_in(self):
+        self.assertEqual(self.ids("a='GH_TOKEN=x claude'\nb='CLAUDE_CODE_TMPDIR=/x claude'\nc='JAVA_HOME=/x codex'"), [])
+
+    def test_a_startup_file_that_prints_without_a_newline(self):
+        with tempfile.TemporaryDirectory() as d:
+            sh = os.path.join(d, "sh")
+            with open(sh, "w") as f:
+                f.write('#!/bin/sh\nprintf noise\nalias() { echo "agy2=\'HOME=/x agy\'"; }\n[ "$1" = -ic ] && eval "$2"\n')
+            os.chmod(sh, 0o755)
+            with mock.patch.dict(os.environ, {"SHELL": sh}):
+                self.assertEqual([a["id"] for a in accounts.accounts()], ["agy:agy2"])
+
 
 class AccountQuota(unittest.TestCase):
     A = {"id": "agy:agy2", "base": "agy", "alias": "agy2", "env": {"HOME": "/x"}}
@@ -44,6 +56,14 @@ class AccountQuota(unittest.TestCase):
             got = quota.fetch_account(self.A)
         self.assertEqual((got["id"], got["name"], got["ok"]), ("agy:agy2", "Antigravity · agy2", True))
         self.assertEqual(run.call_args.kwargs["env"]["HOME"], "/x")
+
+    def test_the_reading_holds_every_account(self):
+        off = {n: mock.Mock(return_value={"id": n}) for n in ("fetch_claude", "fetch_codex", "fetch_agy", "fetch_copilot")}
+        got = []
+        with mock.patch.multiple(quota, emit=got.append, fetch_account=lambda a: {"id": a["id"]}, **off), mock.patch.object(accounts, "accounts", return_value=[self.A]):
+            quota.main()
+        self.assertEqual([p["id"] for p in got[0]["providers"]], [*off, "cursor", "agy:agy2"])
+        self.assertEqual(got[0]["accounts"][0]["run"][1:], ["-ic", "agy2"])
 
     def test_a_failed_account_is_one_unread_row(self):
         for out in ("", '{"error":"boom"}\n'):
@@ -79,6 +99,23 @@ class AccountTokens(unittest.TestCase):
                 self.assertEqual([e["provider"] for e in tokens.collect_claude(pending, seen)], ["claude"])
                 got = tokens.collect_accounts(found, pending, seen, {})
         self.assertEqual([e["provider"] for e in got], ["claude:two"])
+
+    def test_a_copied_home_counts_only_what_came_after(self):
+        def log(top, rows):
+            logs = os.path.join(top, ".gemini", "antigravity-cli", "brain", "b1", ".system_generated", "logs")
+            os.makedirs(logs, exist_ok=True)
+            with open(os.path.join(logs, "transcript_full.jsonl"), "w") as f:
+                f.writelines(json.dumps({"step_index": i, "created_at": f"2026-12-28T10:0{i}:00Z", "input_tokens": 5}) + "\n" for i in rows)
+        with tempfile.TemporaryDirectory() as d:
+            home, two = os.path.join(d, "home"), os.path.join(d, "two")
+            log(home, [1])
+            log(two, [1, 2])
+            found = [{"id": "agy:agy2", "base": "agy", "env": {"HOME": two}}]
+            now = tokens.to_epoch_ms("2026-12-28T12:00:00Z")
+            with mock.patch.object(tokens, "home", return_value=home), mock.patch.object(tokens, "now_ms", return_value=now):
+                self.assertEqual(tokens.build("7d", [], {}, found)["totals"]["tokens"], 10)
+                self.assertEqual(tokens.build("7d", [], {}, found)["totals"]["tokens"], 10)
+                self.assertEqual([e["provider"] for e in tokens.load_events(None)], ["agy", "agy:agy2"])
 
 
 if __name__ == "__main__":

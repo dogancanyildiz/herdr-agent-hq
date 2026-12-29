@@ -533,21 +533,20 @@ def fetch_account(a: dict) -> dict:
 
 def main() -> None:
     now = now_ms()
-    if len(sys.argv) > 1:
+    if sys.argv[1:2] and sys.argv[1] in FETCH:
         emit(FETCH[sys.argv[1]](now))
         return
+    # Side by side: one after another they could pass the 120 s after which the collector stops this script.
+    pool = ThreadPoolExecutor(max_workers=8)
+    own = [pool.submit(f, now) for f in (fetch_claude, fetch_codex, fetch_agy, fetch_copilot)]
     found = accounts.accounts()
-    pool = ThreadPoolExecutor(max_workers=max(1, len(found)))  # beside the rest: the collector stops this script at 120 s
     others = [pool.submit(fetch_account, a) for a in found]
     # `at` is taken after the reads: the computer may sleep through a reset while one of them runs.
     providers = [
-        fetch_claude(now),
-        fetch_codex(now),
-        fetch_agy(now),
-        fetch_copilot(now),
+        *(o.result() for o in own),
         {"id": "cursor", "name": "Cursor", "ok": False, "reason": "off"},
+        *(o.result() for o in others),
     ]
-    providers += [o.result() for o in others]
     emit({"at": now_ms(), "providers": providers, "accounts": accounts.public(found)})
 
 

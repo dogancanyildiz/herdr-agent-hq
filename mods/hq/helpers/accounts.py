@@ -9,9 +9,14 @@ import shlex
 
 from _common import home, run
 
-CLIS = ("claude", "codex", "agy", "copilot")
+# The variables that point each CLI at another sign-in; any other one (a proxy, a debug flag) is the same account.
+OWN = {
+    "claude": re.compile(r"HOME|CLAUDE_CONFIG_DIR|CLAUDE_CODE_OAUTH_TOKEN"),
+    "codex": re.compile(r"HOME|CODEX_HOME"),
+    "agy": re.compile(r"HOME|(AGY|ANTIGRAVITY|GEMINI)_\w*(HOME|CONFIG_DIR|PROFILE)"),
+    "copilot": re.compile(r"HOME|XDG_CONFIG_HOME|COPILOT_HOME|GH_CONFIG_DIR|COPILOT_GITHUB_TOKEN|GH_TOKEN|GITHUB_TOKEN"),
+}
 SKIP = {"env", "export", "command", "exec", "noglob", "nocorrect", "&&", ""}
-OWN = re.compile(r"(HOME|DIR|PROFILE|TOKEN)$")  # a variable that can point a CLI at another sign-in
 
 
 def shell() -> str:
@@ -42,9 +47,9 @@ def parse_aliases(text: str) -> list[dict]:
             elif word not in SKIP:
                 base = os.path.basename(word)
                 break
-        if base not in CLIS or any("$" in v or "`" in v for v in env.values()):
+        if base not in OWN or any("$" in v or "`" in v for v in env.values()):
             continue
-        own = tuple(sorted((k, v) for k, v in env.items() if OWN.search(k) and v and v != os.environ.get(k) and os.path.realpath(v) not in defaults))
+        own = tuple(sorted((k, v) for k, v in env.items() if OWN[base].fullmatch(k) and v and v != os.environ.get(k) and os.path.realpath(v) not in defaults))
         if not own or (base, own) in places:
             continue
         places.add((base, own))
@@ -53,8 +58,8 @@ def parse_aliases(text: str) -> list[dict]:
 
 
 def accounts() -> list[dict]:
-    # Interactive: aliases live in .zshrc or .bashrc.
-    _code, out, _err = run([shell(), "-ic", "alias"], timeout=5, input_text="")
+    # Interactive: aliases live in .zshrc or .bashrc. The newline ends whatever those files printed.
+    _code, out, _err = run([shell(), "-ic", "echo; alias"], timeout=10, input_text="")
     return parse_aliases(out)
 
 

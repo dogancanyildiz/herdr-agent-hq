@@ -1,5 +1,5 @@
 // Limits over time, pure: what each window's pace leads to, its history, early resets and banked resets.
-//   log (shared "hq.quotaLog"): { at, samples: { [key]: { used, resets_at, points: [[ms, used]] } }, events: [...], held }
+//   log (shared "hq.quotaLog"): { at, samples: { [key]: { used, resets_at, points: [[ms, used]] } }, events: [...], held: { [provider]: reset_credits } }
 //   event: { at, provider, type: "reset" | "used" | "expired", limits?: [{id, scope, from, to}], kind?, count?, by: "me" | "all" | null }
 //   credit (shared "hq.resetCredits"): { id, provider, kind: "session" | "weekly" | "model" | "full", count, expires, warned? }
 
@@ -42,7 +42,7 @@ function whenActive(start, end, share, quiet) {
  * `outAt`: when it runs out at this pace, or null.
  */
 export function limitRows(quota, { now, quiet = null, log = null } = {}) {
-  const rank = (p) => { const i = ORDER.indexOf(p.id); return i < 0 ? ORDER.length : i; };
+  const rank = (p) => { const i = ORDER.indexOf(p.id.split(":")[0]); return i < 0 ? ORDER.length : i; };
   const providers = [...(quota?.providers ?? [])].filter((p) => p?.ok).sort((a, b) => rank(a) - rank(b));
   return providers.flatMap((p) => (p.limits ?? []).filter((l) => l?.used != null).map((l) => {
     const key = limitKey(p.id, l), used = l.used, span = l.duration_ms;
@@ -66,7 +66,7 @@ export const riskiest = (rows) => rows.filter((r) => r.used < 100 && r.forecast 
 
 export function parseLog(raw) {
   const l = isObj(raw) ? raw : {};
-  return { at: Number(l.at) || 0, samples: isObj(l.samples) ? l.samples : {}, events: Array.isArray(l.events) ? l.events : [], held: isObj(l.held) ? l.held : null };
+  return { at: Number(l.at) || 0, samples: isObj(l.samples) ? l.samples : {}, events: Array.isArray(l.events) ? l.events : [], held: !isObj(l.held) ? null : "available" in l.held ? { codex: l.held } : l.held };
 }
 export const parseCredits = (raw) => (Array.isArray(raw) ? raw : []).filter((c) => isObj(c) && c.id && c.provider && c.count > 0 && Number.isFinite(c.expires));
 
@@ -98,9 +98,9 @@ export function logQuota(log, quota) {
     }
     let by = null;
     if (p.reset_credits) {
-      const gone = held ? held.available - p.reset_credits.available : 0;
+      const had = held?.[p.id], gone = had ? had.available - p.reset_credits.available : 0;
       if (gone > 0) {
-        const expired = Math.min(gone, (held.expires_at ?? []).filter((e) => e <= at).length);
+        const expired = Math.min(gone, (had.expires_at ?? []).filter((e) => e <= at).length);
         if (expired) events.push({ at, provider: p.id, type: "expired", count: expired, by: null });
         if (gone > expired) {
           by = "me";
@@ -109,7 +109,7 @@ export function logQuota(log, quota) {
           else if (!early.length) events.push({ at, provider: p.id, type: "used", count: gone - expired, by });
         }
       }
-      held = p.reset_credits;
+      held = { ...held, [p.id]: p.reset_credits };
     }
     if (early.length) events.push({ at, provider: p.id, type: "reset", limits: early, by });
   }

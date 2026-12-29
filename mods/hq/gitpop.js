@@ -7,6 +7,7 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
 import { props, checking, shared, setShared, exec, spaces, panes, agents, run, openOverlay, closeOverlay, settings, knownAgents } from "herdr";
+import { withAccounts } from "./accounts.js";
 import { P } from "./kit.js";
 import { FIXTURES } from "./fixtures.js";
 import { BRANCH_FORMAT, parseBranches, parseStatus, worktreeBranches, blockedByChanges, okBranchName, agentIn, spaceFor, age } from "./git.js";
@@ -208,7 +209,7 @@ export class Branches {
     if (demo()) { this.picking.list = FIXTURES["hq.demoKnownAgents"]; return cx.notify(); }
     cx.spawn(async (cx) => {
       // The agents installed on the repo's machine: that is where the new terminal runs.
-      try { const all = await knownAgents({ on: this.p.machine ?? null }); if (this.picking) this.picking.list = all.filter((a) => a.installed); }
+      try { const all = await knownAgents({ on: this.p.machine ?? null }); if (this.picking) this.picking.list = withAccounts(all.filter((a) => a.installed), this.p.machine == null ? shared("hq.quota") : null); }
       catch (e) { if (this.picking) { this.picking.err = String(e?.message ?? e); this.picking.list = []; } }
       cx.notify();
     });

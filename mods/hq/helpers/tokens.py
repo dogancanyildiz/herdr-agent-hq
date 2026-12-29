@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import accounts
 from _common import emit, ensure_dir, fail, home, now_ms, to_epoch_ms
 
 # API list prices USD per million tokens. One table.
@@ -429,8 +430,8 @@ def maybe_prune_events(now: int) -> None:
         pass
 
 
-def collect_claude(pending_offsets: dict[str, int], seen: dict[str, int]) -> list[dict]:
-    root = os.path.join(home(), ".claude", "projects")
+def collect_claude(pending_offsets: dict[str, int], seen: dict[str, int], root: str | None = None, provider: str = "claude") -> list[dict]:
+    root = root or accounts.log_root("claude", {"HOME": home()})
     events = []
     if not os.path.isdir(root):
         return events
@@ -470,7 +471,7 @@ def collect_claude(pending_offsets: dict[str, int], seen: dict[str, int]) -> lis
                 except (TypeError, ValueError):
                     continue
                 ev = {
-                    "t": ts, "provider": "claude", "cwd": cwd,
+                    "t": ts, "provider": provider, "cwd": cwd,
                     "model": model or "claude",
                     "input": inp, "output": out, "cache_read": cr, "cache_write": cw,
                     "tokens": inp + out + cr + cw,
@@ -482,8 +483,8 @@ def collect_claude(pending_offsets: dict[str, int], seen: dict[str, int]) -> lis
     return events
 
 
-def collect_codex(pending_offsets: dict[str, int], meta: dict) -> list[dict]:
-    root = os.path.join(home(), ".codex", "sessions")
+def collect_codex(pending_offsets: dict[str, int], meta: dict, root: str | None = None, provider: str = "codex") -> list[dict]:
+    root = root or accounts.log_root("codex", {"HOME": home()})
     events = []
     if not os.path.isdir(root):
         return events
@@ -529,7 +530,7 @@ def collect_codex(pending_offsets: dict[str, int], meta: dict) -> list[dict]:
                 cwd = file_meta.get("cwd")
                 model = file_meta.get("model") or "codex"
                 events.append({
-                    "t": ts, "provider": "codex", "cwd": cwd,
+                    "t": ts, "provider": provider, "cwd": cwd,
                     "model": model,
                     "input": raw_in, "output": out_t, "cache_read": cached, "cache_write": cw,
                     "tokens": raw_in + out_t + cached + cw,
@@ -538,9 +539,8 @@ def collect_codex(pending_offsets: dict[str, int], meta: dict) -> list[dict]:
     return events
 
 
-def agy_workspace_map() -> dict[str, str]:
+def agy_workspace_map(root: str) -> dict[str, str]:
     """conversationId → workspace from last_conversations + history.jsonl."""
-    root = os.path.join(home(), ".gemini", "antigravity-cli")
     out: dict[str, str] = {}
     try:
         with open(os.path.join(root, "cache", "last_conversations.json"), encoding="utf-8") as f:
@@ -579,13 +579,14 @@ def _agy_transcript_paths(logs_dir: str) -> list[str]:
     return [os.path.join(chunk_dir, n) for n in names]
 
 
-def collect_agy(pending_offsets: dict[str, int], meta: dict) -> list[dict]:
+def collect_agy(pending_offsets: dict[str, int], meta: dict, top: str | None = None, provider: str = "agy") -> list[dict]:
     """Antigravity transcripts under ~/.gemini/antigravity-cli/brain/**."""
-    root = os.path.join(home(), ".gemini", "antigravity-cli", "brain")
+    top = top or accounts.log_root("agy", {"HOME": home()})
+    root = os.path.join(top, "brain")
     events: list[dict] = []
     if not os.path.isdir(root):
         return events
-    workspaces = agy_workspace_map()
+    workspaces = agy_workspace_map(top)
     for brain_id in os.listdir(root):
         logs = os.path.join(root, brain_id, ".system_generated", "logs")
         if not os.path.isdir(logs):
@@ -618,13 +619,27 @@ def collect_agy(pending_offsets: dict[str, int], meta: dict) -> list[dict]:
                 # Older rows have no model name: they stay "agy", unpriced. The effort suffix does not change the price.
                 model = re.sub(r"-(none|low|medium|high|xhigh|max)$", "", str(obj.get("model") or "agy"))
                 events.append({
-                    "t": ts, "provider": "agy", "cwd": cwd,
+                    "t": ts, "provider": provider, "cwd": cwd,
                     "model": model,
                     "input": inp, "output": out_t, "cache_read": cr, "cache_write": 0,
                     "tokens": inp + out_t + cr,
                     "cost": NO_PRICE if model == "agy" else cost_usd(model, inp, out_t, cr, 0),
                     "k": key,
                 })
+    return events
+
+
+def collect_accounts(found: list[dict], pending_offsets: dict[str, int], seen: dict[str, int], meta: dict) -> list[dict]:
+    """The other accounts' logs. A folder that is a link to one already read is not counted twice."""
+    events: list[dict] = []
+    done = {os.path.realpath(accounts.log_root(b, {"HOME": home()})) for b in ("claude", "codex", "agy")}
+    for a in found:
+        root = accounts.log_root(a["base"], {"HOME": home(), **a["env"]})
+        if root is None or os.path.realpath(root) in done:
+            continue
+        done.add(os.path.realpath(root))
+        collect = {"claude": collect_claude, "codex": collect_codex, "agy": collect_agy}[a["base"]]
+        events += collect(pending_offsets, seen if a["base"] == "claude" else meta, root, a["id"])
     return events
 
 
@@ -710,7 +725,7 @@ def build_burn(
     return burn[:5]
 
 
-def build(range_key: str, spaces: list[dict], weekly_windows: dict) -> dict:
+def build(range_key: str, spaces: list[dict], weekly_windows: dict, found: list[dict] | None = None) -> dict:
     now = now_ms()
     ensure_cache_version()
     maybe_prune_events(now)
@@ -737,7 +752,7 @@ def build(range_key: str, spaces: list[dict], weekly_windows: dict) -> dict:
     agy = collect_agy(pending_offsets, meta)
     if reread:  # rows the 90-day prune already removed stay removed
         agy = [e for e in agy if e["t"] >= now - PRUNE_AFTER_MS]
-    fresh = collect_claude(pending_offsets, seen) + collect_codex(pending_offsets, meta) + agy
+    fresh = collect_claude(pending_offsets, seen) + collect_codex(pending_offsets, meta) + agy + collect_accounts(found or [], pending_offsets, seen, meta)
     ready = drop_events({e["k"] for e in agy}) if reread else True
     if ready and append_events(fresh):
         for path, off in pending_offsets.items():
@@ -905,7 +920,7 @@ def main() -> None:
     range_key, spaces, weekly = parse_args(sys.argv[1:])
     if range_key not in RANGE_MS:
         range_key = "7d"
-    emit(build(range_key, spaces, weekly))
+    emit(build(range_key, spaces, weekly, accounts.accounts()))
 
 
 if __name__ == "__main__":

@@ -8,9 +8,11 @@ import select
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import accounts
 from _common import (
     elapsed_forecast,
     emit,
@@ -238,7 +240,7 @@ def _reset_credits(summary) -> dict | None:
 
 def _codex_from_sessions(now: int) -> dict | None:
     """Fallback: newest rate_limits in session logs (no auth files)."""
-    root = os.path.join(os.path.expanduser("~"), ".codex", "sessions")
+    root = os.path.join(os.environ.get("CODEX_HOME") or os.path.expanduser("~/.codex"), "sessions")
     if not os.path.isdir(root):
         return None
     newest = []
@@ -509,8 +511,34 @@ def fetch_copilot(now: int) -> dict:
         return {"id": "copilot", "name": name, "ok": False, "reason": str(e)}
 
 
+FETCH = {"claude": fetch_claude, "codex": fetch_codex, "agy": fetch_agy, "copilot": fetch_copilot}
+NAMES = {"claude": "Claude Code", "codex": "Codex", "agy": "Antigravity", "copilot": "Copilot CLI"}
+GH_OWN = ("HOME", "XDG_CONFIG_HOME", "GH_CONFIG_DIR", "GH_TOKEN", "GITHUB_TOKEN")
+
+
+def fetch_account(a: dict) -> dict:
+    """This script again for one provider, in the account's own environment."""
+    who = {"id": a["id"], "name": f'{NAMES[a["base"]]} · {a["alias"]}'}
+    # Copilot's numbers come from gh: without a gh sign-in of its own they would be the default account's.
+    if a["base"] == "copilot" and not any(k in a["env"] for k in GH_OWN):
+        return {**who, "ok": False, "reason": "no gh account of its own"}
+    env = {**os.environ, **a["env"]}
+    env["PATH"] = env.get("PATH", "") + os.pathsep + os.path.expanduser("~/.local/bin")
+    _code, out, _err = run([sys.executable, "-I", os.path.abspath(__file__), a["base"]], timeout=55, env=env)
+    got = first_json(out)
+    if not isinstance(got, dict) or "ok" not in got:
+        return {**who, "ok": False, "reason": "no reply"}
+    return {**got, **who}
+
+
 def main() -> None:
     now = now_ms()
+    if len(sys.argv) > 1:
+        emit(FETCH[sys.argv[1]](now))
+        return
+    found = accounts.accounts()
+    pool = ThreadPoolExecutor(max_workers=max(1, len(found)))  # beside the rest: the collector stops this script at 120 s
+    others = [pool.submit(fetch_account, a) for a in found]
     # `at` is taken after the reads: the computer may sleep through a reset while one of them runs.
     providers = [
         fetch_claude(now),
@@ -519,7 +547,8 @@ def main() -> None:
         fetch_copilot(now),
         {"id": "cursor", "name": "Cursor", "ok": False, "reason": "off"},
     ]
-    emit({"at": now_ms(), "providers": providers})
+    providers += [o.result() for o in others]
+    emit({"at": now_ms(), "providers": providers, "accounts": accounts.public(found)})
 
 
 if __name__ == "__main__":

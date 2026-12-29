@@ -77,6 +77,7 @@ A collector reads these local sources and runs only while the window is visible:
 | Claude quota | Claude CLI usage query |
 | Codex quota | `codex app-server` rate limits |
 | Antigravity quota | `agy -p /usage` |
+| Other accounts of a CLI | Shell aliases such as `alias agy2='HOME=~/.agy2 agy'`, listed with `$SHELL -ic alias`; each gets its own quota row and its own entry when you start an agent |
 | Copilot quota | `gh api /copilot_internal/user` |
 | Tokens and costs | Local Claude, Codex, and Antigravity session logs |
 | rtk | `rtk gain` and hook-file presence |

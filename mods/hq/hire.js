@@ -1,7 +1,8 @@
 // Popup: start an agent, or a plain terminal, in one project. No role is asked; the card's right-click menu sets it.
 import { div } from "gpui-kit";
 import { v_flex } from "gpui-base";
-import { checking, closeOverlay, exec, knownAgents, openOverlay, props, shared } from "herdr";
+import { checking, closeOverlay, exec, knownAgents, openOverlay, props, shared, spaces } from "herdr";
+import { withAccounts } from "./accounts.js";
 import { P } from "./kit.js";
 import { t } from "./i18n/index.js";
 
@@ -16,7 +17,10 @@ export class Hire {
     this.list = null; this.busy = false; this.err = null;
     if (checking() || shared("hq.demo") === true) return;
     cx.spawn(async (cx) => {
-      try { this.list = (await knownAgents()).filter((a) => a.installed); } catch (e) { this.list = []; this.err = String(e?.message ?? e); }
+      try {
+        const list = (await knownAgents()).filter((a) => a.installed), away = (spaces() || []).find((s) => s.id === this.space)?.machine != null;
+        this.list = away ? list : withAccounts(list, shared("hq.quota")); // the aliases are this computer's
+      } catch (e) { this.list = []; this.err = String(e?.message ?? e); }
       cx.notify();
     });
   }

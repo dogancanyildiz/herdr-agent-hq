@@ -78,6 +78,7 @@ Toplayıcı aşağıdaki yerel kaynakları okur ve yalnızca pencere görünürk
 | Claude kotası | Claude CLI kullanım sorgusu |
 | Codex kotası | `codex app-server` oran sınırları |
 | Antigravity kotası | `agy -p /usage` |
+| Bir CLI'ın öbür hesapları | `alias agy2='HOME=~/.agy2 agy'` gibi kabuk alias'ları, `$SHELL -ic alias` ile okunur; her birinin kendi kota satırı ve ajan başlatırken kendi seçeneği olur |
 | Copilot kotası | `gh api /copilot_internal/user` |
 | Token ve maliyet | Yerel Claude, Codex ve Antigravity oturum kayıtları |
 | rtk | `rtk gain` ve hook dosyalarının varlığı |

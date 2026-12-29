@@ -4,9 +4,11 @@
 
 Herdr Agent HQ is a Herdr desktop app mod and layout for running many coding agents at once: who waits for you, a map of who works with whom, and project, quota, token, savings, skills, and machine dashboards. It works with Herdr's built-in panels; Pixel HQ is not required.
 
-![Map](docs/screens/map.png)
+![Herdr Agent HQ: see which agent needs you](preview.png)
 
 ## Screens
+
+![Map](docs/screens/map.png)
 
 | Screen | What it shows |
 |---|---|

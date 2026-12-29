@@ -4,6 +4,8 @@
 
 Herdr Agent HQ, çok sayıda kodlama ajanını birlikte yürütmek için: seni bekleyenler, kimin kimle çalıştığını gösteren harita ve proje, kota, token, tasarruf, beceri ve makine panoları sunan bir Herdr masaüstü uygulaması modu ve yerleşimidir. Herdr'ın yerleşik panolarıyla çalışır; Pixel HQ gerekmez.
 
+![Herdr Agent HQ: hangi ajanın seni beklediğini gör](preview.png)
+
 ![Harita](docs/screens/map.png)
 
 ## Ekranlar
